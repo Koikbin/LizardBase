@@ -340,8 +340,9 @@ public static class TerrainSetup
             go.transform.rotation = Quaternion.LookRotation(new Vector3(seg.x, 0f, seg.y), Vector3.up);
             var box = go.AddComponent<BoxCollider>();
             box.size = new Vector3(BoundaryThickness, y1 - y0, seg.magnitude + 0.05f);
+            go.AddComponent<BounceSurface>();   // 撞到會彈回來,不會貼在牆上卡住
         }
-        report.AppendLine($"場地外圍隱形牆:沿著 {string.Join("、", ground.Select(g => g.name))} 的邊緣往內 {BoundaryInset} m 圍一圈({n} 段,手抓不到、只擋身體)");
+        report.AppendLine($"場地外圍隱形牆:沿著 {string.Join("、", ground.Select(g => g.name))} 的邊緣往內 {BoundaryInset} m 圍一圈({n} 段,手抓不到、只擋身體,撞到會彈回來)");
     }
 
     static void CountEdge(Dictionary<long, int> edges, int a, int b)

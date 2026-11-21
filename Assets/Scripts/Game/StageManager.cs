@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -9,7 +10,10 @@ using UnityEngine.Events;
 //   Cave     第二關地洞:咬礦石,礦石能量達到 Ore Goal 前不能離開洞穴
 //   GoToExit 礦石收集完成,出口標記亮起
 //   Finished 走進出口範圍 → 過關(觸發 On Finished,可以接下一個場景)
-//   GameOver 從石頭階梯掉進深淵 → 繼續往下掉、遊戲結束(右手 A / 鍵盤 R 重新開始)
+//   GameOver 從石頭階梯掉進深淵 → 繼續往下掉,跳出選單(從這一關的開頭重來 / 從頭開始 / 退出)
+// 選單:右手 A 打開(遊戲暫停),搖桿上下選、A 確定、B 回到遊戲。
+// 死掉(掉進深淵、被大笨鳥抓到)也會跳出選單;「從這一關的開頭重新開始」= 回到這一關剛開始時的
+//   位置、資源和食物(森林 = 遊戲開始、地洞 = 進入地洞那一刻、地洞之後 = 離開地洞那一刻)。
 // 地洞裡只有出入口前面和礦石區的洞底可以走,坑兩側的洞底踩上去會被推回來(一定要跳石頭)。
 //            沒有出口範圍時:從地洞出入口爬出去(不在洞裡、也不在出入口裡)就算過關
 // 有地洞出入口框時,洞裡和洞外只能經過出入口來往:從地洞頂/地洞底交界的縫隙鑽進鑽出會被推回來。
@@ -52,7 +56,7 @@ public class StageManager : MonoBehaviour
     public float oreGoal = 0f;
 
     [Header("文字({0} = 目前數量, {1} = 目標)")]
-    [TextArea] public string forestText = "第一關:森林\n用舌頭吃葉子上的水珠\n水分 {0} / {1}";
+    [TextArea] public string forestText = "第一關:森林\n用舌頭喝葉子上的水珠\n水分 {0} / {1} ml";
     [TextArea] public string goToCaveText = "水分足夠了!\n前往場景中央的洞穴";
     [TextArea] public string caveText = "第二關:地洞\n用舌頭咬下礦石\n礦石能量 {0} / {1}";
     [TextArea] public string goToExitText = "礦石收集完成!\n從出口離開洞穴";
@@ -63,7 +67,23 @@ public class StageManager : MonoBehaviour
     public string useEntranceText = "要從地洞出入口進出";
     public string sideFloorText = "這裡過不去,要跳石頭過去";
     [TextArea] public string gameOverText = "掉進深淵了……\n遊戲結束\n按右手 A 重新開始";
-    public string statusFormat = "毒素 {0}   水分 {1}   礦石 {2}";
+    public string statusFormat = "毒素 {0}   水分 {1} ml   礦石 {2}";
+
+    [Header("選單(右手 A)與死掉後重來")]
+    [Tooltip("右手 A 打開選單、遊戲暫停:搖桿上下選擇、A 確定、B 回到遊戲")]
+    public bool allowMenu = true;
+    public string menuTitle = "暫停";
+    public string abyssDeathTitle = "掉進深淵了……";
+    public string heronDeathTitle = "被大笨鳥吃掉了……";
+    public string optionResume = "繼續遊戲";
+    public string optionRestartLevel = "從這一關的開頭重新開始";
+    public string optionRestartGame = "從頭開始";
+    public string optionQuit = "退出遊戲";
+    public string menuHint = "搖桿上下選擇,A 確定";
+    public string menuHintResume = "B 回到遊戲";
+    public string restartedText = "從這一關的開頭重新開始";
+    [Tooltip("被大笨鳥抓到後幾秒跳出選單(先讓玩家看到被咬)")]
+    public float heronDeathMenuDelay = 1.5f;
 
     [Header("事件")]
     public UnityEvent onForestComplete;
@@ -85,6 +105,29 @@ public class StageManager : MonoBehaviour
     string flash;
     float flashUntil;
 
+    // ---- 選單 ----
+    enum MenuOption { Resume, RestartLevel, RestartGame, Quit }
+    readonly List<MenuOption> menuOptions = new List<MenuOption>();
+    bool menuOpen, menuIsDeath;
+    int menuIndex;
+    string menuHeading;
+    float timeScaleBeforeMenu = 1f;
+    float heronMenuAt = -1f;
+    public bool MenuOpen => menuOpen;
+
+    // ---- 關卡起點(死掉後從這裡重來) ----
+    class Checkpoint
+    {
+        public Stage stage;
+        public Vector3 position;
+        public Quaternion rotation;
+        public float water, ore, toxin;
+        public bool hasSafe;
+        public Region region;
+        public readonly Dictionary<TongueFood, int> food = new Dictionary<TongueFood, int>();
+    }
+    Checkpoint checkpoint;
+
     void OnEnable() { Instance = this; }
     void OnDisable() { if (Instance == this) Instance = null; }
 
@@ -101,17 +144,41 @@ public class StageManager : MonoBehaviour
         }
 
         if (LizardResources.Instance != null) LizardResources.Instance.Gained += OnGained;
+        HeronThreat.OnPlayerCaught += OnHeronCaught;
         SetStage(Stage.Forest);
+        SaveCheckpoint(Stage.Forest);
     }
 
     void OnDestroy()
     {
         if (LizardResources.Instance != null) LizardResources.Instance.Gained -= OnGained;
+        HeronThreat.OnPlayerCaught -= OnHeronCaught;
+        if (menuOpen && !menuIsDeath) Time.timeScale = timeScaleBeforeMenu;
     }
 
     void Update()
     {
         if (player == null) return;
+
+        // 被大笨鳥抓到:等一下再跳出選單,先讓玩家看到被咬
+        if (heronMenuAt > 0f && Time.time >= heronMenuAt)
+        {
+            heronMenuAt = -1f;
+            FreezePlayer();
+            OpenMenu(true, heronDeathTitle);
+        }
+        if (menuOpen)
+        {
+            if (stage == Stage.GameOver) UpdateGameOver();
+            UpdateMenu();
+            return;
+        }
+        if (allowMenu && heronMenuAt < 0f && OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.RTouch))
+        {
+            OpenMenu(false, menuTitle);
+            ShowMenu();
+            return;
+        }
 
         if (stage == Stage.GameOver) { UpdateGameOver(); return; }
 
@@ -182,6 +249,8 @@ public class StageManager : MonoBehaviour
     void SetStage(Stage s)
     {
         stage = s;
+        // 新的一關開始:記下起點(死掉後從這裡重來)
+        if (s == Stage.Cave || s == Stage.Finished) SaveCheckpoint(s);
         Debug.Log($"[StageManager] 進入階段 {s}");
         if (caveBeacon != null) caveBeacon.SetActive(s == Stage.GoToCave);
         if (exitBeacon != null) exitBeacon.SetActive(s == Stage.GoToExit);
@@ -206,8 +275,10 @@ public class StageManager : MonoBehaviour
         fallSpeed = 0f;
         fallUntil = Time.time + abyssFallSeconds;
         SetStage(Stage.GameOver);
+        OpenMenu(true, abyssDeathTitle);
     }
 
+    // 掉進深淵後繼續往下掉(選單開著的時候也會掉)
     void UpdateGameOver()
     {
         if (Time.time < fallUntil)
@@ -215,10 +286,180 @@ public class StageManager : MonoBehaviour
             fallSpeed += 9.8f * Time.deltaTime;
             player.position += Vector3.down * fallSpeed * Time.deltaTime;
         }
-        if (hud != null) hud.text = gameOverText;
-        bool restart = OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.RTouch) || DebugInput.RestartDown;
-        if (restart)
+        if (!menuOpen) OpenMenu(true, abyssDeathTitle);
+    }
+
+    // =================================================================
+    // 選單
+    // =================================================================
+
+    void OpenMenu(bool death, string heading)
+    {
+        if (menuOpen && menuIsDeath && !death) return;
+        if (!menuOpen && !death) { timeScaleBeforeMenu = Time.timeScale; Time.timeScale = 0f; }   // 暫停
+        if (menuOpen && !menuIsDeath && death) Time.timeScale = timeScaleBeforeMenu;
+        menuOpen = true;
+        menuIsDeath = death;
+        menuHeading = heading;
+        menuOptions.Clear();
+        if (!death) menuOptions.Add(MenuOption.Resume);
+        menuOptions.Add(MenuOption.RestartLevel);
+        menuOptions.Add(MenuOption.RestartGame);
+        menuOptions.Add(MenuOption.Quit);
+        menuIndex = 0;
+    }
+
+    void CloseMenu()
+    {
+        if (!menuOpen) return;
+        if (!menuIsDeath) Time.timeScale = timeScaleBeforeMenu > 0f ? timeScaleBeforeMenu : 1f;
+        menuOpen = false;
+        menuIsDeath = false;
+        if (hud != null && !showHud) hud.text = "";
+    }
+
+    void UpdateMenu()
+    {
+        int n = menuOptions.Count;
+        bool up = OVRInput.GetDown(OVRInput.Button.PrimaryThumbstickUp, OVRInput.Controller.RTouch)
+               || OVRInput.GetDown(OVRInput.Button.PrimaryThumbstickUp, OVRInput.Controller.LTouch);
+        bool down = OVRInput.GetDown(OVRInput.Button.PrimaryThumbstickDown, OVRInput.Controller.RTouch)
+                 || OVRInput.GetDown(OVRInput.Button.PrimaryThumbstickDown, OVRInput.Controller.LTouch);
+        if (up) menuIndex = (menuIndex - 1 + n) % n;
+        if (down) menuIndex = (menuIndex + 1) % n;
+
+        if (!menuIsDeath && OVRInput.GetDown(OVRInput.Button.Two, OVRInput.Controller.RTouch)) { CloseMenu(); return; }
+        if (DebugInput.RestartDown) { Choose(MenuOption.RestartLevel); return; }   // 鍵盤 R
+        if (OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.RTouch)) { Choose(menuOptions[menuIndex]); return; }
+        ShowMenu();
+    }
+
+    void ShowMenu()
+    {
+        if (hud == null) return;
+        var sb = new System.Text.StringBuilder();
+        sb.Append(menuHeading).Append("\n\n");
+        for (int i = 0; i < menuOptions.Count; i++)
+        {
+            string label = OptionLabel(menuOptions[i]);
+            if (i == menuIndex) sb.Append("<color=#FFE066>【").Append(label).Append("】</color>\n");
+            else sb.Append("<size=85%>").Append(label).Append("</size>\n");
+        }
+        sb.Append("\n<size=60%>").Append(menuHint);
+        if (!menuIsDeath) sb.Append("   ").Append(menuHintResume);
+        sb.Append("</size>");
+        hud.text = sb.ToString();
+    }
+
+    string OptionLabel(MenuOption o)
+    {
+        switch (o)
+        {
+            case MenuOption.Resume: return optionResume;
+            case MenuOption.RestartLevel: return optionRestartLevel;
+            case MenuOption.RestartGame: return optionRestartGame;
+            default: return optionQuit;
+        }
+    }
+
+    void Choose(MenuOption o)
+    {
+        switch (o)
+        {
+            case MenuOption.Resume:
+                CloseMenu();
+                break;
+            case MenuOption.RestartLevel:
+                CloseMenu();
+                RestartLevel();
+                break;
+            case MenuOption.RestartGame:
+                Time.timeScale = 1f;
+                UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+                break;
+            default:
+                Time.timeScale = 1f;
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+                break;
+        }
+    }
+
+    void OnHeronCaught()
+    {
+        if (stage == Stage.GameOver || heronMenuAt > 0f) return;
+        heronMenuAt = Time.time + heronDeathMenuDelay;
+    }
+
+    void FreezePlayer()
+    {
+        var loco = player.GetComponent<LizardLocomotion>();
+        if (loco != null) loco.enabled = false;
+    }
+
+    // =================================================================
+    // 關卡起點
+    // =================================================================
+
+    void SaveCheckpoint(Stage s)
+    {
+        var res = LizardResources.Instance;
+        var cp = new Checkpoint
+        {
+            stage = s,
+            position = player.position,
+            rotation = player.rotation,
+            water = res != null ? res.water : 0f,
+            ore = res != null ? res.oreEnergy : 0f,
+            toxin = res != null ? res.toxin : 0f,
+            hasSafe = hasSafe || s != Stage.Forest,
+            region = InCave(player.position) ? Region.Cave : InAny(entranceZones, player.position) ? Region.Entrance : Region.Outside,
+        };
+        foreach (var f in TongueFood.All) cp.food[f] = f.BitesLeft;
+        checkpoint = cp;
+        Debug.Log($"[StageManager] 記下關卡起點:{s} {cp.position}");
+    }
+
+    // 回到這一關的起點:位置、資源、食物都回到那時候的樣子,天敵回去待命
+    public void RestartLevel()
+    {
+        heronMenuAt = -1f;
+        var cp = checkpoint;
+        if (cp == null)
+        {
+            Time.timeScale = 1f;
             UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+            return;
+        }
+
+        foreach (var t in FindObjectsByType<TongueTrigger>(FindObjectsSortMode.None)) t.DropCaught();
+        foreach (var kv in cp.food) if (kv.Key != null) kv.Key.RestoreState(kv.Value);
+        var res = LizardResources.Instance;
+        if (res != null) { res.water = cp.water; res.oreEnergy = cp.ore; res.toxin = cp.toxin; }
+        foreach (var h in FindObjectsByType<HeronThreat>(FindObjectsSortMode.None)) h.ResetRound();
+
+        if (controller != null) controller.enabled = false;
+        player.SetPositionAndRotation(cp.position, cp.rotation);
+        if (controller != null) controller.enabled = true;
+        Physics.SyncTransforms();
+        var loco = player.GetComponent<LizardLocomotion>();
+        if (loco != null)
+        {
+            loco.enabled = true;
+            loco.ResetMotion();
+            loco.ResetView();
+        }
+
+        fallSpeed = 0f;
+        lastSafe = cp.position;
+        hasSafe = cp.hasSafe;
+        lastRegion = cp.region;
+        SetStage(cp.stage);
+        Flash(restartedText, 2.5f);
+        Debug.Log($"[StageManager] 從關卡起點重來:{cp.stage} {cp.position}");
     }
 
     void Remember(Vector3 pos, Region region)
@@ -281,7 +522,8 @@ public class StageManager : MonoBehaviour
 
     void OnGained(ResourceKind kind, float amount, Vector3 where)
     {
-        string label = kind == ResourceKind.Toxin ? "毒素" : kind == ResourceKind.Water ? "水分" : "礦石能量";
+        if (kind == ResourceKind.Water) { Flash($"+{amount:0} ml 水分", 1.2f); return; }
+        string label = kind == ResourceKind.Toxin ? "毒素" : "礦石能量";
         Flash($"+{amount:0.#} {label}", 1.2f);
     }
 
@@ -294,7 +536,13 @@ public class StageManager : MonoBehaviour
     void UpdateHud(LizardResources res, float water, float ore)
     {
         if (hud == null) return;
-        if (!showHud) { hud.text = ""; return; }
+        if (menuOpen) { ShowMenu(); return; }
+        if (!showHud)
+        {
+            // HUD 關掉時,剛重來的提示還是要看得到
+            hud.text = Time.time < flashUntil && flash == restartedText ? $"<color=#FFE066>{flash}</color>" : "";
+            return;
+        }
 
         string objective;
         switch (stage)

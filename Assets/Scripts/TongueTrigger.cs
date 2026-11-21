@@ -139,6 +139,13 @@ public class TongueTrigger : MonoBehaviour
         }
     }
 
+    // 重來時:放掉黏住的東西(不吃掉)
+    public void DropCaught()
+    {
+        if (Caught is AntWander ant) ant.Release();
+        Caught = null;
+    }
+
     float ReadInput()
     {
         if (DebugInput.Active) return DebugInput.Blow01;
