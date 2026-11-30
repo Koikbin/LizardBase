@@ -277,7 +277,8 @@ public class ExpansionInput : MonoBehaviour
         }
 
         bool trigger = OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.RTouch);
-        bool recal = OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.LTouch);
+        // 按住 BlowMicDetector 的修飾鍵(左手食指扳機)時,X 是偵錯鍵,不重新校準
+        bool recal = OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.LTouch) && !BlowMicDetector.ModifierHeld;
         if (recal) calibration.Restart();
 
         if (!ExpansionCalibration.IsDone)

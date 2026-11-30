@@ -179,11 +179,13 @@ public class LizardLocomotion : MonoBehaviour
             ApplySeatedOffset();
             HookSystemRecenter();
             if (autoResetViewOnStart && !viewResetDone && Time.time >= viewResetAt && HeadTracked()) ResetView();
-            if (allowManualReset && OVRInput.GetDown(OVRInput.Button.Two, OVRInput.Controller.LTouch)) ResetView();
+            // 按住 BlowMicDetector 的修飾鍵(左手食指扳機)時,Y 和左握把是偵錯鍵:不重設視角、左手不抓
+            bool debugModifier = BlowMicDetector.ModifierHeld;
+            if (allowManualReset && !debugModifier && OVRInput.GetDown(OVRInput.Button.Two, OVRInput.Controller.LTouch)) ResetView();
             if (allowGroundCalibration && OVRInput.GetDown(OVRInput.Button.Two, OVRInput.Controller.RTouch)) CalibrateGround();
             leftHand.position = leftHand.anchor.position;
             rightHand.position = rightHand.anchor.position;
-            leftGrip = OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, OVRInput.Controller.LTouch);
+            leftGrip = !debugModifier && OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, OVRInput.Controller.LTouch);
             rightGrip = OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, OVRInput.Controller.RTouch);
         }
         Tick(Time.deltaTime, leftGrip, rightGrip);

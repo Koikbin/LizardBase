@@ -30,6 +30,16 @@ public class DepthSnapshot : MonoBehaviour
     public float minInterval = 0.5f;
     [Tooltip("只有打到這個距離(公尺)以內的東西才拍照。距離的量法和吹龍判定相同(目前從嘴巴量)")]
     public float photoMaxDistance = 0.30f;
+
+    [Header("什麼時候拍(任一條件成立就拍,仍受 Min Interval 限制)")]
+    [Tooltip("射線打到 Photo Max Distance 以內就拍(原本的做法)")]
+    public bool triggerOnRayHit = true;
+    [Tooltip("麥克風閘門打開(BlowMicDetector 判斷在吹)時拍")]
+    public bool triggerOnMicGate = false;
+    [Tooltip("深度偵測到吹龍長條時拍(閘門沒開也拍,用來看深度誤判)")]
+    public bool triggerOnDepthStrip = false;
+    [Tooltip("Start 時自己要相機權限。由其他程式負責要權限時關掉(避免和麥克風權限同時跳出而被吃掉)")]
+    public bool requestCameraPermission = true;
     [Tooltip("彩色照片上藍點畫多大(像素)")]
     public int dotRadius = 7;
     [Tooltip("彩色照片上的點和實際物體上下顛倒時勾選,照片本身也會一起翻正")]
@@ -65,6 +75,9 @@ public class DepthSnapshot : MonoBehaviour
     bool warnedNoCamera;
     bool warnedNoDepth;
     Material depthMaterial;
+    BlowMicDetector mic;
+    DepthStripDetector strip;
+    float nextFindTime;
 
     void Start()
     {
@@ -79,13 +92,46 @@ public class DepthSnapshot : MonoBehaviour
         if (depthShader != null)
         {
             depthMaterial = new Material(depthShader);
-            gameObject.AddComponent<DepthStripDetector>().Init(depthShader, depthManager, probe);
+            // BlowoutDepthProbe 也可能已經建了一個,不要重複建(兩個會各自讀一次深度圖)
+            if (FindFirstObjectByType<DepthStripDetector>() == null)
+                gameObject.AddComponent<DepthStripDetector>().Init(depthShader, depthManager, probe);
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-        if (!Permission.HasUserAuthorizedPermission(CameraPermission))
+        if (requestCameraPermission && !Permission.HasUserAuthorizedPermission(CameraPermission))
             Permission.RequestUserPermission(CameraPermission);
 #endif
+    }
+
+    // 執行時才出現的東西(相機、深度管理器、麥克風偵測、長條偵測)每秒找一次
+    void FindLate()
+    {
+        if (Time.unscaledTime < nextFindTime) return;
+        nextFindTime = Time.unscaledTime + 1f;
+        if (cameraAccess == null) cameraAccess = FindAnyObjectByType<PassthroughCameraAccess>();
+        if (depthManager == null) depthManager = FindAnyObjectByType<EnvironmentDepthManager>(FindObjectsInactive.Include);
+        if (mic == null) mic = BlowMicDetector.Active;
+        if (strip == null) strip = FindFirstObjectByType<DepthStripDetector>();
+    }
+
+    // 這一幀要不要拍、為什麼拍(寫進檔名)。null = 不拍
+    string ShotReason()
+    {
+        if (triggerOnMicGate && mic != null && mic.IsBlowing) return "gate";
+        if (triggerOnDepthStrip && strip != null && strip.HornFound) return "strip";
+        if (triggerOnRayHit && probe.HasHitWithin(photoMaxDistance)) return "ray";
+        return null;
+    }
+
+    // 同一瞬間的麥克風與舌頭數值,寫進 txt。blowlog t 可以拿去 blowlog 對齊
+    string MicReport()
+    {
+        if (mic == null) return "麥克風:沒有 BlowMicDetector\n";
+        string s = $"麥克風:blowlog t={mic.LogTime:F3}  hi {mic.HiDb:F1}  lo {mic.LoDb:F1}  hi-lo {mic.HiDb - mic.LoDb:F1}  尖銳度 {mic.TonalRecentMaxDb:F1}  " +
+                   $"門檻 {mic.ThresholdDb:F1}  底噪 {mic.NoiseFloorDb:F1}  閘門 {(mic.IsBlowing ? "開" : "關")}  BlowLevel {mic.BlowLevel01:F2}\n";
+        string depth = strip == null ? "深度長條:沒有偵測器" : $"深度長條:{(strip.HornFound ? "有" : "沒有")}  圖上長度 {strip.ImageLength:F0}";
+        string tongueText = tongue == null ? "" : $"  舌頭 {tongue.lengthSource} 輸入 {tongue.RawInput:F2} 長度 {tongue.Extension:F2}";
+        return s + depth + tongueText + "\n";
     }
 
     void OnDestroy()
@@ -95,15 +141,22 @@ public class DepthSnapshot : MonoBehaviour
 
     void LateUpdate()
     {
+        FindLate();
         string mark = TongueDepthDebug.CurrentMark() ?? "none";
-        if (Time.unscaledTime < nextAllowedTime || !probe.HasHitWithin(photoMaxDistance)) return;
+        if (Time.unscaledTime < nextAllowedTime) return;
+        string reason = ShotReason();
+        if (reason == null) return;
         nextAllowedTime = Time.unscaledTime + minInterval;
 
         string result = probe.DescribeResult();
-        string name = $"{savedCount:D3}_t{Time.unscaledTime:F2}_{mark}_{SafeName(result)}";
+        // 原本只用射線拍照時,檔名不加原因,和以前的照片一致
+        string reasonPart = (triggerOnMicGate || triggerOnDepthStrip) ? reason + "_" : "";
+        string name = $"{savedCount:D3}_t{Time.unscaledTime:F2}_{mark}_{reasonPart}{SafeName(result)}";
+        if (mic != null) mic.LogEvent($"photo({savedCount:D3})");
         savedCount++;
 
-        string report = depthDebug != null ? depthDebug.GridReport(mark == "none" ? null : mark) : result;
+        string report = depthDebug != null ? depthDebug.GridReport(mark == "none" ? null : mark) : result + "\n";
+        report += MicReport();
 
         bool savedPhoto = TrySaveCameraPhoto(Path.Combine(folder, name + ".png"));
         string depthNote = saveDepth ? TrySaveDepthImage(Path.Combine(folder, name + "_depth.png")) : "深度圖:未開啟";

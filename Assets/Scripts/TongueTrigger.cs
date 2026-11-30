@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 舌頭:吹龍(深度)或右手扳機或鍵盤假輸入 → 舌頭伸出 → 舌頭任何一段碰到能吃的東西就黏住
+// 舌頭:吹龍(麥克風 BlowMicDetector,可選深度輔助,見 lengthSource)或右手扳機或鍵盤假輸入 → 舌頭伸出 → 舌頭任何一段碰到能吃的東西就黏住
 // (最靠近嘴巴的優先,舌頭停在那裡不穿過去)→ 縮回就吃掉。
 // 能吃的東西:螞蟻(AntWander → 毒素)、TongueFood(水珠 → 水分、礦石 → 礦石能量),都實作 ITongueEdible。
 // 掛在 TonguePivot。tongue 指向 Tongue 立方體,tip 指向 Tip。
@@ -17,6 +17,25 @@ public class TongueTrigger : MonoBehaviour
     public bool triggerAlsoWorks = true;
     [Tooltip("膨脹校準時右扳機是確認鍵,指定後校準期間扳機不會伸舌頭")]
     public ExpansionInput expansion;
+
+    // 舌頭長度從哪裡來(useDepth 打開時才有作用;關掉 = 只用扳機)
+    public enum LengthSource { MicOnly, DepthAssist, DepthOnly }
+    [Header("吹龍:麥克風 / 深度")]
+    [Tooltip("MicOnly = 只看麥克風閘門,長度跟著 BlowLevel01。\nDepthAssist = 閘門開時,深度有長條就取深度長度和 BlowLevel01 比較長的那個,沒有就用 BlowLevel01;變短有速度上限;閘門關時完全不看深度。\nDepthOnly = 舊行為,只看深度")]
+    public LengthSource lengthSource = LengthSource.MicOnly;
+    [Tooltip("麥克風吹龍偵測。留空會自動找")]
+    public BlowMicDetector micInput;
+    [Tooltip("麥克風閘門關閉後舌頭縮回的速度(0~1 長度/秒)。有指定 Depth Input 時改用它的 Retract Speed 換算,這個值不用")]
+    public float micRetractPerSecond = 5f;
+    [Tooltip("DepthAssist:閘門開著時舌頭變短的速度上限(0~1 長度/秒)。0 = 不限制。" +
+             "2026-11-21 用 15:44 的紀錄模擬:不限制時吹氣中舌頭突然掉 8 次,每秒 5 還有 4 次,每秒 2 = 0 次")]
+    public float assistMaxDropPerSecond = 2f;
+
+    public bool DepthStripFound => strip != null && strip.HornFound;
+    float blowLength;     // MicOnly / DepthAssist 目前的長度(0~1)
+    DepthStripDetector strip;
+    float nextMicSearch;   // 下一次可以搜尋 BlowMicDetector 的時間
+    float nextStripSearch; // 下一次可以搜尋 DepthStripDetector 的時間
 
     public float maxLength = 1.5f;
     public float catchDistance = 0.3f;  // 已不使用,改看下面的 Catch Length / Width / Height
@@ -71,8 +90,60 @@ public class TongueTrigger : MonoBehaviour
     [Tooltip("遊戲中按下左手搖桿(往下壓)切換吹龍偵測開/關;扳機一直都能用。左手把震一下 = 開、震兩下 = 關")]
     public bool allowDepthToggle = true;
 
+    [Header("畫面提示:吹龍偵測開/關")]
+    [Tooltip("在視野左下角一直顯示吹龍偵測目前是開還是關")]
+    public bool showDepthState = true;
+    [Tooltip("提示在頭部座標的位置(公尺,真實大小):x 左右、y 上下、z 前方距離")]
+    public Vector3 depthStateOffset = new Vector3(-0.17f, -0.14f, 0.6f);
+    public float depthStateFontSize = 0.2f;
+    public Color depthOnColor = new Color(0.3f, 1f, 0.4f);
+    public Color depthOffColor = new Color(1f, 0.45f, 0.35f);
+
+    TMPro.TextMeshPro depthStateText;
+    bool shownDepthState;
+    bool hasShownDepthState;
+
     float buzzUntil = -1f;
     float buzzAgainAt = -1f;
+
+    // 提示掛在頭(TonguePivot 的上層)底下,會跟著視線,也會跟著玩家縮放
+    void UpdateDepthStateLabel()
+    {
+        if (depthStateText == null)
+        {
+            if (!showDepthState) return;
+            Transform head = transform.parent != null ? transform.parent : transform;
+            var go = new GameObject("BlowStateLabel");
+            go.transform.SetParent(head, false);
+            depthStateText = go.AddComponent<TMPro.TextMeshPro>();
+            depthStateText.alignment = TMPro.TextAlignmentOptions.Center;
+            depthStateText.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            depthStateText.rectTransform.sizeDelta = new Vector2(0.3f, 0.06f);
+            // 永遠畫在最前面,不會被地面擋住
+            Material m = depthStateText.fontMaterial;
+            m.SetFloat(TMPro.ShaderUtilities.ShaderTag_ZTestMode, (float)UnityEngine.Rendering.CompareFunction.Always);
+            m.renderQueue = 4000;
+        }
+
+        depthStateText.gameObject.SetActive(showDepthState);
+        if (!showDepthState) return;
+
+        depthStateText.transform.localPosition = depthStateOffset;
+        depthStateText.transform.localRotation = Quaternion.identity;
+        depthStateText.fontSize = depthStateFontSize;
+
+        bool on = useDepth && HasBlowSource();
+        if (hasShownDepthState && on == shownDepthState) return;
+        hasShownDepthState = true;
+        shownDepthState = on;
+        depthStateText.text = on ? "BLOW ON" : "BLOW OFF";
+        depthStateText.color = on ? depthOnColor : depthOffColor;
+    }
+
+    void OnDestroy()
+    {
+        if (depthStateText != null) Destroy(depthStateText.gameObject);
+    }
 
     void UpdateDepthToggle()
     {
@@ -100,6 +171,7 @@ public class TongueTrigger : MonoBehaviour
     void Update()
     {
         UpdateDepthToggle();
+        UpdateDepthStateLabel();
         RawInput = ReadInput();
         float k = 1f - Mathf.Exp(-smoothing * Time.deltaTime);
         Extension = Mathf.Lerp(Extension, RawInput, k);
@@ -145,12 +217,73 @@ public class TongueTrigger : MonoBehaviour
         // 右手食指扳機:按多深舌頭伸多長(膨脹校準時扳機是確認鍵,不伸舌頭)
         float trigger = (expansion != null && expansion.IsCalibrating) ? 0f
             : OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, OVRInput.Controller.RTouch);
-        if (useDepth && depthInput != null)
+        if (useDepth && HasBlowSource())
         {
-            float depth = Mathf.Clamp01(depthInput.Length01);
-            return triggerAlsoWorks ? Mathf.Max(depth, trigger) : depth;
+            float blow = ReadBlow01();
+            return triggerAlsoWorks ? Mathf.Max(blow, trigger) : blow;
         }
         return trigger;
+    }
+
+    bool HasBlowSource()
+    {
+        if (lengthSource == LengthSource.DepthOnly) return depthInput != null;
+        // 沒找到時每 1 秒才搜尋一次整個場景(FullTest 很大,不要每幀找)
+        if (micInput == null && Time.unscaledTime >= nextMicSearch)
+        {
+            nextMicSearch = Time.unscaledTime + 1f;
+            micInput = FindAnyObjectByType<BlowMicDetector>();
+        }
+        return micInput != null;
+    }
+
+    // 吹龍輸入 0~1。舌頭完全由吹氣控制,沒有自動縮回計時
+    float ReadBlow01()
+    {
+        if (lengthSource == LengthSource.DepthOnly)
+        {
+            blowLength = 0f;
+            return Mathf.Clamp01(depthInput.Length01);
+        }
+
+        if (micInput.IsBlowing)
+        {
+            float target = micInput.BlowLevel01;
+            if (lengthSource == LengthSource.DepthAssist && depthInput != null)
+            {
+                // 由 BlowoutDepthProbe 執行時建立;沒找到時每 1 秒才搜尋一次整個場景
+                if (strip == null && Time.unscaledTime >= nextStripSearch)
+                {
+                    nextStripSearch = Time.unscaledTime + 1f;
+                    strip = FindAnyObjectByType<DepthStripDetector>();
+                }
+                // 取深度和麥克風比較長的那個:深度只能讓舌頭變長。
+                // 2026-11-21 實測:深度有時把完全伸出的吹龍量成 0(047 號),直接用深度會讓舌頭縮一下又彈出;
+                // 停吹後吹龍還伸著但不出聲時(071 號),深度比麥克風準。
+                if (DepthStripFound) target = Mathf.Max(target, depthInput.Length01);
+                target = Mathf.Clamp01(target);
+                // 變長立刻跟上;變短最多每秒 assistMaxDropPerSecond,深度一下看得到一下看不到時舌頭不會突然掉
+                blowLength = (target >= blowLength || assistMaxDropPerSecond <= 0f)
+                    ? target
+                    : Mathf.MoveTowards(blowLength, target, assistMaxDropPerSecond * Time.deltaTime);
+            }
+            else
+            {
+                blowLength = Mathf.Clamp01(target);
+            }
+        }
+        else
+        {
+            // 閘門關閉:照深度那邊的 retractSpeed(公尺/秒)換算成 0~1 長度/秒縮回;深度完全不看
+            float rate = micRetractPerSecond;
+            if (depthInput != null)
+            {
+                float span = depthInput.Extended - depthInput.Retracted;
+                if (depthInput.retractSpeed > 0f && span > 0.0001f) rate = depthInput.retractSpeed / span;
+            }
+            blowLength = Mathf.MoveTowards(blowLength, 0f, rate * Time.deltaTime);
+        }
+        return blowLength;
     }
 
     // 點在螞蟻的橢圓體範圍內時小於 1;橢圓體的長軸沿著身體方向。

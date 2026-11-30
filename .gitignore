@@ -23,6 +23,9 @@ Recordings/
 
 # 吹龍偵錯照片(DepthSnapshot)
 /DepthShots/
+/DepthShots_*/
+# 麥克風吹龍測試紀錄(blowlog、wav、照片;照片可能拍到公共空間的其他人,不要進版本控制)
+/BlowLogs_*/
 
 # 建置 / 打包產生的暫存
 /.utmp/
