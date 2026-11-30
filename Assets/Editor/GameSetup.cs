@@ -118,7 +118,18 @@ public static class GameSetup
         IEnumerable<MeshFilter> waterSources = markedWater.Count > 0
             ? markedWater
             : bg.GetComponentsInChildren<MeshFilter>(true).Where(IsAutoDroplet).ToList();
-        foreach (var mf in waterSources)
+        // 實驗室水珠:設定跟水珠一樣,但另外放一個清單,不算進森林的過關水量,也不參與「洞穴範圍避開水珠」「在森林範圍外」的檢查
+        var labDroplets = new List<TongueFood>();
+        var markedLabWater = LevelMarks.Of(marks, MarkKind.LabWater);
+        var labWaterSet = new HashSet<MeshFilter>(markedLabWater);
+        foreach (var mf in waterSources.Where(f => !labWaterSet.Contains(f)).Select(f => (f, lab: false))
+                                       .Concat(markedLabWater.Select(f => (f, lab: true))))
+        {
+            var (mfItem, isLab) = mf;
+            var food = SetupDroplet(mfItem);
+            (isLab ? labDroplets : droplets).Add(food);
+        }
+        TongueFood SetupDroplet(MeshFilter mf)
         {
             RemoveTerrainColliders(mf.transform);    // 水珠不是地面,也要能被吞掉
             var food = GetOrAdd<TongueFood>(mf.gameObject);
@@ -133,13 +144,15 @@ public static class GameSetup
             food.catchPadding = 0.08f;
             food.respawnSeconds = 0f;
             EditorUtility.SetDirty(food);
-            droplets.Add(food);
+            return food;
         }
         float waterTotal = droplets.Sum(dw => dw.TotalAmount);
         report.AppendLine($"水珠 {droplets.Count} 顆,總水量 {waterTotal:0} ml(大小 → 直徑^{WaterSizeExponent},直徑 {WaterRefDiameter} m = {WaterRefMl} ml;一口最多 {WaterMaxSipMl} ml)" +
             (markedWater.Count > 0 ? ",依標記" : ",自動找小球(沒有水珠標記)"));
         foreach (var wgrp in droplets.GroupBy(dw => dw.TotalAmount).OrderBy(grp => grp.Key))
             report.AppendLine($"  {wgrp.Key:0} ml x {wgrp.Count()} 顆" + (wgrp.First().bites > 1 ? $"(分 {wgrp.First().bites} 口,每口 {wgrp.First().amountPerBite:0.#} ml)" : ""));
+        if (labDroplets.Count > 0)
+            report.AppendLine($"實驗室水珠 {labDroplets.Count} 顆,總水量 {labDroplets.Sum(dw => dw.TotalAmount):0} ml(只補水,不算進第一關的過關水量)");
 
         // ---- 2. 礦石 ----
         EditorUtility.DisplayProgressBar("Setup Game", "設定礦石", 0.3f);
