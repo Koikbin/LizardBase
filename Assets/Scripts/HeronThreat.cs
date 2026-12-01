@@ -152,6 +152,16 @@ public class HeronThreat : MonoBehaviour
     [Tooltip("被擋下幾口後放棄、走回起點。")]
     public int bitesToGiveUp = 3;
 
+    [Header("被螞蟻攻擊(由別的腳本寫入,例如 HeronSuppressor)")]
+    [Tooltip("身上螞蟻的比例 0~1。0 = 不受影響(預設)。走過來和咬空後補步的速度 ×(1 - 這個值)。撲咬、撞開、走回起點都不受影響,也不會因此放棄。")]
+    [Range(0f, 1f)] public float suppression01 = 0f;
+    [Tooltip("被迫停住(身上螞蟻到上限):原地不走、不轉身、不咬(正在預告的這一口取消;已經撲出去的照常做完),直到解除。甩頭由 HeronNeckAim 表現。")]
+    public bool forcedStop = false;
+    [Tooltip("預告被取消後,解除停住再隔幾秒才重新預告。")]
+    public float interruptedRetrySeconds = 1f;
+    [HideInInspector] public int antsOnBody;   // 只給頭上的除錯文字用
+    [HideInInspector] public int antsMax;
+
     [Header("聲音與震動")]
     [Tooltip("擋下一口時讓兩隻手把震動。")]
     public bool hapticOnBlocked = true;
@@ -193,8 +203,8 @@ public class HeronThreat : MonoBehaviour
         ? expansion.SecondsAboveThreshold(expandThreshold) : float.PositiveInfinity;
 
     // 還沒校準完就不出發;鍵盤測試模式不需要校準
-    bool CalibrationPending => expansion != null && expansion.isActiveAndEnabled
-        && !DebugInput.Active && !ExpansionCalibration.IsDone;
+    // 按鈕膨脹(useGripButtons)不用校準,IsCalibrating 一律 false
+    bool CalibrationPending => expansion != null && expansion.IsCalibrating && !DebugInput.Active;
     public float DefenseProgress01 => bitesToGiveUp > 0 ? Mathf.Clamp01(blockedCount / (float)bitesToGiveUp) : 0f;
 
     // ---- 給 HeronNeckAim 看(唯讀,不影響原本行為) ----
@@ -475,6 +485,9 @@ public class HeronThreat : MonoBehaviour
         if (player == null) return;
         if (CheckPlayerLeft()) return;
 
+        // 被螞蟻逼得停住:原地不動、不轉身
+        if (forcedStop) { ApplyRotation(0f); return; }
+
         Vector3 pos = transform.position;
         Vector3 toPlayer = Flat(player.position - pos);
         float dist = toPlayer.magnitude;
@@ -489,7 +502,7 @@ public class HeronThreat : MonoBehaviour
             return;
         }
 
-        float step = Mathf.Min(walkSpeed * Time.deltaTime, Mathf.Max(0f, dist - attackDistance));
+        float step = Mathf.Min(walkSpeed * SuppressedSpeedFactor * Time.deltaTime, Mathf.Max(0f, dist - attackDistance));
         Vector3 next = step > 0f ? MoveWithWalls(pos, toPlayer / dist * step) : pos;
         bool blocked = step > 0.00001f && Flat(next - pos).magnitude < step * 0.2f;
         if (blocked != wallBlocked)
@@ -519,7 +532,9 @@ public class HeronThreat : MonoBehaviour
         if (CheckPlayerLeft()) return;
 
         Vector3 toPlayer = Flat(player.position - attackPos);
-        if (toPlayer.sqrMagnitude > 0.000001f) TurnToward(toPlayer);
+        // 被螞蟻逼得停住時不轉身(撲咬、撞開途中除外,那兩段照常做完)
+        bool frozen = forcedStop && (CurrentBitePhase == BitePhase.Waiting || CurrentBitePhase == BitePhase.Windup);
+        if (!frozen && toPlayer.sqrMagnitude > 0.000001f) TurnToward(toPlayer);
 
         float offset = 0f;   // 沿面向方向的位移;負 = 往後
         float tilt = 0f;     // 後仰角度
@@ -528,6 +543,13 @@ public class HeronThreat : MonoBehaviour
         {
             case BitePhase.Waiting:
             {
+                // 被螞蟻逼得停住:原地等,下一口的倒數暫停,也不重新走過去
+                if (forcedStop)
+                {
+                    phaseEnd += Time.deltaTime;
+                    break;
+                }
+
                 // 玩家走遠了:重新走過去,不要在原地對空氣(地板)一直咬
                 if (toPlayer.magnitude > attackDistance + reengageMargin)
                 {
@@ -543,10 +565,10 @@ public class HeronThreat : MonoBehaviour
                     return;
                 }
 
-                // 上一口咬空:走近一點再咬(一樣會被牆擋)
+                // 上一口咬空:走近一點再咬(一樣會被牆擋;身上有螞蟻時變慢)
                 if (stepPending)
                 {
-                    Vector3 want = Vector3.MoveTowards(attackPos, stepTarget, walkSpeed * Time.deltaTime) - attackPos;
+                    Vector3 want = Vector3.MoveTowards(attackPos, stepTarget, walkSpeed * SuppressedSpeedFactor * Time.deltaTime) - attackPos;
                     Vector3 moved = MoveWithWalls(attackPos, want);
                     bool stuck = Flat(moved - attackPos).magnitude < want.magnitude * 0.2f;
                     attackPos = moved;
@@ -559,6 +581,16 @@ public class HeronThreat : MonoBehaviour
 
             case BitePhase.Windup:
             {
+                // 被螞蟻逼得停住:取消這一口,回到等待(姿勢直接回正);停住期間倒數暫停,解除後隔 interruptedRetrySeconds 再預告
+                if (forcedStop)
+                {
+                    CurrentBitePhase = BitePhase.Waiting;
+                    phaseEnd = Time.time + interruptedRetrySeconds;
+                    judgeMax = 0f;
+                    LogPhase("身上螞蟻太多,這一口取消,原地甩頭");
+                    break;   // offset、tilt 維持 0
+                }
+
                 float t = windupSeconds > 0f ? Mathf.Clamp01((Time.time - windupStart) / windupSeconds) : 1f;
                 float s = Mathf.SmoothStep(0f, 1f, t);
                 offset = -windupBackDistance * s;
@@ -706,6 +738,9 @@ public class HeronThreat : MonoBehaviour
             Caught(holdAtFullLunge: false);
         }
     }
+
+    // ---- 被螞蟻攻擊 ----
+    float SuppressedSpeedFactor => forcedStop ? 0f : 1f - Mathf.Clamp01(suppression01);
 
     // ---- 咬中判定 ----
     public int MissCount { get; private set; }
@@ -1089,6 +1124,8 @@ public class HeronThreat : MonoBehaviour
         string line3 = expandLocked
             ? "<size=60%><color=#FFA040>close hands first</color></size>"
             : $"<size=60%>blocked {blockedCount}/{bitesToGiveUp}</size>";
+        if (antsOnBody > 0 || forcedStop)
+            line3 += $"\n<size=60%><color=#C080FF>ants {antsOnBody}/{antsMax}{(forcedStop ? " STUNNED" : "")}</color></size>";
         return line1 + "\n" + line2 + "\n" + line3;
     }
 

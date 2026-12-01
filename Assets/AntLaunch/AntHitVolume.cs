@@ -4,6 +4,11 @@ using UnityEngine;
 // 螞蟻的受擊範圍,不用碰撞體(天敵身上不能有碰撞體,會擋到舌頭和爬行)。
 // 沿著骨架:每根骨頭和它的上一層骨頭之間當成一段膠囊,半徑 radius。會跟著動畫和脖子轉動。
 // AntSwarm 每幀用螞蟻的飛行線段檢查有沒有穿過任何一段膠囊;打中就呼叫 RegisterHit。
+//
+// 黏住與被迫停住:
+//   打中的螞蟻黏在打中的那根骨頭上(AntSwarm 管理),黏住的數量由 AntSwarm 每幀回報到 StuckCount。
+//   黏到 maxStuck 隻 → 被迫停住(IsStunned):shedSeconds 秒內螞蟻一隻一隻掉光(AllowedStuck 往下降,AntSwarm 照著放掉),
+//   掉光後恢復。被迫停住期間新的螞蟻黏不上去(AcceptsStick = false)。
 public class AntHitVolume : MonoBehaviour
 {
     public static readonly List<AntHitVolume> All = new List<AntHitVolume>();
@@ -13,9 +18,59 @@ public class AntHitVolume : MonoBehaviour
     [Tooltip("用哪些骨頭。留空 = 自動抓子物件裡 SkinnedMeshRenderer 的骨頭;沒有骨頭就用所有子物件")]
     public Transform[] bones;
 
+    [Header("黏住 / 被迫停住")]
+    [Tooltip("身上黏到幾隻螞蟻就被迫停住。要小於 AntSwarm 的同時存在上限,否則會先被回收")]
+    public int maxStuck = 40;
+    [Tooltip("被迫停住後,幾秒內螞蟻掉光(= 停住多久)")]
+    public float shedSeconds = 4f;
+
     public int HitCount { get; private set; }
     // 被螞蟻打中(打中的位置)
     public event System.Action<Vector3> AntHit;
+    // 開始 / 結束被迫停住
+    public event System.Action StunStarted;
+    public event System.Action StunEnded;
+
+    // 目前黏在身上的螞蟻數(AntSwarm 每幀更新)
+    public int StuckCount { get; private set; }
+    public bool IsStunned { get; private set; }
+    public bool AcceptsStick => !IsStunned;
+    // 黏住的比例 0~1(被迫停住時 = 1)
+    public float Load01 => IsStunned ? 1f : (maxStuck > 0 ? Mathf.Clamp01((float)StuckCount / maxStuck) : 0f);
+
+    float stunStart;
+    int stunStartCount;
+
+    // 現在最多還能留幾隻。沒有被迫停住 = 不限制;停住時從開始的數量線性降到 0
+    public int AllowedStuck
+    {
+        get
+        {
+            if (!IsStunned) return int.MaxValue;
+            float t = shedSeconds > 0f ? Mathf.Clamp01((Time.time - stunStart) / shedSeconds) : 1f;
+            return Mathf.CeilToInt(stunStartCount * (1f - t));
+        }
+    }
+
+    // AntSwarm 每幀數完黏住的螞蟻後呼叫
+    public void ReportStuck(int count)
+    {
+        StuckCount = count;
+        if (!IsStunned && maxStuck > 0 && count >= maxStuck)
+        {
+            IsStunned = true;
+            stunStart = Time.time;
+            stunStartCount = count;
+            Debug.Log($"[AntLaunch] {name} 黏了 {count} 隻螞蟻,被迫停住 {shedSeconds:F1} 秒");
+            StunStarted?.Invoke();
+        }
+        else if (IsStunned && count == 0 && Time.time - stunStart >= shedSeconds)
+        {
+            IsStunned = false;
+            Debug.Log($"[AntLaunch] {name} 螞蟻掉光,恢復行動");
+            StunEnded?.Invoke();
+        }
+    }
 
     Transform[] points;
     int[] parentIndex;   // 上一層骨頭在 points 裡的索引,-1 = 沒有(只算一顆球)
@@ -51,9 +106,13 @@ public class AntHitVolume : MonoBehaviour
     }
 
     // 線段 a→b 有沒有穿過受擊範圍;有的話回傳最靠近 a 的打中位置
-    public bool SegmentHit(Vector3 a, Vector3 b, out Vector3 hitPoint)
+    public bool SegmentHit(Vector3 a, Vector3 b, out Vector3 hitPoint) => SegmentHit(a, b, out hitPoint, out _);
+
+    // 同上,另外回傳打中的骨頭(螞蟻黏在這根骨頭上,跟著動)
+    public bool SegmentHit(Vector3 a, Vector3 b, out Vector3 hitPoint, out Transform hitBone)
     {
         hitPoint = default;
+        hitBone = null;
         if (points == null || points.Length == 0) return false;
         float bestS = float.MaxValue;
         float r2 = radius * radius;
@@ -67,6 +126,7 @@ public class AntHitVolume : MonoBehaviour
             {
                 bestS = s;
                 hitPoint = c1;
+                hitBone = points[i];
             }
         }
         return bestS < float.MaxValue;

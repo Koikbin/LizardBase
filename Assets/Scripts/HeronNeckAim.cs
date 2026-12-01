@@ -53,6 +53,16 @@ public class HeronNeckAim : MonoBehaviour
     [Tooltip("算咬擊前傾時,脖子最多分擔幾度。越小身體彎得越多、脖子根部越不容易露出來。")]
     public float biteNeckLimitDeg = 35f;
 
+    [Header("被螞蟻攻擊:甩頭")]
+    [Tooltip("被迫停住(HeronThreat.forcedStop)時左右甩頭的角度(度,單邊)。")]
+    public float shakeStunnedDeg = 35f;
+    [Tooltip("身上有螞蟻但還沒到上限時的甩頭角度(度,單邊),會乘上身上螞蟻的比例(suppression01)。0 = 沒到上限不甩。")]
+    public float shakeLoadedDeg = 12f;
+    [Tooltip("甩頭速度(來回次數/秒)。")]
+    public float shakeHz = 4f;
+    [Tooltip("甩頭幅度變大/變小的速度(越大越快)。")]
+    public float shakeBlendSpeed = 6f;
+
     [Header("除錯")]
     [Tooltip("每次預告開始時印一行距離資訊。")]
     public bool logOnWindup = true;
@@ -74,6 +84,8 @@ public class HeronNeckAim : MonoBehaviour
     Vector3 pivotInRoot;          // Neck_1 在 HeronRoot 本地座標的位置
     float neckLength;             // Neck_1→嘴尖 的長度(world 公尺)
     Quaternion smoothedDelta = Quaternion.identity;   // 平滑後的總彎曲量(chainParent 座標)
+    float shakeAmp;               // 目前甩頭幅度(度),平滑過
+    float shakePhase;
     bool ready;
     HeronHipLean hipLean;         // 只給除錯預測用(決定傾斜轉軸),不影響脖子實際動作
     float solveLimitDeg = -1f;    // 大於等於 0 時,解算暫時用這個上限(算咬擊前傾時讓身體優先)
@@ -216,7 +228,26 @@ public class HeronNeckAim : MonoBehaviour
 
         float k = 1f - Mathf.Exp(-Mathf.Max(0f, speed) * Time.deltaTime);
         smoothedDelta = Quaternion.Slerp(smoothedDelta, targetDelta, k);
-        ApplyToBones(smoothedDelta);
+        // 被螞蟻攻擊:在平滑後的姿勢上疊一個左右甩動(平滑太慢會把甩頭抹掉,所以疊在後面)。
+        // 脖子休息時幾乎垂直,繞垂直軸轉頭頂不會動;所以繞「脖子目前朝向的水平方向」轉,脖子往左右兩側擺。
+        // 撲咬時不甩,避免影響嘴尖碰到頭的判定
+        float shakeTarget = 0f;
+        if (active && !strike)
+            shakeTarget = heron.forcedStop ? shakeStunnedDeg : shakeLoadedDeg * Mathf.Clamp01(heron.suppression01);
+        shakeAmp = Mathf.Lerp(shakeAmp, shakeTarget, 1f - Mathf.Exp(-shakeBlendSpeed * Time.deltaTime));
+        Quaternion shaken = smoothedDelta;
+        if (shakeAmp > 0.05f)
+        {
+            shakePhase += Time.deltaTime * shakeHz * 2f * Mathf.PI;
+            float deg = Mathf.Sin(shakePhase) * shakeAmp;
+            // 轉軸 = 垂直於脖子方向、也垂直於側面方向 → 脖子根部到嘴尖整條往側面擺(擺幅最大)
+            Vector3 neckDirW = (parentRot * (smoothedDelta * restDirParent)).normalized;
+            Vector3 sideW = Vector3.Cross(Vector3.up, neckDirW);
+            if (sideW.sqrMagnitude < 0.01f) sideW = Vector3.Cross(Vector3.up, transform.forward);   // 脖子剛好垂直
+            Vector3 axisW = Vector3.Cross(neckDirW, sideW.normalized).normalized;
+            shaken = Quaternion.AngleAxis(deg, inverseParent * axisW) * smoothedDelta;
+        }
+        ApplyToBones(shaken);
         DisplayedBeakTipWorld = BeakTipWorld;
         heron.CheckBeakContact(DisplayedBeakTipWorld);   // 用這一幀最後的姿勢判定有沒有咬到
     }
