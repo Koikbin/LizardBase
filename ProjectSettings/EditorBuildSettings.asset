@@ -20,6 +20,9 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/Scenes/DepthTest.unity
     guid: 47378a6c5fdeed64abebaa23c928cd66
+  - enabled: 0
+    path: "Assets/NOVA/\u592A\u7A7A/Scenes/\u5834\u666F1.0.unity"
+    guid: b7d511c59e85d5544bea91e393d9cdf4
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
     com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: bcd323acb90a7954b8b28d7798923ffb, type: 2}
