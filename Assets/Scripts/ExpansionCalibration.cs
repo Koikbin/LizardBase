@@ -41,6 +41,8 @@ public class ExpansionCalibration : MonoBehaviour
         MinD = MaxD = MinA = MaxA = 0f;
     }
 
+    public event System.Action ClosedRecorded;          // 併攏量完(進入等待外展)
+    public event System.Action<string> Failed;          // 外展量測失敗,回到併攏;參數 = open_hands_wider / raise_elbows / no_elbow
     ExpansionInput input;
     int step;                 // 0 = 等待併攏, 1 = 等待外展
     float pendingMinD;
@@ -103,6 +105,7 @@ public class ExpansionCalibration : MonoBehaviour
             pendingElbowValid = input.ElbowReady;
             if (pendingElbowValid) pendingMinA = input.elbow.Angle;
             step = 1;
+            ClosedRecorded?.Invoke();
             return;
         }
 
@@ -110,6 +113,7 @@ public class ExpansionCalibration : MonoBehaviour
         {
             hint = "\nOpen hands wider";
             step = 0;
+            Failed?.Invoke("open_hands_wider");
             return;
         }
 
@@ -120,6 +124,7 @@ public class ExpansionCalibration : MonoBehaviour
         {
             hint = input.ElbowReady ? "\nRaise elbows wider" : "\nNo elbow tracking";
             step = 0;
+            Failed?.Invoke(input.ElbowReady ? "raise_elbows" : "no_elbow");
             return;
         }
 
