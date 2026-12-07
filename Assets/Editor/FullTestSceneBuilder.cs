@@ -122,6 +122,11 @@ public static class FullTestSceneBuilder
             so.FindProperty("surfaceMask").intValue = ~((1 << IgnoreRaycastLayer) | (1 << UILayer));
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // 頭鑽進石頭/植物/地面時畫面變黑(防穿模),參考會自己找
+            var headFade = player.AddComponent<HeadPenetrationFade>();
+            headFade.head = head;
+            headFade.body = cc;
+
             // 從背景最上方往下找地面(出生點在高處平台上時才不會掉到下層)
             if (!TerrainSetup.PlaceAtSpawn(player.transform, bg, log))
                 TerrainSetup.SnapPlayerToGround(player.transform, log, fromTop: true);

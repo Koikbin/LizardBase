@@ -133,6 +133,13 @@ public class LizardLocomotion : MonoBehaviour
     public bool IsSliding { get; private set; }
     private float slideSpeed;
 
+    // 沼澤(SwampZone):站在沼澤上會慢慢下沉,手抓不住泥巴,要快速揮手才浮得起來、往前走
+    public bool InSwamp { get; private set; }
+    public float SwampDepth01 => SwampZone.Instance != null && SwampZone.Instance.maxSinkDepth > 0f ? swampDepth / SwampZone.Instance.maxSinkDepth : 0f;
+    public float SwampWave => swampWave;
+    private float swampDepth;   // 已經沉多深(真實公尺)
+    private float swampWave;    // 揮手力道 0~1(平滑過)
+
     // 給模型動畫用(LizardPoseDriver):手有沒有抓住地面或牆
     public bool IsLeftGrabbing => leftHand != null && leftHand.isGrabbing;
     public bool IsRightGrabbing => rightHand != null && rightHand.isGrabbing;
@@ -213,7 +220,8 @@ public class LizardLocomotion : MonoBehaviour
         if (logDiagnostics && Time.time >= nextDiagTime)
         {
             nextDiagTime = Time.time + 1f;
-            Debug.Log($"[Loco] 玩家 {transform.position} 著地={characterController.isGrounded} 縮放={SizeScale:F2} | " +
+            Debug.Log($"[Loco] 玩家 {transform.position} 著地={characterController.isGrounded} 縮放={SizeScale:F2}" +
+                      (InSwamp || swampDepth > 0f ? $" 沼澤={InSwamp} 沉 {swampDepth:F2}m 揮手 {swampWave:F2}" : "") + " | " +
                       $"{Diag(leftHand, leftGrip)} | {Diag(rightHand, rightGrip)}");
         }
     }
@@ -293,6 +301,12 @@ public class LizardLocomotion : MonoBehaviour
         trackingSpace.localRotation = rot;
         trackingSpace.localPosition = new Vector3(-rotatedHead.x, seated ? -seatedGroundHeight : 0f, -rotatedHead.z);
 
+        // 膨脹放大/縮小時 ExpansionInput 會水平挪動 OVRCameraRig(讓頭不跳),來回幾次會累積偏移,
+        // 視角就不在碰撞膠囊正上方、容易穿模。重設時一起歸零。
+        Transform rig = trackingSpace.parent;
+        if (rig != null && rig.parent == transform)
+            rig.localPosition = new Vector3(0f, rig.localPosition.y, 0f);
+
         // 手的位置瞬間跳了,不能算成一次拉動
         ResetHand(leftHand);
         ResetHand(rightHand);
@@ -364,6 +378,7 @@ public class LizardLocomotion : MonoBehaviour
 
     private void Tick(float deltaTime, bool leftGrip, bool rightGrip)
     {
+        InSwamp = DetectSwamp();
         UpdateGrab(leftHand, leftGrip);
         UpdateGrab(rightHand, rightGrip);
 
@@ -372,6 +387,8 @@ public class LizardLocomotion : MonoBehaviour
 
         // 兩手都抓住時採用移動較多的那隻，這樣放著不動的手不會讓另一隻手的拉動減半
         Vector3 bodyMove = leftMove.sqrMagnitude >= rightMove.sqrMagnitude ? leftMove : rightMove;
+
+        bodyMove += Swamp(deltaTime);
 
         if (IsClimbing)
         {
@@ -420,8 +437,77 @@ public class LizardLocomotion : MonoBehaviour
         slideSpeed = 0f;
         IsSliding = false;
         bounceRemaining = 0f;
+        swampDepth = 0f;
+        swampWave = 0f;
+        InSwamp = false;
+        ApplySwampDepth();
         ResetHand(leftHand);
         ResetHand(rightHand);
+    }
+
+    // 腳底正下方是沼澤標記的物件 → 在沼澤裡(跳起來往上的時候不算)
+    private bool DetectSwamp()
+    {
+        var swamp = SwampZone.Instance;
+        if (swamp == null || characterController == null) return false;
+        if (airborne && verticalVelocity > 0f) return false;
+        float s = SizeScale;
+        Vector3 origin = transform.TransformPoint(characterController.center);
+        float reach = characterController.center.y + 2f * characterController.skinWidth + 0.04f * s;
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, rayResults, reach, surfaceMask, QueryTriggerInteraction.Ignore);
+        float nearest = float.MaxValue;
+        bool isSwamp = false;
+        for (int i = 0; i < count; i++)
+        {
+            var hit = rayResults[i];
+            if (hit.collider.transform.IsChildOf(transform) || hit.distance >= nearest) continue;
+            nearest = hit.distance;
+            isSwamp = swamp.IsSwamp(hit.collider);
+        }
+        return isSwamp;
+    }
+
+    // 沼澤:不揮手就往下沉,快速揮手 → 浮上來、往看的方向前進。回傳這一幀身體的水平移動
+    private Vector3 Swamp(float deltaTime)
+    {
+        var swamp = SwampZone.Instance;
+        if (swamp == null)
+        {
+            if (swampDepth > 0f) { swampDepth = 0f; ApplySwampDepth(); }
+            return Vector3.zero;
+        }
+
+        Vector3 move = Vector3.zero;
+        if (InSwamp && !IsClimbing)
+        {
+            // 揮手力道:兩手速度(真實公尺/秒)的平均
+            float handSpeed = (leftHand.localVelocity.magnitude + rightHand.localVelocity.magnitude) * 0.5f;
+            float target = Mathf.Max(swamp.WaveStrength(handSpeed), DebugInput.SwampWave ? 1f : 0f);   // 沒頭盔:按住 K = 揮手
+            swampWave = Mathf.MoveTowards(swampWave, target, deltaTime / Mathf.Max(0.01f, swamp.waveSmoothing));
+
+            swampDepth += (swamp.sinkSpeed - swampWave * swamp.riseSpeed) * deltaTime;
+            Vector3 forward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
+            move = forward * (swampWave * swamp.forwardSpeed * SizeScale * deltaTime);
+        }
+        else
+        {
+            swampWave = 0f;
+            swampDepth -= swamp.recoverSpeed * deltaTime;   // 爬出沼澤:慢慢浮回正常高度
+        }
+        swampDepth = Mathf.Clamp(swampDepth, 0f, swamp.maxSinkDepth);   // 沉到最底就停住
+        ApplySwampDepth();
+        return move;
+    }
+
+    // 下沉 = 把 OVRCameraRig 往下移(碰撞身體不動,還是站在泥巴表面)
+    private void ApplySwampDepth()
+    {
+        if (trackingSpace == null) return;
+        Transform rig = trackingSpace.parent;
+        if (rig == null || rig.parent != transform) return;
+        float y = -swampDepth * SizeScale;
+        Vector3 lp = rig.localPosition;
+        if (!Mathf.Approximately(lp.y, y)) rig.localPosition = new Vector3(lp.x, y, lp.z);
     }
 
     // CharacterController.Move 撞到東西時呼叫。撞到 BounceSurface 的側面 → 往回彈一小段
@@ -514,6 +600,9 @@ public class LizardLocomotion : MonoBehaviour
     {
         float radius = (hand.isGrabbing ? releaseRadius : grabRadius) * SizeScale;
         FindSurfaces(hand.position, radius, out bool touchingGround, out bool touchingClimbable);
+
+        // 沼澤裡手抓不住地面(泥巴),只能揮手;旁邊的岩壁(Climbable)還是可以抓著爬出去
+        if (InSwamp) touchingGround = false;
 
         // 抓住牆後只要 Grip 還按著就不會放手，即使手暫時離開牆面
         bool onClimbable = gripHeld && (touchingClimbable || hand.onClimbable);

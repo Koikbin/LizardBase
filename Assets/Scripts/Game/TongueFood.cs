@@ -45,11 +45,19 @@ public class TongueFood : MonoBehaviour, ITongueEdible
     [Header("咬一口的外觀(Swallow Whole 不勾時)")]
     public Material chunkMaterial;
     public float chunkSize = 0.06f;
-    public Color depletedTint = new Color(0.3f, 0.3f, 0.3f, 1f);
+    [Tooltip("咬完時的顏色亮度(原本顏色的幾倍,0 = 全黑)")]
+    [Range(0f, 1f)] public float depletedBrightness = 0.2f;
+    [Tooltip("咬完時的發光強度(原本發光的幾倍)。礦石的亮主要來自發光,這個要壓低才看得出變暗")]
+    [Range(0f, 1f)] public float depletedGlow = 0.05f;
+    [Tooltip("咬完時的不透明度(1 = 完全不透明)。水晶材質本身是透明的,發光變暗後會幾乎看不見,所以咬完要變實心")]
+    [Range(0f, 1f)] public float depletedOpacity = 1f;
+    [Tooltip("打勾 = 每咬一口就暗一階(3 口 = 暗三次),咬完最暗;不勾 = 咬完才一次變暗")]
+    public bool dimEachBite = true;
 
     static readonly Collider[] overlap = new Collider[32];
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ColorId = Shader.PropertyToID("_Color");
+    static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     Renderer[] renderers;
     Collider[] colliders;
@@ -181,8 +189,8 @@ public class TongueFood : MonoBehaviour, ITongueEdible
 
     public Bounds WorldBounds()
     {
-        // 編輯器裡(沒進 Play)Awake 不會執行,這裡要自己抓
-        if (renderers == null) renderers = GetComponentsInChildren<Renderer>(true);
+        // 編輯器裡(沒進 Play)Awake 不會執行,這裡要自己抓;編輯器重新編譯後留下的舊清單可能是空的或過期,每次重抓
+        if (renderers == null || !Application.isPlaying) renderers = GetComponentsInChildren<Renderer>(true);
         Bounds b = default;
         bool any = false;
         foreach (var r in renderers)
@@ -261,7 +269,7 @@ public class TongueFood : MonoBehaviour, ITongueEdible
         {
             if (chunk != null) Destroy(chunk.gameObject);
             chunk = null;
-            if (bitesLeft <= 0) SetTint(depletedTint);
+            UpdateDim();
         }
 
         if (bitesLeft <= 0 && respawnSeconds > 0f) Invoke(nameof(Respawn), respawnSeconds);
@@ -326,7 +334,7 @@ public class TongueFood : MonoBehaviour, ITongueEdible
         bool gone = swallowWhole && bitesLeft <= 0;
         SetVisible(!gone);
         SetColliders(!gone);
-        if (bitesLeft <= 0 && !swallowWhole) SetTint(depletedTint); else ClearTint();
+        UpdateDim();
     }
 
     void Respawn()
@@ -349,18 +357,35 @@ public class TongueFood : MonoBehaviour, ITongueEdible
     void SetVisible(bool v) { foreach (var r in renderers) if (r != null) r.enabled = v; }
     void SetColliders(bool v) { foreach (var c in colliders) if (c != null) c.enabled = v; }
 
-    void SetTint(Color c)
+    // 礦石變暗:照已經咬掉的比例,把顏色和發光一起壓暗(水珠不變暗)
+    void UpdateDim()
+    {
+        if (swallowWhole || bites <= 0) { ClearTint(); return; }
+        float eaten = 1f - (float)Mathf.Max(0, bitesLeft) / bites;   // 0 = 沒咬過,1 = 咬完
+        float t = dimEachBite ? eaten : (bitesLeft <= 0 ? 1f : 0f);
+        if (t <= 0f) { ClearTint(); return; }
+        SetDim(Mathf.Lerp(1f, depletedBrightness, t), Mathf.Lerp(1f, depletedGlow, t), t);
+    }
+
+    // 用材質原本的顏色乘上倍率,透明度往 Depleted Opacity 靠(t = 咬掉的比例);發光也一起乘
+    void SetDim(float brightness, float glow, float t)
     {
         var mpb = new MaterialPropertyBlock();
         foreach (var r in renderers)
         {
             if (r == null) continue;
+            var m = r.sharedMaterial;
+            if (m == null) continue;
             r.GetPropertyBlock(mpb);
-            mpb.SetColor(BaseColorId, c);
-            mpb.SetColor(ColorId, c);
+            if (m.HasProperty(BaseColorId)) mpb.SetColor(BaseColorId, Dim(m.GetColor(BaseColorId), brightness, t));
+            if (m.HasProperty(ColorId)) mpb.SetColor(ColorId, Dim(m.GetColor(ColorId), brightness, t));
+            if (m.HasProperty(EmissionColorId)) mpb.SetColor(EmissionColorId, Scale(m.GetColor(EmissionColorId), glow));
             r.SetPropertyBlock(mpb);
         }
     }
+
+    static Color Scale(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, c.a);
+    Color Dim(Color c, float k, float t) => new Color(c.r * k, c.g * k, c.b * k, Mathf.Lerp(c.a, depletedOpacity, t));
 
     void ClearTint() { foreach (var r in renderers) if (r != null) r.SetPropertyBlock(null); }
 

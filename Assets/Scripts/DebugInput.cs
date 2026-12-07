@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 // 沒有頭顯時,用鍵盤假裝吹龍與雙手外展。
 // 按住 Space = 吹龍(Blow01 慢慢升),放開慢慢降。
 // 按住 E = 雙手外展(Expand01 慢慢升)。
-// WASD 移動(勾 useArrowKeys 改用方向鍵),按住滑鼠右鍵轉視角。J = 跳(模擬兩手往下推),R = 遊戲結束後重新開始。
+// WASD 移動(勾 useArrowKeys 改用方向鍵),按住滑鼠右鍵轉視角。J = 跳(模擬兩手往下推),R = 遊戲結束後重新開始,按住 K = 在沼澤裡快速揮手。
 // 模擬手(給 LizardLocomotion 用):按住滑鼠左鍵 = 左手、按住 F = 右手,手會放到游標指到的表面上,往下拖就把身體往前/往上拉。
 // 掛在任何一個物件上即可(例如 Systems 底下新建一個 DebugInput 物件)。
 // 勾掉 useKeyboard 就回到真實輸入。
@@ -21,6 +21,7 @@ public class DebugInput : MonoBehaviour
     public static Vector2 PointerPosition;   // 滑鼠在螢幕上的位置(像素)
     public static bool JumpDown;             // 這一幀按下 J
     public static bool RestartDown;          // 這一幀按下 R
+    public static bool SwampWave;            // 按住 K = 在沼澤裡快速揮手
 
     public bool useKeyboard = true;
     [Tooltip("偵測到頭顯(含 Quest Link)時自動停用鍵盤輸入,否則實機上舌頭會一直讀鍵盤而無法用扳機/吹龍")]
@@ -58,9 +59,10 @@ public class DebugInput : MonoBehaviour
     void Update()
     {
         Active = ShouldBeActive;
-        if (!Active) { ClearHands(); Blow01 = 0; Expand01 = 0; JumpDown = RestartDown = false; return; }
+        if (!Active) { ClearHands(); Blow01 = 0; Expand01 = 0; JumpDown = RestartDown = SwampWave = false; return; }
         JumpDown = KeyDown(KeyCode.J);
         RestartDown = KeyDown(KeyCode.R);
+        SwampWave = KeyHeld(KeyCode.K);
 
         if (pitchRoot != null) pitchRoot.localPosition = Vector3.up * simulatedEyeHeight;
 
@@ -114,6 +116,7 @@ public class DebugInput : MonoBehaviour
         if (k == KeyCode.Space) return kb.spaceKey.isPressed;
         if (k == KeyCode.E) return kb.eKey.isPressed;
         if (k == KeyCode.F) return kb.fKey.isPressed;
+        if (k == KeyCode.K) return kb.kKey.isPressed;
         return false;
     }
     bool LeftMouseHeld() { return Mouse.current != null && Mouse.current.leftButton.isPressed; }

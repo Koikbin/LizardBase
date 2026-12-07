@@ -367,6 +367,21 @@ public static class GameSetup
         }
         else if (predatorEdge.Count > 0) report.AppendLine($"⚠ 天敵區域邊界只有 {predatorEdge.Count} 個物件,至少要 3 個才能連成範圍");
 
+        // 沼澤:站上去慢慢下沉,要快速揮手才浮得起來、往前走
+        var swampMarks = LevelMarks.Of(marks, MarkKind.Swamp);
+        var oldSwamp = systems.GetComponent<SwampZone>();
+        if (swampMarks.Count == 0 && oldSwamp != null) Object.DestroyImmediate(oldSwamp);
+        if (swampMarks.Count > 0)
+        {
+            var swamp = GetOrAdd<SwampZone>(systems);
+            swamp.surfaces = swampMarks.Select(m => m.transform).ToArray();
+            EditorUtility.SetDirty(swamp);
+            int withCollider = swampMarks.Count(m => m.GetComponentsInChildren<Collider>(true).Any(c => !c.isTrigger));
+            report.AppendLine($"沼澤:{swampMarks.Count} 個物件({string.Join("、", swampMarks.Select(m => m.name))}),站上去每秒沉 {swamp.sinkSpeed} m、最深 {swamp.maxSinkDepth} m,快速揮手浮起、往前(真實公尺)");
+            if (withCollider < swampMarks.Count)
+                report.AppendLine($"  ⚠ 有 {swampMarks.Count - withCollider} 個沼澤物件沒有碰撞體,站不上去也就不會下沉;先跑 Setup Terrain");
+        }
+
         // 石頭階梯:坑 = 深淵(掉進去遊戲結束);洞底只有出入口前面和礦石區可以走,坑兩側不能走(一定要跳石頭)
         GameZone abyss = null;
         var stones = LevelMarks.Of(marks, MarkKind.Stepping);
