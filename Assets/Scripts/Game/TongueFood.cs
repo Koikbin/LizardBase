@@ -5,6 +5,8 @@ using UnityEngine;
 // 掛在物件上即可,TongueTrigger 會自動找到。
 //   水珠:Kind = Water,Swallow Whole 打勾,Bites = 1 → 舌尖碰到就整顆黏住,縮回吃掉
 //   礦石:Kind = OreEnergy,Swallow Whole 不勾,Bites = 3 → 每次咬下一小塊礦石,咬完變暗
+//        拖拽效果(Drag Effect):舌頭黏住後收回,礦石以另一端為支點朝舌頭彎過來,
+//        拉到極限「啵」一聲斷下一小塊黏在舌頭上,礦石彈回原位晃幾下
 public class TongueFood : MonoBehaviour, ITongueEdible
 {
     public static readonly List<TongueFood> All = new List<TongueFood>();
@@ -27,6 +29,19 @@ public class TongueFood : MonoBehaviour, ITongueEdible
     [Tooltip("打勾 = 舌頭碰到時,水珠留在原本的位置(葉子、藤蔓上)慢慢縮小消失,不會被舌頭帶走")]
     public bool shrinkInPlace = true;
 
+    [Header("拖拽效果(Swallow Whole 不勾時)")]
+    [Tooltip("舌頭黏住後收回時,礦石朝舌頭彎過來,拉到極限才斷下一小塊")]
+    public bool dragEffect = true;
+    [Tooltip("最多彎幾度")]
+    public float dragMaxTiltDeg = 25f;
+    [Tooltip("舌頭想拉的角度超過這個就斷(要比 Drag Max Tilt Deg 大)")]
+    public float dragBreakDeg = 32f;
+    [Tooltip("舌尖比黏住的點離支點更遠多少(公尺,世界座標,往外拉長)就斷;往下壓或往旁邊拉看角度")]
+    public float dragBreakDistance = 0.12f;
+    [Tooltip("斷掉後彈回去的彈力和阻尼(越大越快停)")]
+    public float springStiffness = 160f;
+    public float springDamping = 9f;
+
     [Header("咬一口的外觀(Swallow Whole 不勾時)")]
     public Material chunkMaterial;
     public float chunkSize = 0.06f;
@@ -44,7 +59,16 @@ public class TongueFood : MonoBehaviour, ITongueEdible
     Vector3 homePosition;
     Transform chunk;
     Vector3 homeScale;
+    Quaternion homeRotation;
     Coroutine shrinking;
+
+    // 拖拽狀態
+    bool pulling;              // 黏住、還沒斷
+    Vector3 dragPivot;         // 支點(礦石另一端,世界座標)
+    Vector3 dragGrabLocal;     // 黏住的點(礦石本地座標)
+    Vector3 dragGrabHome;      // 黏住的點(礦石沒彎時,世界座標)
+    Vector3 dragAxis = Vector3.up;
+    float dragAngle, dragAngVel;   // 目前彎的角度、角速度(斷掉後用彈簧彈回去)
 
     public int BitesLeft => bitesLeft;
     public float TotalAmount => bites * amountPerBite;
@@ -59,6 +83,7 @@ public class TongueFood : MonoBehaviour, ITongueEdible
         bitesLeft = bites;
         homePosition = transform.position;
         homeScale = transform.localScale;
+        homeRotation = transform.rotation;
     }
 
     void OnEnable() { All.Add(this); }
@@ -66,9 +91,92 @@ public class TongueFood : MonoBehaviour, ITongueEdible
 
     void LateUpdate()
     {
+        if (!swallowWhole && dragEffect) UpdateDrag();
         if (holder == null) return;
         if (swallowWhole) { if (!shrinkInPlace) transform.position = holder.position + holdOffset; }
         else if (chunk != null) chunk.position = holder.position;
+    }
+
+    // ---- 拖拽 ----
+    void BeginDrag(Transform tip)
+    {
+        // 還在晃的話先回到原位,再量支點
+        transform.SetPositionAndRotation(homePosition, homeRotation);
+        Bounds b = WorldBounds();
+        Vector3 grab = tip.position;
+        // 支點 = 從黏住的點穿過中心,到礦石另一邊的外框
+        Vector3 dir = b.center - grab;
+        if (dir.sqrMagnitude < 1e-6f) dir = Vector3.down;
+        float t = float.MaxValue;
+        for (int i = 0; i < 3; i++)
+            if (Mathf.Abs(dir[i]) > 1e-5f) t = Mathf.Min(t, b.extents[i] / Mathf.Abs(dir[i]));
+        dragPivot = b.center + dir * (t == float.MaxValue ? 1f : t);
+        dragGrabLocal = transform.InverseTransformPoint(grab);
+        dragGrabHome = grab;
+        dragAngle = 0f;
+        dragAngVel = 0f;
+        pulling = true;
+    }
+
+    void UpdateDrag()
+    {
+        if (pulling && holder != null)
+        {
+            Vector3 from = dragGrabHome - dragPivot;
+            Vector3 to = holder.position - dragPivot;
+            float want = Vector3.Angle(from, to);
+            Vector3 axis = Vector3.Cross(from, to);
+            if (axis.sqrMagnitude > 1e-8f) dragAxis = axis.normalized;
+            dragAngle = Mathf.Min(want, dragMaxTiltDeg);
+            ApplyTilt();
+            // 拉到極限 → 斷下一小塊
+            float stretch = to.magnitude - from.magnitude;   // 往外拉長多少
+            if (want >= dragBreakDeg || stretch > dragBreakDistance)
+                BreakOff();
+            return;
+        }
+        if (dragAngle == 0f && dragAngVel == 0f) return;
+        // 斷掉後(或放開)彈回原位,晃幾下才停
+        float dt = Time.deltaTime;
+        if (dt <= 0f) return;
+        // 拆成小步算,幀率低的時候彈簧也不會爆掉
+        int steps = Mathf.Clamp(Mathf.CeilToInt(dt / 0.005f), 1, 200);
+        float h = dt / steps;
+        for (int i = 0; i < steps; i++)
+        {
+            dragAngVel += (-springStiffness * dragAngle - springDamping * dragAngVel) * h;
+            dragAngle += dragAngVel * h;
+        }
+        if (Mathf.Abs(dragAngle) < 0.05f && Mathf.Abs(dragAngVel) < 0.5f) { dragAngle = 0f; dragAngVel = 0f; }
+        ApplyTilt();
+    }
+
+    void ApplyTilt()
+    {
+        Quaternion tilt = Quaternion.AngleAxis(dragAngle, dragAxis);
+        transform.SetPositionAndRotation(dragPivot + tilt * (homePosition - dragPivot), tilt * homeRotation);
+    }
+
+    void BreakOff()
+    {
+        pulling = false;
+        if (holder != null && chunk == null) chunk = CreateChunk(holder.position);
+        OVRInput.SetControllerVibration(1f, 0.7f, OVRInput.Controller.RTouch);
+        Invoke(nameof(StopBuzz), 0.12f);
+    }
+
+    void StopBuzz() => OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.RTouch);
+
+    Transform CreateChunk(Vector3 at)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = $"{name}_Chunk";
+        Destroy(go.GetComponent<Collider>());
+        if (chunkMaterial != null) go.GetComponent<Renderer>().sharedMaterial = chunkMaterial;
+        var t = go.transform;
+        t.localScale = Vector3.one * chunkSize;
+        t.position = at;
+        return t;
     }
 
     public Bounds WorldBounds()
@@ -103,10 +211,20 @@ public class TongueFood : MonoBehaviour, ITongueEdible
         return d / pad;
     }
 
+    // 大水珠(Swallow Whole、口數 > 1):還沒到最後一口時,喝一口縮小一點,留在原地可以再喝
+    bool IsSip => swallowWhole && bitesLeft > 1;
+
     public void OnCaught(Transform tip)
     {
         holder = tip;
-        if (swallowWhole)
+        if (IsSip)
+        {
+            // 剩下的水量 → 體積比例 → 大小(立方根)
+            float k = Mathf.Pow((bitesLeft - 1f) / bites, 1f / 3f);
+            if (shrinking != null) StopCoroutine(shrinking);
+            shrinking = StartCoroutine(ShrinkTo(k));
+        }
+        else if (swallowWhole)
         {
             holdOffset = transform.position - WorldBounds().center;
             SetColliders(false);
@@ -117,25 +235,21 @@ public class TongueFood : MonoBehaviour, ITongueEdible
                 shrinking = StartCoroutine(ShrinkAway(null));
             }
         }
+        else if (dragEffect)
+            BeginDrag(tip);   // 先不咬下來:收舌頭時礦石跟著彎,拉到極限才斷
         else
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = $"{name}_Chunk";
-            Destroy(go.GetComponent<Collider>());
-            if (chunkMaterial != null) go.GetComponent<Renderer>().sharedMaterial = chunkMaterial;
-            chunk = go.transform;
-            chunk.localScale = Vector3.one * chunkSize;
-            chunk.position = tip.position;
-        }
+            chunk = CreateChunk(tip.position);
     }
 
     public void OnEaten()
     {
+        if (pulling) BreakOff();   // 舌頭收太快、還沒拉到極限就回到嘴邊:直接斷
         Vector3 where = holder != null ? holder.position : transform.position;
         Transform mouth = holder;
         holder = null;
         bitesLeft--;
         LizardResources.Add(kind, amountPerBite, where);
+        if (swallowWhole && bitesLeft > 0) return;   // 大水珠還沒喝完:已經縮小了,留在原地
 
         if (swallowWhole && !shrinkInPlace)
         {
@@ -151,6 +265,26 @@ public class TongueFood : MonoBehaviour, ITongueEdible
         }
 
         if (bitesLeft <= 0 && respawnSeconds > 0f) Invoke(nameof(Respawn), respawnSeconds);
+    }
+
+    // 喝一口:繞著水珠中心縮到原本大小的 k 倍(不消失)
+    System.Collections.IEnumerator ShrinkTo(float k)
+    {
+        Bounds b = WorldBounds();
+        float startK = homeScale.x != 0f ? transform.localScale.x / homeScale.x : 1f;
+        Vector3 unitOffset = (b.center - transform.position) / Mathf.Max(0.0001f, startK);   // 原點到中心(原本大小時)
+        Vector3 anchor = b.center;
+        const float seconds = 0.35f;
+        for (float t = 0f; t <= seconds; t += Time.deltaTime)
+        {
+            float kk = Mathf.Lerp(startK, k, Mathf.SmoothStep(0f, 1f, t / seconds));
+            transform.localScale = homeScale * kk;
+            transform.position = anchor - unitOffset * kk;
+            yield return null;
+        }
+        transform.localScale = homeScale * k;
+        transform.position = anchor - unitOffset * k;
+        shrinking = null;
     }
 
     // 慢慢縮小,縮完才消失;大顆的水珠縮比較久。mouth = null:繞著自己的中心在原地縮小;有 mouth:黏在嘴邊縮小
@@ -174,6 +308,25 @@ public class TongueFood : MonoBehaviour, ITongueEdible
         transform.localScale = homeScale;
         transform.position = homePosition;
         shrinking = null;
+    }
+
+    // 重來時:回到指定的剩餘口數(0 = 吃完了)
+    public void RestoreState(int bitesLeftValue)
+    {
+        CancelInvoke(nameof(Respawn));
+        if (shrinking != null) { StopCoroutine(shrinking); shrinking = null; }
+        if (chunk != null) { Destroy(chunk.gameObject); chunk = null; }
+        holder = null;
+        pulling = false;
+        dragAngle = 0f;
+        dragAngVel = 0f;
+        transform.localScale = homeScale;
+        transform.SetPositionAndRotation(homePosition, homeRotation);
+        bitesLeft = Mathf.Clamp(bitesLeftValue, 0, bites);
+        bool gone = swallowWhole && bitesLeft <= 0;
+        SetVisible(!gone);
+        SetColliders(!gone);
+        if (bitesLeft <= 0 && !swallowWhole) SetTint(depletedTint); else ClearTint();
     }
 
     void Respawn()

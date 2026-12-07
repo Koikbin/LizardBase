@@ -23,7 +23,13 @@ public static class GameSetup
     static readonly string[] OreObjectNames = { "物件_4079", "物件_4097", "物件_4098", "物件_4099", "物件_4105" };
 
     const int OreBitesEach = 3;
-    const float WaterGoalDefault = 10f;
+    // 水量(ml):直徑^1.5,直徑 0.2 公尺 = 15 ml,四捨五入到 5 ml(最少 5 ml)。
+    // 一口最多 WaterMaxSipMl,比這個多的大水珠要分好幾口喝;過關目標 = 總水量 x WaterGoalFraction(取整到 50 ml)
+    const float WaterRefDiameter = 0.2f;
+    const float WaterRefMl = 15f;
+    const float WaterSizeExponent = 1.5f;
+    const float WaterMaxSipMl = 30f;
+    const float WaterGoalFraction = 0.35f;
     const float DropletMaxSize = 0.8f;       // 水珠最大直徑(公尺)
     const float CaveMarginXZ = 3f;           // 洞穴範圍比礦石範圍往外多幾公尺(沒有地洞標記時)
     const float CaveCellSize = 0.2f;         // 地洞範圍格子大小(公尺)
@@ -31,6 +37,7 @@ public static class GameSetup
     const float AbyssBelowStones = 1f;       // 比最低的石頭頂面低多少 = 掉進深淵
     const float AbyssMarginXZ = 1f;          // 深淵範圍比石頭水平範圍往外多少(沒有地洞範圍時)
     const float LandingMargin = 0.5f;        // 可以走的洞底:出入口/礦石/石頭往外多少
+    const float OreAreaMargin = 1.2f;        // 礦石區(含出口那個出入口)往外多少:要繞著礦石咬,範圍放寬一點才不會一直被推回來
     const float MinCaveHeight = 0.15f;       // 地洞頂和地洞底至少差這麼多才算地洞
 
     const string FontSource = @"C:\Windows\Fonts\NotoSansTC-VF.ttf";
@@ -62,6 +69,14 @@ public static class GameSetup
             Directory.CreateDirectory("Logs");
             File.WriteAllText(ReportPath, text, Encoding.UTF8);
         }
+    }
+
+    // 食物會縮小、移動:不能靜態合批(合批後改 Transform 畫面上看不出來)
+    static void MakeMovable(GameObject go)
+    {
+        var flags = GameObjectUtility.GetStaticEditorFlags(go);
+        if ((flags & StaticEditorFlags.BatchingStatic) == 0) return;
+        GameObjectUtility.SetStaticEditorFlags(go, flags & ~StaticEditorFlags.BatchingStatic);
     }
 
     public static bool Setup(Scene scene, StringBuilder report)
@@ -103,20 +118,41 @@ public static class GameSetup
         IEnumerable<MeshFilter> waterSources = markedWater.Count > 0
             ? markedWater
             : bg.GetComponentsInChildren<MeshFilter>(true).Where(IsAutoDroplet).ToList();
-        foreach (var mf in waterSources)
+        // 實驗室水珠:設定跟水珠一樣,但另外放一個清單,不算進森林的過關水量,也不參與「洞穴範圍避開水珠」「在森林範圍外」的檢查
+        var labDroplets = new List<TongueFood>();
+        var markedLabWater = LevelMarks.Of(marks, MarkKind.LabWater);
+        var labWaterSet = new HashSet<MeshFilter>(markedLabWater);
+        foreach (var mf in waterSources.Where(f => !labWaterSet.Contains(f)).Select(f => (f, lab: false))
+                                       .Concat(markedLabWater.Select(f => (f, lab: true))))
+        {
+            var (mfItem, isLab) = mf;
+            var food = SetupDroplet(mfItem);
+            (isLab ? labDroplets : droplets).Add(food);
+        }
+        TongueFood SetupDroplet(MeshFilter mf)
         {
             RemoveTerrainColliders(mf.transform);    // 水珠不是地面,也要能被吞掉
             var food = GetOrAdd<TongueFood>(mf.gameObject);
+            MakeMovable(mf.gameObject);
             food.kind = ResourceKind.Water;
-            food.amountPerBite = 1f;
-            food.bites = 1;
+            var wb = LevelMarks.MeshWorldBounds(mf);
+            float diameter = (wb.size.x + wb.size.y + wb.size.z) / 3f;
+            float ml = Mathf.Max(5f, Mathf.Round(WaterRefMl * Mathf.Pow(diameter / WaterRefDiameter, WaterSizeExponent) / 5f) * 5f);
+            food.bites = Mathf.Max(1, Mathf.CeilToInt(ml / WaterMaxSipMl));
+            food.amountPerBite = ml / food.bites;   // 總量維持 5 ml 的倍數(每口可能有小數,顯示時四捨五入)
             food.swallowWhole = true;
             food.catchPadding = 0.08f;
             food.respawnSeconds = 0f;
             EditorUtility.SetDirty(food);
-            droplets.Add(food);
+            return food;
         }
-        report.AppendLine($"水珠 {droplets.Count} 顆(每顆水分 +1)" + (markedWater.Count > 0 ? ",依標記" : ",自動找小球(沒有水珠標記)"));
+        float waterTotal = droplets.Sum(dw => dw.TotalAmount);
+        report.AppendLine($"水珠 {droplets.Count} 顆,總水量 {waterTotal:0} ml(大小 → 直徑^{WaterSizeExponent},直徑 {WaterRefDiameter} m = {WaterRefMl} ml;一口最多 {WaterMaxSipMl} ml)" +
+            (markedWater.Count > 0 ? ",依標記" : ",自動找小球(沒有水珠標記)"));
+        foreach (var wgrp in droplets.GroupBy(dw => dw.TotalAmount).OrderBy(grp => grp.Key))
+            report.AppendLine($"  {wgrp.Key:0} ml x {wgrp.Count()} 顆" + (wgrp.First().bites > 1 ? $"(分 {wgrp.First().bites} 口,每口 {wgrp.First().amountPerBite:0.#} ml)" : ""));
+        if (labDroplets.Count > 0)
+            report.AppendLine($"實驗室水珠 {labDroplets.Count} 顆,總水量 {labDroplets.Sum(dw => dw.TotalAmount):0} ml(只補水,不算進第一關的過關水量)");
 
         // ---- 2. 礦石 ----
         EditorUtility.DisplayProgressBar("Setup Game", "設定礦石", 0.3f);
@@ -138,6 +174,7 @@ public static class GameSetup
         foreach (var go in oreObjects)
         {
             var food = GetOrAdd<TongueFood>(go);
+            MakeMovable(go);
             food.kind = ResourceKind.OreEnergy;
             food.amountPerBite = 1f;
             food.bites = OreBitesEach;
@@ -346,6 +383,30 @@ public static class GameSetup
             slope.surfaces = LevelMarks.Of(marks, MarkKind.CaveFloor).Select(m => m.transform).ToArray();
             EditorUtility.SetDirty(slope);
             report.AppendLine($"  濕滑坑壁:石頭 {slope.range} m 以內、比最近那塊石頭頂面低的地洞底({slope.surfaces.Length} 個物件)抓不住、站上去會往下滑");
+
+            // 出口岩石 = 出入口圈正下方的岩石;它旁邊很近的坑壁不滑,不小心掉下去還能爬回來
+            var floorSet = new HashSet<Transform>(slope.surfaces);
+            var safeRocks = new List<Bounds>();
+            var safeNames = new List<string>();
+            foreach (var ring in LevelMarks.Of(marks, MarkKind.CaveEntrance))
+            {
+                var ringBox = LevelMarks.MeshWorldBounds(ring);
+                var rayHits = Physics.RaycastAll(new Vector3(ringBox.center.x, ringBox.max.y + 0.5f, ringBox.center.z), Vector3.down, 10f, ~0, QueryTriggerInteraction.Ignore);
+                foreach (var h in rayHits.OrderBy(x => x.distance))
+                {
+                    var rockMf = h.collider.GetComponentInParent<MeshFilter>();
+                    if (rockMf == null || rockMf == ring || !rockMf.transform.IsChildOf(bg.transform)) continue;
+                    if (floorSet.Contains(rockMf.transform)) break;   // 圈正下方直接是洞底,沒有岩石
+                    if (safeNames.Contains(rockMf.name)) break;
+                    safeRocks.Add(LevelMarks.MeshWorldBounds(rockMf));
+                    safeNames.Add(rockMf.name);
+                    break;
+                }
+            }
+            slope.safeRocks = safeRocks.ToArray();
+            report.AppendLine(safeRocks.Count > 0
+                ? $"  出口岩石 {string.Join("、", safeNames)}:旁邊 {slope.safeRadius} m 以內的坑壁不滑,掉下去還能爬回來"
+                : "  ⚠ 出入口圈正下方找不到岩石,出口旁邊的坑壁一樣會滑");
             float abyssY = sb.Min(x => x.max.y) - AbyssBelowStones;
             report.AppendLine($"石頭階梯 {stones.Count} 塊:最低的頂面往下 {AbyssBelowStones} m(高度 {abyssY:F2})以下 = 深淵");
             foreach (var pair in stones.Zip(sb, (m, bb) => (m, bb)).OrderBy(x => -x.bb.center.z))
@@ -367,7 +428,10 @@ public static class GameSetup
                     Vector3 oc = Vector3.zero;
                     foreach (var ob in oreB) oc += ob.center;
                     oc /= oreB.Count;
-                    landings.Add(Hull(oreB.Concat(new[] { nearestStone(oc) }), LandingMargin));
+                    // 礦石區 + 離礦石最近的出入口(出口)包在一起,往外多留一點
+                    var oreArea = oreB.Concat(new[] { nearestStone(oc) }).ToList();
+                    if (ringB.Count > 0) oreArea.Add(ringB.OrderBy(r => (r.center - oc).sqrMagnitude).First());
+                    landings.Add(Hull(oreArea, OreAreaMargin));
                 }
 
                 var vol = caveVolume;
@@ -467,11 +531,14 @@ public static class GameSetup
         stages.entranceZones = entranceZones;
         stages.caveBeacon = caveBeacon;
         stages.exitBeacon = exitBeacon;
-        stages.waterGoal = Mathf.Min(WaterGoalDefault, droplets.Count);
+        float allWater = droplets.Sum(dw => dw.TotalAmount);
+        stages.waterGoal = Mathf.Max(50f, Mathf.Round(allWater * WaterGoalFraction / 50f) * 50f);
+        stages.forestText = "第一關:森林" + "\n用舌頭喝葉子上的水珠" + "\n水分 {0} / {1} ml";
+        stages.statusFormat = "毒素 {0}   水分 {1} ml   礦石 {2}";
         stages.requireWaterForCave = RequireWaterForCave;
         if (!RequireWaterForCave) report.AppendLine("⚠ 測試模式:不用吃夠水珠就能進地洞(GameSetup.RequireWaterForCave = false)");
         stages.oreGoal = 0f;  // 全部礦石
-        report.AppendLine($"關卡目標:水分 {stages.waterGoal} / 礦石能量 全部({ores.Count * OreBitesEach})");
+        report.AppendLine($"關卡目標:水分 {stages.waterGoal} ml(總水量 {allWater:0} ml 的 {stages.waterGoal / Mathf.Max(1f, allWater) * 100f:0}%)/ 礦石能量 全部({ores.Count * OreBitesEach})");
         LevelMarks.SaveZones(scene);
 
         // ---- 5. HUD ----
@@ -815,7 +882,9 @@ public static class GameSetup
         // 先把 HUD 會用到的字放進字型圖集
         string chars = string.Concat(stages.forestText, stages.goToCaveText, stages.caveText, stages.goToExitText,
             stages.finishedText, stages.blockedCaveText, stages.blockedLeaveText, stages.blockedForestText, stages.useEntranceText, stages.sideFloorText, stages.gameOverText, stages.statusFormat,
-            "+毒素水分礦石能量0123456789./ ");
+            stages.menuTitle, stages.abyssDeathTitle, stages.heronDeathTitle, stages.optionResume, stages.optionRestartLevel,
+            stages.optionRestartGame, stages.optionQuit, stages.menuHint, stages.menuHintResume, stages.restartedText,
+            "+毒素水分礦石能量0123456789./ 【】……ml喝");
         fa.TryAddCharacters(chars, out string missing);
         if (!string.IsNullOrEmpty(missing)) report.AppendLine($"  字型缺字:{missing}");
         EditorUtility.SetDirty(fa);

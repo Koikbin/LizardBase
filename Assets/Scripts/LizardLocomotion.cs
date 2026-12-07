@@ -114,6 +114,21 @@ public class LizardLocomotion : MonoBehaviour
     private Vector3 airVelocity;
     private float lastJumpTime = -10f;
 
+    [Header("撞到場地邊界會彈回來")]
+    [Tooltip("從側面撞到 BounceSurface(場地外圍隱形牆)時,往回彈一小段,不會卡住")]
+    [SerializeField] private bool bounceOffSurfaces = true;
+    [Tooltip("彈回去的距離(真實公尺,會乘上玩家縮放)")]
+    [SerializeField] private float bounceDistance = 0.2f;
+    [Tooltip("彈回去花多久(秒),這段時間手的拉動不算")]
+    [SerializeField] private float bounceDuration = 0.18f;
+    [Tooltip("彈完之後多久內不會再彈(避免貼著葉子一直抖)")]
+    [SerializeField] private float bounceCooldown = 0.1f;
+    private Vector3 bounceDirection;
+    private float bounceRemaining;        // 還要退多遠(世界座標);用距離算,幀率低也會退完整段
+    private float bounceSpeed;
+    private float bounceEndTime = -10f;
+    public bool IsBouncing => bounceRemaining > 0f;
+
     // 站在石頭階梯旁、比石頭低的坑壁上:抓不住,一直往下滑(SlipperySlope)
     public bool IsSliding { get; private set; }
     private float slideSpeed;
@@ -379,11 +394,58 @@ public class LizardLocomotion : MonoBehaviour
         else
             verticalVelocity += gravity * deltaTime;
 
+        if (IsBouncing)
+        {
+            // 彈回來的時候:手的拉動、跳躍的水平速度都先不算,照彈的方向退回去
+            float step = Mathf.Min(bounceRemaining, bounceSpeed * deltaTime);
+            bounceRemaining -= step;
+            if (bounceRemaining <= 0f) bounceEndTime = Time.time;
+            bodyMove = bounceDirection * step;
+            airVelocity = Vector3.zero;
+        }
+
         bodyMove += Slide(deltaTime);
 
         TryJump();
 
         characterController.Move(bodyMove + Vector3.up * (verticalVelocity * deltaTime));
+    }
+
+    // 重來 / 傳送之後:清掉跳躍、下滑、反彈和手的狀態
+    public void ResetMotion()
+    {
+        verticalVelocity = 0f;
+        airborne = false;
+        airVelocity = Vector3.zero;
+        slideSpeed = 0f;
+        IsSliding = false;
+        bounceRemaining = 0f;
+        ResetHand(leftHand);
+        ResetHand(rightHand);
+    }
+
+    // CharacterController.Move 撞到東西時呼叫。撞到 BounceSurface 的側面 → 往回彈一小段
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        if (!bounceOffSurfaces || IsBouncing || Time.time < bounceEndTime + bounceCooldown) return;
+        var surface = hit.collider.GetComponent<BounceSurface>();
+        if (surface == null) return;
+        Vector3 n = hit.normal;
+        if (Mathf.Abs(n.y) > 0.7f) return;   // 站在葉子上面、頭頂碰到:不彈
+
+        Vector3 away = new Vector3(n.x, 0f, n.z);
+        Vector3 moved = new Vector3(hit.moveDirection.x, 0f, hit.moveDirection.z);
+        // 雙面薄片的法線可能朝錯邊:法線跟前進方向同向時,改成往來的方向退回去
+        if (moved.sqrMagnitude > 1e-6f && Vector3.Dot(away, moved) > 0f) away = -moved;
+        if (away.sqrMagnitude < 1e-6f) return;
+        away.Normalize();
+
+        float dist = bounceDistance * SizeScale * Mathf.Max(0f, surface.strength);
+        bounceDirection = away;
+        bounceRemaining = dist;
+        bounceSpeed = dist / Mathf.Max(0.01f, bounceDuration);
+        if (logGrabEvents) Debug.Log($"[Loco] 撞到 {hit.collider.transform.parent?.name}/{hit.collider.name},彈回 {dist / Mathf.Max(0.0001f, SizeScale):F2} m(真實)");
+        if (leftHand != null && rightHand != null) { Buzz(leftHand, 0.08f, 0.5f); Buzz(rightHand, 0.08f, 0.5f); }
     }
 
     // 腳下是會滑的坑壁 → 沿著坡往下滑,越滑越快;離開坑壁(或抓住石頭)就停。

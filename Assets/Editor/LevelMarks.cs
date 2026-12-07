@@ -16,7 +16,9 @@ using UnityEngine.SceneManagement;
 //   換新版背景模型(物件重新編號)時,會用 頂點數 + 位置 自動對回同一個物件。
 // 範圍框(森林範圍、地洞出入口):場景裡 LevelMarkers 底下的 GameZone 方塊,自己拖拉調整大小。
 //   也會存進 LevelMarks.json,重建場景(Build FullTest Scene)時自動放回來。
-public enum MarkKind { Ground, Water, Ore, CaveCeiling, CaveFloor, CaveEntrance, ForestEdge, Spawn, Stepping, Door, PathEdge, LabEdge, PredatorEdge }
+// LabWater = 實驗室水珠:跟水珠一樣能吃、會補水,但不算進第一關(森林)的過關水量。
+// JSON 存的是名稱字串(kind = "Water"),所以在中間插新種類不會打亂舊標記。
+public enum MarkKind { Ground, Water, LabWater, Ore, CaveCeiling, CaveFloor, CaveEntrance, ForestEdge, Spawn, Stepping, Door, PathEdge, LabEdge, PredatorEdge }
 
 [Serializable]
 public class MeshMark
@@ -60,6 +62,7 @@ public static class LevelMarks
         {
             case MarkKind.Ground: return "地面";
             case MarkKind.Water: return "水珠";
+            case MarkKind.LabWater: return "實驗室水珠(只補水)";
             case MarkKind.Ore: return "礦石";
             case MarkKind.CaveCeiling: return "地洞頂";
             case MarkKind.CaveFloor: return "地洞底";
@@ -80,6 +83,7 @@ public static class LevelMarks
         {
             case MarkKind.Ground: return new Color(0.4f, 0.9f, 0.3f);
             case MarkKind.Water: return new Color(0.3f, 0.7f, 1f);
+            case MarkKind.LabWater: return new Color(0.2f, 1f, 0.8f);
             case MarkKind.Ore: return new Color(0.75f, 0.4f, 1f);
             case MarkKind.CaveCeiling: return new Color(1f, 0.55f, 0.1f);
             case MarkKind.CaveFloor: return new Color(0.75f, 0.45f, 0.2f);
@@ -587,6 +591,7 @@ public static class LevelMarks
 
     [MenuItem("GameObject/Lizard 標記/地面", false, 0)] static void CtxGround() { if (FirstCall()) MarkSelection(MarkKind.Ground); }
     [MenuItem("GameObject/Lizard 標記/水珠", false, 1)] static void CtxWater() { if (FirstCall()) MarkSelection(MarkKind.Water); }
+    [MenuItem("GameObject/Lizard 標記/實驗室水珠", false, 1)] static void CtxLabWater() { if (FirstCall()) MarkSelection(MarkKind.LabWater); }
     [MenuItem("GameObject/Lizard 標記/礦石", false, 2)] static void CtxOre() { if (FirstCall()) MarkSelection(MarkKind.Ore); }
     [MenuItem("GameObject/Lizard 標記/地洞頂", false, 3)] static void CtxCeil() { if (FirstCall()) MarkSelection(MarkKind.CaveCeiling); }
     [MenuItem("GameObject/Lizard 標記/地洞底", false, 4)] static void CtxFloor() { if (FirstCall()) MarkSelection(MarkKind.CaveFloor); }
