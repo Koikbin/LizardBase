@@ -20,7 +20,7 @@ public static class FullTestSceneBuilder
 {
     const string SourceScene = "Assets/Scenes/MechanismTest.unity";
     const string TargetScene = "Assets/Scenes/FullTest.unity";
-    public const string BackgroundPath = "Assets/Models/路線上色.fbx";
+    public const string BackgroundPath = "Assets/NOVA/太空/Scenes/路線上色.fbx";
     const string ClimbableTag = "Climbable";
 
     // ---- 背景擺放(2026-11-06 使用者在 FullTest 手動調整的值;SketchUp 匯出是 Z 軸朝上,所以要繞 X 轉) ----
