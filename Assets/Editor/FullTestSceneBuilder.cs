@@ -8,7 +8,8 @@ using UnityEngine.SceneManagement;
 
 // 選單 Lizard > Build FullTest Scene:從 MechanismTest.unity 重新建立 FullTest.unity。
 //   1. 移除舊環境(地形1、場景、水晶、蒼鷺、測試方塊)、噴血(SprayInput)、舊螞蟻
-//   2. 放入「場景3.fbx」當背景(放大 100 倍,擺放用使用者調好的位置/旋轉)
+//   2. 放入「路線上色.fbx」(NOVA7 新場地)當背景(擺放用使用者調好的位置/旋轉)
+//      注意:這裡放的是原始模型,沒有隊友的上色、沼澤和燈光;那些是 2026-11-30 從隊友場景搬進 FullTest 的
 //   3. 新增 Player(CharacterController + LizardLocomotion),把 OVRCameraRig 放到底下
 //      → 爬行移動 Player,膨脹縮放 OVRCameraRig,兩者不會打架
 //   4. 啟用膨脹(ExpansionInput),舌頭在校準時不讀扳機
@@ -19,11 +20,11 @@ public static class FullTestSceneBuilder
 {
     const string SourceScene = "Assets/Scenes/MechanismTest.unity";
     const string TargetScene = "Assets/Scenes/FullTest.unity";
-    public const string BackgroundPath = "Assets/Models/場景3.fbx";
+    public const string BackgroundPath = "Assets/NOVA/太空/Scenes/路線上色.fbx";
     const string ClimbableTag = "Climbable";
 
     // ---- 背景擺放(2026-11-06 使用者在 FullTest 手動調整的值;SketchUp 匯出是 Z 軸朝上,所以要繞 X 轉) ----
-    const float BackgroundScale = 100f;
+    const float BackgroundScale = 1f;   // 路線上色.fbx 本身就比舊的 場景3.fbx 大 100 倍,所以不用再放大
     static readonly Vector3 BackgroundPosition = new Vector3(2.65f, 18.29f, -7.42f);
     static readonly Vector3 BackgroundEuler = new Vector3(-90f, 0f, 0f);   // -90 時模型裡的底板完全水平
     // Player 出生點的水平位置(高度會自動貼地)
@@ -120,6 +121,11 @@ public static class FullTestSceneBuilder
             so.FindProperty("cameraTransform").objectReferenceValue = head;
             so.FindProperty("surfaceMask").intValue = ~((1 << IgnoreRaycastLayer) | (1 << UILayer));
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // 頭鑽進石頭/植物/地面時畫面變黑(防穿模),參考會自己找
+            var headFade = player.AddComponent<HeadPenetrationFade>();
+            headFade.head = head;
+            headFade.body = cc;
 
             // 從背景最上方往下找地面(出生點在高處平台上時才不會掉到下層)
             if (!TerrainSetup.PlaceAtSpawn(player.transform, bg, log))
