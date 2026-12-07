@@ -70,12 +70,14 @@ public class GuideSubtitle : MonoBehaviour
     [Header("文字")]
     [Tooltip("台詞字型。留空時在編輯器會自動填 Assets/Fonts/NotoSansTC SDF.asset")]
     public TMP_FontAsset font;
-    [Tooltip("字高(面板單位;寬 1600 單位 = 1 公尺時,48 ≈ 3 公分)")]
-    public float fontSize = 48f;
+    [Tooltip("字高(面板單位;寬 1600 單位 = 1 公尺時,72 ≈ 4.5 公分)")]
+    public float fontSize = 72f;
     [Tooltip("放不下時自動縮小到這個大小")]
-    public float minFontSize = 30f;
+    public float minFontSize = 48f;
+    [Tooltip("粗體")]
+    public bool bold = true;
     [Tooltip("文字框大小(面板單位)")]
-    public Vector2 textBoxSize = new Vector2(1100f, 420f);
+    public Vector2 textBoxSize = new Vector2(1400f, 600f);
     [Tooltip("文字框相對面板中心的位置(面板單位)")]
     public Vector2 textBoxOffset = Vector2.zero;
     public Color textColor = Color.white;
@@ -212,6 +214,7 @@ public class GuideSubtitle : MonoBehaviour
         text.enableAutoSizing = true;
         text.fontSizeMax = fontSize;
         text.fontSizeMin = Mathf.Min(minFontSize, fontSize);
+        text.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
         text.alignment = TextAlignmentOptions.Center;
         text.textWrappingMode = TextWrappingModes.Normal;
         text.richText = true;

@@ -1,0 +1,175 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2995508866963189540
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3838418443683715894}
+  - component: {fileID: 7152295109970176833}
+  - component: {fileID: 2105198088061458682}
+  - component: {fileID: 3456842506970189420}
+  - component: {fileID: 5488360461859371125}
+  - component: {fileID: 1634000903372898621}
+  m_Layer: 0
+  m_Name: AIGuide
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3838418443683715894
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2995508866963189540}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7152295109970176833
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2995508866963189540}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6eec8de11cffb924187f9aab01cf9563, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideRunner
+  script: {fileID: 11400000, guid: 5fa48cdbb28de27429e61aded5a905e2, type: 2}
+  playOnStart: 1
+  startDelay: 1
+  earlyCompleteDelay: 1.5
+  continueIgnoreSeconds: 0.5
+  hintReplacesLine: 1
+  logEvents: 1
+  onFinished:
+    m_PersistentCalls:
+      m_Calls: []
+  onStepStarted:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &2105198088061458682
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2995508866963189540}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d4a2b140f703e042bc2a3f4ee0e061d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideSubtitle
+  runner: {fileID: 7152295109970176833}
+  rig: {fileID: 0}
+  head: {fileID: 0}
+  trackingSpace: {fileID: 0}
+  panelPrefab: {fileID: 8874188525077319457, guid: 4e1451cfd283ce047ab7fed83ac4d8ee, type: 3}
+  panelInstance: {fileID: 0}
+  contentChildName: Panel
+  hideOriginalContent: 1
+  originalContentNames:
+  - ants
+  - water
+  - cristal
+  - ANT
+  - Crystalline Energy
+  - Title-Source Collect
+  - "\u74B0\u7ADF\u6A19\u984C"
+  - "\u74B0\u5883\u6A19\u984C"
+  - "\u74B0\u5883\u6578\u503C"
+  - "\u751F\u547D\u9AD4\u5FB5\u6578\u503C"
+  - warning
+  - warning (1)
+  disableRaycaster: 1
+  panelWidthMeters: 1
+  distanceMeters: 1.6
+  pitchOffsetDegrees: 10
+  followAngleDegrees: 20
+  settleAngleDegrees: 2
+  rotateSmoothTime: 0.35
+  positionSmoothTime: 0.25
+  snapDistanceMeters: 0.6
+  font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
+  fontSize: 72
+  minFontSize: 48
+  bold: 1
+  textBoxSize: {x: 1400, y: 600}
+  textBoxOffset: {x: 0, y: 0}
+  textColor: {r: 1, g: 1, b: 1, a: 1}
+  instructionColor: {r: 0.55, g: 0.9, b: 1, a: 1}
+  hintColor: {r: 1, g: 0.85, b: 0.3, a: 1}
+  instructionScale: 0.8
+  fallbackBackground: {r: 0, g: 0.18, b: 0.27, a: 0.6}
+  hideWhenEmpty: 1
+--- !u!114 &3456842506970189420
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2995508866963189540}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1a94a20199b58142b35712b3214d43b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideDebugKeys
+  bindings:
+  - key: 0
+    eventName: continue
+  - key: 1
+    eventName: ate_ant
+  - key: 2
+    eventName: tongue_pulled
+  - key: 3
+    eventName: calib_closed_done
+  - key: 4
+    eventName: calib_open_done
+  - key: 5
+    eventName: calib_moving
+  - key: 6
+    eventName: elbow_not_open
+  - key: 7
+    eventName: ant_launched
+  - key: 8
+    eventName: ground_calibrated
+--- !u!114 &5488360461859371125
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2995508866963189540}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 955c07a0814821f4a99e1aa18c541d4e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideContinueInput
+  rightThumbstickClick: 1
+--- !u!114 &1634000903372898621
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2995508866963189540}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba2461cd7b7139a429c39609efdc387e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideGroundCalibrationRelay
+  locomotion: {fileID: 0}
+  eventName: ground_calibrated
