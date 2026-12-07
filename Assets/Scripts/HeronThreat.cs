@@ -496,7 +496,8 @@ public class HeronThreat : MonoBehaviour
 
         // 夠近而且中間沒有牆才咬;隔著牆就在牆邊等(繼續往玩家方向貼著牆滑)
         bool clear = ClearLineToPlayer();
-        if (dist <= attackDistance && clear)
+        // 容許 1 mm 誤差:每一步剛好走到攻擊距離,座標大(場景 1 的 x ≈ -27)時浮點誤差會讓距離永遠多一點點,天敵卡在原地不咬
+        if (dist <= attackDistance + AttackReachEpsilon && clear)
         {
             EnterAttack();
             return;
@@ -513,7 +514,7 @@ public class HeronThreat : MonoBehaviour
         transform.position = next;
         ApplyRotation(0f);
 
-        if (Flat(player.position - next).magnitude <= attackDistance && ClearLineToPlayer()) EnterAttack();
+        if (Flat(player.position - next).magnitude <= attackDistance + AttackReachEpsilon && ClearLineToPlayer()) EnterAttack();
     }
 
     void EnterAttack()
@@ -738,6 +739,8 @@ public class HeronThreat : MonoBehaviour
             Caught(holdAtFullLunge: false);
         }
     }
+
+    const float AttackReachEpsilon = 0.001f;   // 公尺,見 TickApproach
 
     // ---- 被螞蟻攻擊 ----
     float SuppressedSpeedFactor => forcedStop ? 0f : 1f - Mathf.Clamp01(suppression01);

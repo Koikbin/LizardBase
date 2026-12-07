@@ -37509,6 +37509,11 @@ MonoBehaviour:
   catchHeight: 0.4
   catchStep: 0.03
   allowDepthToggle: 1
+  showDepthState: 1
+  depthStateOffset: {x: -0.17, y: -0.14, z: 0.6}
+  depthStateFontSize: 0.2
+  depthOnColor: {r: 0.3, g: 1, b: 0.4, a: 1}
+  depthOffColor: {r: 1, g: 0.45, b: 0.35, a: 1}
 --- !u!1 &319606141
 GameObject:
   m_ObjectHideFlags: 0
@@ -296832,7 +296837,7 @@ MonoBehaviour:
   surfaceMask:
     serializedVersion: 2
     m_Bits: 4294967259
-  pullGain: 1.5
+  pullGain: 2.5
   maxHandSpeed: 6
   allowBackwardOnGround: 0
   gravity: -9.8
@@ -296888,8 +296893,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2034196872}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.96983004, z: 0, w: 0.24378213}
-  m_LocalPosition: {x: 2.6617317, y: 17.787233, z: 3.510868}
+  m_LocalRotation: {x: 0, y: 0.7820646, z: 0, w: 0.6231973}
+  m_LocalPosition: {x: -8.171, y: 17.925, z: 2.312}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -334788,8 +334793,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 919132147949716046}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.38881958, z: -0, w: 0.92131394}
-  m_LocalPosition: {x: 2.8593574, y: 18.29, z: -11.520641}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 2.6500006, y: 18.290003, z: -7.420001}
   m_LocalScale: {x: 100, y: 100, z: 100}
   m_ConstrainProportionsScale: 0
   m_Children:

@@ -36,7 +36,9 @@ public class BlowMicDetector : MonoBehaviour
     [Tooltip("hiDb 至少要比底噪高這麼多（dB）")]
     public float marginDb = 15f;
     [Tooltip("hiDb - loDb 要大於這個（dB）。用來擋說話")]
-    public float ratioDb = 8f;   // 2026-11-21 實測：只吹氣 hi-lo 約 2~5 dB、吹龍約 13~22 dB
+    // 2026-11-30：8 → 0。尖銳度已經擋掉吹氣和「ㄈ」，hi-lo 8 反而擋到低音較大的吹龍（嘴沒含緊漏氣時 hi-lo 只有 0~9）。
+    // 三次錄音模擬：吹龍覆蓋率 75% → 82%，誤開沒有增加；降到 -5 開始多出誤開
+    public float ratioDb = 0f;
     [Tooltip("尖銳度：8~20 kHz 裡最強那一點比中位數強幾 dB。吹龍是純音（很尖），吹氣、發「f」的音是嘶聲（不尖）。" +
              "最近 tonalWindowSeconds 內只要有一次超過這個值就算通過。0 = 不檢查。" +
              "2026-11-21 實測：吹龍多在 27~41，用力吹氣 17~24")]

@@ -23,6 +23,19 @@ public class ExpansionInput : MonoBehaviour
     public float distance;
     public float scale = 1f;
 
+    // ---- 中指按鈕當開關:雙手都按著中指按鈕時,張開雙手和手肘才算膨脹;不校準,直接用預設值 ----
+    [Tooltip("打勾 = 雙手都按著中指按鈕(握把)時,原本的手勢(雙手距離 + 手肘)才算數;放開 = 膨脹 0。" +
+             "不校準,一開始就用 ExpansionCalibration 的預設值,左手 X 也不會重新校準。預設關閉,FullTest 不受影響")]
+    [UnityEngine.Serialization.FormerlySerializedAs("useGripButtons")]
+    public bool requireGripButtons = false;
+    [Tooltip("中指按鈕按超過這個深度算按著(0~1)")]
+    [Range(0.05f, 0.95f)] public float gripPressAt = 0.5f;
+    public float gripLeft, gripRight;   // 目前兩隻手中指按鈕的深度 0~1
+    public bool gripsHeld;              // 兩隻手都按著
+
+    [Tooltip("左手 X 重新校準。取消勾選 = 一律用預設值(或開場時的校準),左手 X 留給別的功能(場景 1:扳機開關)")]
+    public bool allowRecalibrate = true;
+
     // ---- 手肘外展（取消勾選 useElbow 就完全等於原本只用手把距離）----
     public bool useElbow = true;
     [Tooltip("手肘為必要條件:沒校準或追蹤中斷時膨脹一律為 0,不退回只看手把。")]
@@ -73,7 +86,7 @@ public class ExpansionInput : MonoBehaviour
     float decayRate;
 
     // 校準中右扳機是「確認」鍵,TongueTrigger 會參考這個值,避免校準時誤伸舌頭
-    public bool IsCalibrating => isActiveAndEnabled && !ExpansionCalibration.IsDone;
+    public bool IsCalibrating => isActiveAndEnabled && !requireGripButtons && !ExpansionCalibration.IsDone;
 
     public float RigScale => baseScale * scale;
 
@@ -91,6 +104,12 @@ public class ExpansionInput : MonoBehaviour
         calibration = GetComponent<ExpansionCalibration>();
         if (calibration == null) calibration = gameObject.AddComponent<ExpansionCalibration>();
         calibration.Init(this);
+        if (requireGripButtons)
+        {
+            calibration.ForceDefaults();
+            Debug.Log($"[Expansion] 中指按鈕模式:雙手按著中指按鈕時張開雙手和手肘才膨脹;不校準,用預設值 " +
+                      $"距離 {ExpansionCalibration.MinD:F2}→{ExpansionCalibration.MaxD:F2} m、手肘 {ExpansionCalibration.MinA:F0}→{ExpansionCalibration.MaxA:F0}°");
+        }
         SyncCalibration();
     }
 
@@ -277,8 +296,8 @@ public class ExpansionInput : MonoBehaviour
         }
 
         bool trigger = OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.RTouch);
-        // 按住 BlowMicDetector 的修飾鍵(左手食指扳機)時,X 是偵錯鍵,不重新校準
-        bool recal = OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.LTouch) && !BlowMicDetector.ModifierHeld;
+        // 按住 BlowMicDetector 的修飾鍵(左手食指扳機)時,X 是偵錯鍵,不重新校準;中指按鈕模式不校準
+        bool recal = allowRecalibrate && !requireGripButtons && OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.LTouch) && !BlowMicDetector.ModifierHeld;
         if (recal) calibration.Restart();
 
         if (!ExpansionCalibration.IsDone)
@@ -299,6 +318,15 @@ public class ExpansionInput : MonoBehaviour
         distanceT = Mathf.Clamp01(Mathf.InverseLerp(ExpansionCalibration.MinD, ExpansionCalibration.MaxD, distance));
         gestureT = Combine(distanceT);
 
+        // 中指按鈕模式:兩隻手都按著中指按鈕,手勢才算數;放開 = 0(衰退也會把它當成收手)
+        if (requireGripButtons)
+        {
+            gripLeft = OVRInput.Get(OVRInput.Axis1D.PrimaryHandTrigger, OVRInput.Controller.LTouch);
+            gripRight = OVRInput.Get(OVRInput.Axis1D.PrimaryHandTrigger, OVRInput.Controller.RTouch);
+            gripsHeld = gripLeft >= gripPressAt && gripRight >= gripPressAt;
+            if (!gripsHeld) gestureT = 0f;
+        }
+
         float t = gestureT;
         if (useDecay) t = Mathf.Min(t, UpdateCharge(gestureT, Time.deltaTime));
         if (requireStill && !isStill) t = 0f;
@@ -309,9 +337,10 @@ public class ExpansionInput : MonoBehaviour
 
         ApplyRigScale(scale);
 
-        Show("d " + distance.ToString("F2")
+        Show((requireGripButtons ? (gripsHeld ? "GRIP ON" : "GRIP off") + "\n" : "")
+            + "d " + distance.ToString("F2")
             + "\nx" + scale.ToString("F2")
-            + "\neyes " + RenderedSeparation().ToString("F3")
+            + (requireGripButtons ? "  " + charge + (isStill ? "" : " MOVING") : "\neyes " + RenderedSeparation().ToString("F3"))
             + ElbowStatus());
     }
 
@@ -348,7 +377,7 @@ public class ExpansionInput : MonoBehaviour
         if (display == null) return;
 
         // 校準中一定要看得到提示;平常的數值只有 Show Display 打勾才顯示
-        bool visible = !ExpansionCalibration.IsDone || showDisplay;
+        bool visible = IsCalibrating || showDisplay;
         if (display.gameObject.activeSelf != visible) display.gameObject.SetActive(visible);
         display.text = s;
     }

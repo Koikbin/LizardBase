@@ -62,6 +62,9 @@ public class ExpansionCalibration : MonoBehaviour
         if (!IsDone && useDefaultsUntilCalibrated) ApplyDefaults();
     }
 
+    // 不管有沒有存過校準,直接用預設值(不校準的模式用)
+    public void ForceDefaults() => ApplyDefaults();
+
     void ApplyDefaults()
     {
         MinD = defaultMinD;

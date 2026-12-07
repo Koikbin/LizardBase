@@ -5,7 +5,7 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/FullTest.unity
     guid: 9b2a84277680229409a620df7f07a8f2
   - enabled: 0
@@ -21,6 +21,12 @@ EditorBuildSettings:
     path: Assets/Scenes/DepthTest.unity
     guid: 47378a6c5fdeed64abebaa23c928cd66
   - enabled: 0
+    path: Assets/Scenes/MicTest.unity
+    guid: a9a1de4e62ffa694594b1ac55811eb36
+  - enabled: 0
+    path: Assets/Scenes/MechanismTest.unity
+    guid: 1eabc7dfc9f584d45b07d0ec52e968ac
+  - enabled: 1
     path: "Assets/NOVA/\u592A\u7A7A/Scenes/\u5834\u666F1.0.unity"
     guid: b7d511c59e85d5544bea91e393d9cdf4
   m_configObjects:

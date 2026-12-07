@@ -118,6 +118,10 @@ public class LizardLocomotion : MonoBehaviour
     public bool IsSliding { get; private set; }
     private float slideSpeed;
 
+    // 給模型動畫用(LizardPoseDriver):手有沒有抓住地面或牆
+    public bool IsLeftGrabbing => leftHand != null && leftHand.isGrabbing;
+    public bool IsRightGrabbing => rightHand != null && rightHand.isGrabbing;
+
     public bool IsClimbing => (leftHand != null && leftHand.onClimbable)
                            || (rightHand != null && rightHand.onClimbable);
 
@@ -242,11 +246,16 @@ public class LizardLocomotion : MonoBehaviour
         if (!Mathf.Approximately(lp.y, y)) trackingSpace.localPosition = new Vector3(lp.x, y, lp.z);
     }
 
+    private const float MinTrackedHeadHeight = 0.5f;
+
     private bool HeadTracked()
     {
         if (cameraTransform == null) return false;
         if (OVRManager.instance != null && !OVRManager.isHmdPresent) return false;
-        return cameraTransform.localPosition.sqrMagnitude > 0.0001f;   // 追蹤還沒開始時頭在原點
+        // 追蹤還沒開始時頭在原點。頭盔上剛開遊戲時,頭的 x、z 已經有值、高度卻還是 0,
+        // 這時重設會把地面設在真實地板(2026-11-11 實測:頭高 0.00 → 地面 0.00,眼睛離地變成一公尺多),
+        // 所以頭的真實高度至少要 MinTrackedHeadHeight 才算追蹤好了。坐著的人頭不會低於這個高度。
+        return cameraTransform.localPosition.y > MinTrackedHeadHeight;
     }
 
     // 重設視角:

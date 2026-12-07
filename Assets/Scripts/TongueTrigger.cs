@@ -31,6 +31,30 @@ public class TongueTrigger : MonoBehaviour
              "2026-11-21 用 15:44 的紀錄模擬:不限制時吹氣中舌頭突然掉 8 次,每秒 5 還有 4 次,每秒 2 = 0 次")]
     public float assistMaxDropPerSecond = 2f;
 
+    // ---- 外部覆寫:舌頭只有一個擁有者(這個腳本)。別的腳本(例如噴射螞蟻 AntLauncher)要控制舌頭時呼叫 SetOverride,
+    //      被覆寫期間不讀自己的輸入,舌頭長度 = 外部給的長度;ReleaseOverride 後從當下的長度平滑接回自己的輸入,不會閃。
+    object overrideOwner;
+    float overrideLength;       // TonguePivot 本地單位(和 maxLength 同單位)
+    bool overrideAllowCatch;
+    public bool IsOverridden => overrideOwner != null;
+    // 目前舌頭長度(TonguePivot 本地單位),外部接手時從這個長度開始,舌頭才不會跳
+    public float CurrentLength { get; private set; }
+
+    // owner = 誰在控制;length = 舌頭長度(TonguePivot 本地單位,0 ~ maxLength);allowCatch = 這段時間能不能黏住東西
+    public void SetOverride(object owner, float length, bool allowCatch)
+    {
+        if (owner == null) return;
+        overrideOwner = owner;
+        overrideLength = Mathf.Clamp(length, 0f, maxLength);
+        overrideAllowCatch = allowCatch;
+    }
+
+    // 只有目前的擁有者能交還
+    public void ReleaseOverride(object owner)
+    {
+        if (owner != null && overrideOwner == owner) overrideOwner = null;
+    }
+
     public bool DepthStripFound => strip != null && strip.HornFound;
     float blowLength;     // MicOnly / DepthAssist 目前的長度(0~1)
     DepthStripDetector strip;
@@ -172,9 +196,20 @@ public class TongueTrigger : MonoBehaviour
     {
         UpdateDepthToggle();
         UpdateDepthStateLabel();
-        RawInput = ReadInput();
-        float k = 1f - Mathf.Exp(-smoothing * Time.deltaTime);
-        Extension = Mathf.Lerp(Extension, RawInput, k);
+        if (IsOverridden)
+        {
+            // 被覆寫:不讀自己的輸入,長度直接用外部給的(外部自己會平滑)
+            float ext = maxLength > 0f ? overrideLength / maxLength : 0f;
+            RawInput = ext;
+            Extension = ext;
+            blowLength = ext;   // 交還後從現在的長度開始縮回,不會用到覆寫前的舊值而突然伸出
+        }
+        else
+        {
+            RawInput = ReadInput();
+            float k = 1f - Mathf.Exp(-smoothing * Time.deltaTime);
+            Extension = Mathf.Lerp(Extension, RawInput, k);
+        }
 
         float len = Extension * maxLength;
         // 黏住東西後,舌頭停在黏到的位置,不會穿過去繼續伸長(縮回照常)
@@ -188,6 +223,7 @@ public class TongueTrigger : MonoBehaviour
         {
             var tp = tip.localPosition; tp.z = len; tip.localPosition = tp;
         }
+        CurrentLength = len;
 
         AntWander.Threat = (Extension > threatAbove && tip != null) ? tip : null;
 
@@ -201,7 +237,8 @@ public class TongueTrigger : MonoBehaviour
         }
         prevExtension = Extension;
 
-        if (Caught == null && StrikeWindowOpen && Extension > catchAbove && tip != null)
+        bool catchAllowed = !IsOverridden || overrideAllowCatch;
+        if (Caught == null && catchAllowed && StrikeWindowOpen && Extension > catchAbove && tip != null)
             TryCatch();
         else if (Caught != null && Extension < eatBelow)
         {

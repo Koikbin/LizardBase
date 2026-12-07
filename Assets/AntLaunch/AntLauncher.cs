@@ -26,6 +26,14 @@ public class AntLauncher : MonoBehaviour
     [Tooltip("舌尖(Mouth 底下),螞蟻從這裡噴出")]
     public Transform tip;
 
+    [Header("舌頭擁有者(場景 1)")]
+    [Tooltip("打勾 = 直接改 Tongue / Tip(AntLaunch 測試場景)。不勾 = 不碰舌頭,改呼叫 Tongue Owner 的 SetOverride(舌頭只有一個擁有者)")]
+    public bool driveTongue = true;
+    [Tooltip("Drive Tongue 不勾時:吃東西的舌頭(TongueTrigger)。噴模式時接手它的長度,離開噴模式就交還")]
+    public TongueTrigger tongueOwner;
+    [Tooltip("吃/噴切換。留空 = 一直是噴模式(測試場景)")]
+    public AntShootMode mode;
+
     [Header("噴出")]
     [Tooltip("每秒噴出幾隻")]
     public float emitRate = 15f;
@@ -122,12 +130,40 @@ public class AntLauncher : MonoBehaviour
     {
         if (source != null) { source.OnBlowStart -= HandleBlowStart; source.OnBlowEnd -= HandleBlowEnd; }
         if (swarm != null) swarm.Resolved -= HandleResolved;
+        OnDisable_ReleaseTongue();
     }
 
     void Start()
     {
         if (writeLogFile) Debug.Log("[AntLaunch] 摘要記錄:" + BurstLogPath + (logEachAnt ? ",逐隻記錄:" + AntLogPath : ""));
-        ApplyTongue();
+        if (driveTongue) ApplyTongue();
+    }
+
+    bool overriding;   // 目前接手了 tongueOwner 的舌頭
+
+    // 噴模式開始:從舌頭現在的長度接手(不跳);離開噴模式:交還,下次從 0 開始算
+    void UpdateTongueOwnership(bool shootMode)
+    {
+        if (driveTongue || tongueOwner == null) return;
+        if (shootMode && !overriding)
+        {
+            overriding = true;
+            length = tongueOwner.CurrentLength;
+            smoothedTongue01 = tongueMaxLength > 0f ? Mathf.Clamp01(length / tongueMaxLength) : 0f;
+        }
+        else if (!shootMode && overriding)
+        {
+            overriding = false;
+            tongueOwner.ReleaseOverride(this);
+            length = 0f;
+            smoothedTongue01 = 0f;
+        }
+    }
+
+    void OnDisable_ReleaseTongue()
+    {
+        if (overriding && tongueOwner != null) tongueOwner.ReleaseOverride(this);
+        overriding = false;
     }
 
     void OnApplicationQuit()
@@ -142,6 +178,9 @@ public class AntLauncher : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
         if (dt > 0f) fpsSmoothed = Mathf.Lerp(fpsSmoothed <= 0f ? 1f / dt : fpsSmoothed, 1f / dt, 0.1f);
         Fps = fpsSmoothed;
+
+        bool shootMode = mode == null || mode.ShootMode;
+        UpdateTongueOwnership(shootMode);
 
         bool blowing = source != null && source.IsBlowing;
         bool raw = source != null && source.IsRawBlowing;
@@ -160,8 +199,12 @@ public class AntLauncher : MonoBehaviour
             smoothedTongue01 = 0f;
             float speed = tongueMaxLength / Mathf.Max(0.01f, retractSeconds);
             length = Mathf.MoveTowards(length, 0f, speed * Time.deltaTime);
+            // 接手 TongueTrigger 的舌頭時(場景 1):平滑值跟著目前長度,下一次開始吹時從現在的長度接著長,不會掉到 0 再長(會閃)。
+            // 測試場景(driveTongue)維持原本的行為
+            if (!driveTongue && tongueMaxLength > 0f) smoothedTongue01 = length / tongueMaxLength;
         }
-        ApplyTongue();
+        if (driveTongue) ApplyTongue();
+        else if (overriding) tongueOwner.SetOverride(this, length, false);   // 噴的時候舌頭不黏東西
 
         // 力道統計:真的在吹的每一幀都取樣
         if (current != null && raw)
@@ -388,10 +431,22 @@ public class AntLauncher : MonoBehaviour
 
     static string F(float v) => v.ToString("F3", CultureInfo.InvariantCulture);
 
+    // 天敵身上黏了幾隻 / 上限,被迫停住時加 STUNNED。沒有天敵就不顯示
+    string HeronLine
+    {
+        get
+        {
+            if (AntHitVolume.All.Count == 0) return "";
+            var v = AntHitVolume.All[0];
+            return $"on heron: {v.StuckCount}/{v.maxStuck}{(v.IsStunned ? "  STUNNED" : "")}\n";
+        }
+    }
+
     public string StatusText =>
         $"power: {(source != null ? source.Power01 : 0f):F2}\n" +
         $"emitted: {CurrentBurstEmitted} (total {TotalEmitted})  hits: {TotalHits}  heron: {TotalVolumeHits}\n" +
         $"alive: {(swarm != null ? swarm.AliveCount : 0)}  flying: {(swarm != null ? swarm.FlyingCount : 0)}\n" +
+        HeronLine +
         $"ant size: {(swarm != null ? swarm.antLength : 0f):F3} (R stick up/down)\n" +
         (depthProbe != null ? $"horn depth: {(DepthHornSeen ? "SEEN" : "-")}  len {depthProbe.Length01:F2}\n" : "") +
         $"last: {LastBurstText}\n" +

@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 // 沒有頭顯時,用鍵盤假裝吹龍與雙手外展。
 // 按住 Space = 吹龍(Blow01 慢慢升),放開慢慢降。
 // 按住 E = 雙手外展(Expand01 慢慢升)。
-// WASD 移動,按住滑鼠右鍵轉視角。J = 跳(模擬兩手往下推),R = 遊戲結束後重新開始。
+// WASD 移動(勾 useArrowKeys 改用方向鍵),按住滑鼠右鍵轉視角。J = 跳(模擬兩手往下推),R = 遊戲結束後重新開始。
 // 模擬手(給 LizardLocomotion 用):按住滑鼠左鍵 = 左手、按住 F = 右手,手會放到游標指到的表面上,往下拖就把身體往前/往上拉。
 // 掛在任何一個物件上即可(例如 Systems 底下新建一個 DebugInput 物件)。
 // 勾掉 useKeyboard 就回到真實輸入。
@@ -26,6 +26,8 @@ public class DebugInput : MonoBehaviour
     [Tooltip("偵測到頭顯(含 Quest Link)時自動停用鍵盤輸入,否則實機上舌頭會一直讀鍵盤而無法用扳機/吹龍")]
     public bool disableWhenHeadsetActive = true;
     public bool simulateHands = true;   // 沒頭顯時用滑鼠模擬手來測試爬行
+    [Tooltip("勾選 = 用方向鍵移動(避開 Meta XR Simulator 的 WASD);不勾 = WASD")]
+    public bool useArrowKeys = false;
     public Transform moveRoot;      // 要移動的物件(有 CharacterController 時會用 Move,不會穿牆)
     [Tooltip("上下看要轉哪個物件(建議 TrackingSpace)。沒指定就和左右轉一起套在 Move Root 上")]
     public Transform pitchRoot;
@@ -126,6 +128,10 @@ public class DebugInput : MonoBehaviour
     Vector2 MoveAxis()
     {
         var kb = Keyboard.current; if (kb == null) return Vector2.zero;
+        if (useArrowKeys)
+            return new Vector2(
+                (kb.rightArrowKey.isPressed ? 1 : 0) - (kb.leftArrowKey.isPressed ? 1 : 0),
+                (kb.upArrowKey.isPressed ? 1 : 0) - (kb.downArrowKey.isPressed ? 1 : 0));
         float x = (kb.dKey.isPressed ? 1 : 0) - (kb.aKey.isPressed ? 1 : 0);
         float y = (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0);
         return new Vector2(x, y);
@@ -135,7 +141,14 @@ public class DebugInput : MonoBehaviour
 #else
     bool KeyHeld(KeyCode k) { return Input.GetKey(k); }
     bool KeyDown(KeyCode k) { return Input.GetKeyDown(k); }
-    Vector2 MoveAxis() { return new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")); }
+    Vector2 MoveAxis()
+    {
+        if (useArrowKeys)
+            return new Vector2(
+                (Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) ? 1 : 0),
+                (Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
+        return new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+    }
     bool RightMouseHeld() { return Input.GetMouseButton(1); }
     bool LeftMouseHeld() { return Input.GetMouseButton(0); }
     Vector2 MousePosition() { return Input.mousePosition; }
