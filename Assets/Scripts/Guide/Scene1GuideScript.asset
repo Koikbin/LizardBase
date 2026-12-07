@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f76aef28ee27f946a428a834778dbf7, type: 3}
+  m_Name: Scene1GuideScript
+  m_EditorClassIdentifier: Assembly-CSharp::GuideScript
+  defaultSpeaker: AI
+  speakerSeparator: "\uFF1A"
+  speakerOnHints: 0
+  steps:
+  - note: "\u5834\u666F\u6A19\u984C"
+    speaker: 
+    hideSpeaker: 1
+    line: "\u73FE\u5728\u4F60\u5728 Nova7"
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: 
+    allowContinue: 0
+    acceptEarly: 0
+    autoAdvanceSeconds: 3
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u7B2C\u4E00\u95DC\u958B\u5834"
+    speaker: 
+    hideSpeaker: 0
+    line: "\u4F60\u5DF2\u7D93\u5230\u4E86\u5916\u661F\uFF0C\u8ACB\u52AA\u529B\u627E\u56DE\u6211\u5011\u7684\u6A5F\u5BC6\u8CC7\u6599\u3002"
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: 
+    allowContinue: 1
+    acceptEarly: 0
+    autoAdvanceSeconds: 6
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []

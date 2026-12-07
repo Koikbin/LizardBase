@@ -58,6 +58,8 @@ public class LizardLocomotion : MonoBehaviour
     [Tooltip("按右手 B:把現在兩手的高度設成地面(會記住)")]
     [SerializeField] private bool allowGroundCalibration = true;
     private const string GroundHeightKey = "seatedGroundHeight";
+    private static float? sessionGroundHeight;   // 這次執行中按 B 校準的地面,換場景、重設視角都沿用
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetSessionGround() { sessionGroundHeight = null; }
 
     [Header("重設視角:依照玩家現在的頭的位置,把視角放回蜥蜴身上")]
     [Tooltip("打勾 = 開始時自動重設一次(頭部追蹤穩定後)。每個人坐的高度、位置不同,不重設容易穿進地裡或摸不到地面")]
@@ -285,6 +287,7 @@ public class LizardLocomotion : MonoBehaviour
 
         Vector3 head = cameraTransform.localPosition;   // 頭在 TrackingSpace 裡(真實公尺)
         seatedGroundHeight = Mathf.Clamp(head.y - eyeHeightAboveGround, 0f, 1.5f);
+        if (sessionGroundHeight.HasValue) seatedGroundHeight = sessionGroundHeight.Value;
 
         Vector3 forward = cameraTransform.localRotation * Vector3.forward;
         float headYaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
@@ -311,6 +314,7 @@ public class LizardLocomotion : MonoBehaviour
         if (leftHand.anchor == null || rightHand.anchor == null) return;
         float h = (leftHand.anchor.localPosition.y + rightHand.anchor.localPosition.y) * 0.5f;   // 相對 TrackingSpace = 真實地板
         seatedGroundHeight = Mathf.Clamp(h - 0.03f, 0f, 1.5f);
+        sessionGroundHeight = seatedGroundHeight;
         PlayerPrefs.SetFloat(GroundHeightKey, seatedGroundHeight);
         PlayerPrefs.Save();
         ApplySeatedOffset();

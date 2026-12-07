@@ -14,6 +14,8 @@ GameObject:
   - component: {fileID: 3456842506970189420}
   - component: {fileID: 5488360461859371125}
   - component: {fileID: 1634000903372898621}
+  - component: {fileID: 1401743528742589734}
+  - component: {fileID: 5387796870035253117}
   m_Layer: 0
   m_Name: AIGuide
   m_TagString: Untagged
@@ -173,3 +175,31 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GuideGroundCalibrationRelay
   locomotion: {fileID: 0}
   eventName: ground_calibrated
+--- !u!114 &1401743528742589734
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2995508866963189540}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 258ee281360ec674eb125ee6f998312f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideAteAntRelay
+  eventName: ate_ant
+--- !u!114 &5387796870035253117
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2995508866963189540}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8de40cafc9b67754890c5d1d867fe06d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideSceneTransition
+  runner: {fileID: 7152295109970176833}
+  nextScenePath: "Assets/NOVA/\u592A\u7A7A/Scenes/\u5834\u666F1.0.unity"
+  holdBlackSeconds: 0.2

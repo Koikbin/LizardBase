@@ -66,6 +66,36 @@ public static class GuideSampleMenu
         Debug.Log($"[Guide] 已建立 {AssetPath}({s.steps.Count} 步)");
     }
 
+    const string Scene1AssetPath = "Assets/Scripts/Guide/Scene1GuideScript.asset";
+
+    [MenuItem("LizardBase/AI 引導/建立場景1開場台詞")]
+    static void CreateScene1()
+    {
+        if (AssetDatabase.LoadAssetAtPath<GuideScript>(Scene1AssetPath) != null &&
+            !EditorUtility.DisplayDialog("AI 引導", $"{Scene1AssetPath} 已經存在,要覆蓋嗎?", "覆蓋", "取消"))
+            return;
+
+        var s = ScriptableObject.CreateInstance<GuideScript>();
+        s.defaultSpeaker = "AI";
+        s.speakerSeparator = "：";
+        s.speakerOnHints = false;
+
+        var title = Step("場景標題", "現在你在 Nova7", allowContinue: false);
+        title.hideSpeaker = true;
+        title.autoAdvanceSeconds = 3f;
+        s.steps.Add(title);
+
+        var intro = Step("第一關開場", "你已經到了外星，請努力找回我們的機密資料。");
+        intro.autoAdvanceSeconds = 6f;
+        s.steps.Add(intro);
+
+        AssetDatabase.CreateAsset(s, Scene1AssetPath);
+        AssetDatabase.SaveAssets();
+        Selection.activeObject = s;
+        EditorGUIUtility.PingObject(s);
+        Debug.Log($"[Guide] 已建立 {Scene1AssetPath}({s.steps.Count} 步)");
+    }
+
     static GuideStep Step(string note, string line, string completeEvent = "", bool allowContinue = true)
     {
         return new GuideStep

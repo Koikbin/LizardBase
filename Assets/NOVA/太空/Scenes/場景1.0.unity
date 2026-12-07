@@ -30521,6 +30521,67 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 7822868798821671096, guid: 5d6530e8e7c1a1742a7f04ffe87de166, type: 2}
+--- !u!1001 &762823260
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 6274229218809561143, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6274229218809561143, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6274229218809561143, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6274229218809561143, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6274229218809561143, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6274229218809561143, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6274229218809561143, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6274229218809561143, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6274229218809561143, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6274229218809561143, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7957112741904064376, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: m_Name
+      value: ContinueButton
+      objectReference: {fileID: 0}
+    - target: {fileID: 8562402656776033444, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: runner
+      value: 
+      objectReference: {fileID: 616079930399701973}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
 --- !u!1 &763911848
 GameObject:
   m_ObjectHideFlags: 0
@@ -45055,6 +45116,18 @@ MonoBehaviour:
   gameOverText: "\u6389\u9032\u6DF1\u6DF5\u4E86\u2026\u2026\n\u904A\u6232\u7D50\u675F\n\u6309\u53F3\u624B
     A \u91CD\u65B0\u958B\u59CB"
   statusFormat: "\u6BD2\u7D20 {0}   \u6C34\u5206 {1}   \u7926\u77F3 {2}"
+  allowMenu: 1
+  menuTitle: "\u66AB\u505C"
+  abyssDeathTitle: "\u6389\u9032\u6DF1\u6DF5\u4E86\u2026\u2026"
+  heronDeathTitle: "\u88AB\u5927\u7B28\u9CE5\u5403\u6389\u4E86\u2026\u2026"
+  optionResume: "\u7E7C\u7E8C\u904A\u6232"
+  optionRestartLevel: "\u5F9E\u9019\u4E00\u95DC\u7684\u958B\u982D\u91CD\u65B0\u958B\u59CB"
+  optionRestartGame: "\u5F9E\u982D\u958B\u59CB"
+  optionQuit: "\u9000\u51FA\u904A\u6232"
+  menuHint: "\u6416\u687F\u4E0A\u4E0B\u9078\u64C7,A \u78BA\u5B9A"
+  menuHintResume: "B \u56DE\u5230\u904A\u6232"
+  restartedText: "\u5F9E\u9019\u4E00\u95DC\u7684\u958B\u982D\u91CD\u65B0\u958B\u59CB"
+  heronDeathMenuDelay: 1.5
   onForestComplete:
     m_PersistentCalls:
       m_Calls: []
@@ -63163,6 +63236,10 @@ MonoBehaviour:
   logGrabEvents: 1
   debugReach: 1.5
   debugRestOffset: {x: 0.2, y: -0.05, z: 0.1}
+  bounceOffSurfaces: 1
+  bounceDistance: 0.2
+  bounceDuration: 0.18
+  bounceCooldown: 0.1
 --- !u!143 &1463769403
 CharacterController:
   m_ObjectHideFlags: 0
@@ -79076,6 +79153,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 100002, guid: 126d619cf4daa52469682f85c1378b4a, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1876373411}
+    - targetCorrespondingSourceObject: {fileID: 100002, guid: 126d619cf4daa52469682f85c1378b4a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1876373414}
     - targetCorrespondingSourceObject: {fileID: 100000, guid: 126d619cf4daa52469682f85c1378b4a, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1864501103}
@@ -79231,6 +79311,22 @@ MonoBehaviour:
   installationRoutineCheckpoint:
     _installationRoutineId: 
     _installationVariants: []
+--- !u!114 &1876373414
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1876373399}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: df8e1d778abf442e4bec449c360e9e1c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Oculus.VR::OVRScreenFade
+  fadeTime: 1
+  fadeColor: {r: 0.01, g: 0.01, b: 0.01, a: 1}
+  fadeOnStart: 1
+  renderQueue: 5000
 --- !u!1 &1876414530
 GameObject:
   m_ObjectHideFlags: 0
@@ -117864,6 +117960,74 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!1001 &616079930399701972
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2052247281855223447, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      propertyPath: m_Name
+      value: AIGuide_Scene1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+--- !u!114 &616079930399701973 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6245135834482954994, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+  m_PrefabInstance: {fileID: 616079930399701972}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6eec8de11cffb924187f9aab01cf9563, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideRunner
 --- !u!23 &616453018705253987
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -486039,3 +486203,5 @@ SceneRoots:
   - {fileID: 1974190512}
   - {fileID: 1015898731}
   - {fileID: 1642488251}
+  - {fileID: 616079930399701972}
+  - {fileID: 762823260}
