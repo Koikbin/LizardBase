@@ -1,0 +1,351 @@
+using System.Collections.Generic;
+using System.Text;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+// AI 引導的字幕面板。
+// - 指定 Panel Prefab(例如 Assets/HUDPanel/Canvas.prefab):執行時產生一份實例,不改 prefab。
+//   也可以改指定場景裡已有的面板(Panel Instance),優先使用。兩個都沒有 → 自己做一塊半透明底板。
+// - 面板掛在 TrackingSpace 底下,位置和大小都用「實際公尺」計算,
+//   TrackingSpace 的縮放(rig 縮放,實驗室是 0.25)會自動乘上去,不寫死。
+// - 跟隨:頭轉超過 Follow Angle 度,面板才平滑轉到頭前方;只跟水平方向,高度跟眼睛,再往上偏 Pitch Offset 度。
+// - 台詞用 Assets/Fonts/NotoSansTC SDF.asset,開始時預先載入整份台詞的字並回報缺字。
+// - 不改 Render Mode、不用 Overlay shader、不用 OVROverlayCanvas、不改 Layer 設定。
+public class GuideSubtitle : MonoBehaviour
+{
+    [Header("來源")]
+    [Tooltip("流程。留空 = 同一個物件上的 GuideRunner,再沒有就找場景裡第一個")]
+    public GuideRunner runner;
+
+    [Header("玩家(留空 = 從場景裡的 OVRCameraRig 讀)")]
+    public OVRCameraRig rig;
+    [Tooltip("頭(CenterEyeAnchor)")]
+    public Transform head;
+    [Tooltip("TrackingSpace(頭的父物件)。它的縮放 = rig 縮放")]
+    public Transform trackingSpace;
+
+    [Header("面板")]
+    [Tooltip("執行時產生的面板 prefab(World Space Canvas)。不會修改 prefab 本身")]
+    public GameObject panelPrefab;
+    [Tooltip("場景裡已有的面板(Canvas 物件)。有指定就優先用它,不產生 prefab")]
+    public Transform panelInstance;
+    [Tooltip("面板裡放內容的子物件名稱(找不到就直接用面板根物件)")]
+    public string contentChildName = "Panel";
+    [Tooltip("執行時隱藏面板原本的內容(資源數值、環境數值、生命體徵、WARNING)。框線和光條保留")]
+    public bool hideOriginalContent = true;
+    [Tooltip("要隱藏的子物件名稱(Panel 底下的直接子物件,同名的全部隱藏)")]
+    public List<string> originalContentNames = new List<string>
+    {
+        "ants", "water", "cristal",                       // 左側圖示(water 圖示和 Water Sample 標籤同名)
+        "ANT", "Crystalline Energy",                       // 左側資源標籤
+        "Title-Source Collect",                            // [ SOURCE COLLECTIONS ]
+        "環竟標題", "環境標題",                             // [ ENVIRONMENT ](prefab 裡的名稱是「環竟標題」)
+        "環境數值", "生命體徵數值",                          // 環境數值、生命體徵
+        "warning", "warning (1)",                          // WARNING :: / You are under attack.
+    };
+    [Tooltip("關掉面板實例上的 GraphicRaycaster,避免擋住其他 UI 的點擊")]
+    public bool disableRaycaster = true;
+
+    [Header("大小與位置(實際公尺,會自動乘 rig 縮放)")]
+    [Tooltip("面板實際寬度(公尺),高度依面板比例")]
+    [Min(0.05f)] public float panelWidthMeters = 1.0f;
+    [Tooltip("面板離眼睛多遠(公尺)")]
+    [Min(0.2f)] public float distanceMeters = 1.6f;
+    [Tooltip("上下角度偏移(度),正數往上")]
+    [Range(-45f, 45f)] public float pitchOffsetDegrees = 10f;
+
+    [Header("跟隨")]
+    [Tooltip("頭和面板的水平角度差超過幾度,面板才開始跟上")]
+    [Range(1f, 90f)] public float followAngleDegrees = 20f;
+    [Tooltip("跟上時角度差小於幾度就停下來")]
+    [Range(0.5f, 20f)] public float settleAngleDegrees = 2f;
+    [Tooltip("轉向的平滑時間(秒),越大越慢")]
+    [Min(0.01f)] public float rotateSmoothTime = 0.35f;
+    [Tooltip("位置(頭移動)的平滑時間(秒)")]
+    [Min(0.01f)] public float positionSmoothTime = 0.25f;
+    [Tooltip("頭和面板中心的位置差超過幾公尺就直接跳過去(例如重設視角)")]
+    [Min(0.1f)] public float snapDistanceMeters = 0.6f;
+
+    [Header("文字")]
+    [Tooltip("台詞字型。留空時在編輯器會自動填 Assets/Fonts/NotoSansTC SDF.asset")]
+    public TMP_FontAsset font;
+    [Tooltip("字高(面板單位;寬 1600 單位 = 1 公尺時,48 ≈ 3 公分)")]
+    public float fontSize = 48f;
+    [Tooltip("放不下時自動縮小到這個大小")]
+    public float minFontSize = 30f;
+    [Tooltip("文字框大小(面板單位)")]
+    public Vector2 textBoxSize = new Vector2(1100f, 420f);
+    [Tooltip("文字框相對面板中心的位置(面板單位)")]
+    public Vector2 textBoxOffset = Vector2.zero;
+    public Color textColor = Color.white;
+    public Color instructionColor = new Color(0.55f, 0.9f, 1f, 1f);
+    public Color hintColor = new Color(1f, 0.85f, 0.3f, 1f);
+    [Tooltip("操作說明的字級(相對台詞)")]
+    [Range(0.4f, 1.2f)] public float instructionScale = 0.8f;
+    [Tooltip("沒指定面板時,自建底板的顏色")]
+    public Color fallbackBackground = new Color(0f, 0.18f, 0.27f, 0.6f);
+
+    [Tooltip("文字都是空的時隱藏面板")]
+    public bool hideWhenEmpty = true;
+
+    const string FontPath = "Assets/Fonts/NotoSansTC SDF.asset";
+
+    RectTransform panelRoot;
+    TextMeshProUGUI text;
+    bool built;
+    bool visible;
+    bool placed;
+    float currentYaw, yawVelocity, targetYaw;
+    bool following;
+    Vector3 anchorPos, anchorVelocity;
+    bool warnedNoSpace;
+
+    void Reset()
+    {
+#if UNITY_EDITOR
+        if (font == null) font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+        if (panelPrefab == null) panelPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/HUDPanel/Canvas.prefab");
+#endif
+    }
+
+    void Awake()
+    {
+        if (runner == null) runner = GetComponent<GuideRunner>();
+        if (runner == null) runner = FindFirstObjectByType<GuideRunner>();
+#if UNITY_EDITOR
+        if (font == null) font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+#endif
+    }
+
+    void OnEnable() { if (runner != null) runner.DisplayChanged += Refresh; }
+    void OnDisable() { if (runner != null) runner.DisplayChanged -= Refresh; }
+
+    void Start()
+    {
+        if (runner == null) Debug.LogError("[Guide] GuideSubtitle 找不到 GuideRunner。", this);
+        if (font == null) Debug.LogError($"[Guide] GuideSubtitle 沒有指定字型,中文會變方框。請指定 {FontPath}", this);
+        PrewarmFont();
+        Build();
+        Refresh();
+    }
+
+    void OnDestroy()
+    {
+        // 只銷毀自己產生的面板;場景裡指定的面板不動
+        if (panelRoot != null && panelInstance == null) Destroy(panelRoot.gameObject);
+    }
+
+    // ---------- 字型 ----------
+
+    void PrewarmFont()
+    {
+        if (font == null || runner == null || runner.script == null) return;
+
+        var chars = new HashSet<char>();
+        var sb = new StringBuilder();
+        foreach (char c in runner.script.CollectAllText())
+            if (!char.IsControl(c) && chars.Add(c)) sb.Append(c);
+        if (sb.Length == 0) return;
+
+        bool ok = font.TryAddCharacters(sb.ToString(), out string missing);
+        if (ok || string.IsNullOrEmpty(missing))
+            Debug.Log($"[Guide] 字型 {font.name} 預先載入 {sb.Length} 個字,沒有缺字。");
+        else
+            Debug.LogWarning($"[Guide] 字型 {font.name} 缺字({missing.Length} 個):{missing}"
+                             + (font.atlasPopulationMode != AtlasPopulationMode.Dynamic ? "(字型不是 Dynamic,無法在執行時加字)" : ""), this);
+    }
+
+    // ---------- 面板 ----------
+
+    void Build()
+    {
+        if (built) return;
+        built = true;
+
+        if (panelInstance != null) panelRoot = panelInstance as RectTransform ?? panelInstance.GetComponent<RectTransform>();
+        else if (panelPrefab != null)
+        {
+            var go = Instantiate(panelPrefab);
+            go.name = panelPrefab.name + " (AI 引導)";
+            panelRoot = go.GetComponent<RectTransform>();
+        }
+        if (panelRoot == null) panelRoot = BuildFallbackPanel();
+
+        if (disableRaycaster)
+            foreach (var r in panelRoot.GetComponentsInChildren<GraphicRaycaster>(true)) r.enabled = false;
+
+        Transform content = panelRoot;
+        if (!string.IsNullOrEmpty(contentChildName))
+        {
+            var c = panelRoot.Find(contentChildName);
+            if (c != null) content = c;
+        }
+
+        if (hideOriginalContent && originalContentNames != null)
+        {
+            var hideSet = new HashSet<string>(originalContentNames);
+            int hidden = 0;
+            for (int i = 0; i < content.childCount; i++)
+            {
+                var child = content.GetChild(i);
+                if (!hideSet.Contains(child.name)) continue;
+                child.gameObject.SetActive(false);
+                hidden++;
+            }
+            Debug.Log($"[Guide] 面板隱藏了 {hidden} 個原本的內容物件");
+        }
+
+        var textGo = new GameObject("GuideText", typeof(RectTransform));
+        textGo.layer = content.gameObject.layer;
+        var rt = (RectTransform)textGo.transform;
+        rt.SetParent(content, false);
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = textBoxSize;
+        rt.anchoredPosition = textBoxOffset;
+        rt.localScale = Vector3.one;
+        rt.SetAsLastSibling();
+
+        text = textGo.AddComponent<TextMeshProUGUI>();
+        if (font != null) text.font = font;
+        text.fontSize = fontSize;
+        text.enableAutoSizing = true;
+        text.fontSizeMax = fontSize;
+        text.fontSizeMin = Mathf.Min(minFontSize, fontSize);
+        text.alignment = TextAlignmentOptions.Center;
+        text.textWrappingMode = TextWrappingModes.Normal;
+        text.richText = true;
+        text.raycastTarget = false;
+        text.color = textColor;
+        text.text = string.Empty;
+
+        SetVisible(false);
+    }
+
+    RectTransform BuildFallbackPanel()
+    {
+        var go = new GameObject("AI 引導字幕(自建)", typeof(RectTransform));
+        go.layer = 5;   // UI,和 HUD prefab 一樣
+        var canvas = go.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        var root = (RectTransform)go.transform;
+        root.sizeDelta = new Vector2(1600f, 900f);
+
+        var bg = new GameObject("Panel", typeof(RectTransform));
+        bg.layer = 5;
+        var brt = (RectTransform)bg.transform;
+        brt.SetParent(root, false);
+        brt.anchorMin = Vector2.zero;
+        brt.anchorMax = Vector2.one;
+        brt.offsetMin = brt.offsetMax = Vector2.zero;
+        var img = bg.AddComponent<Image>();
+        img.color = fallbackBackground;
+        img.raycastTarget = false;
+        return root;
+    }
+
+    // ---------- 顯示 ----------
+
+    void Refresh()
+    {
+        if (!built || text == null || runner == null) return;
+
+        string main = runner.MainText;
+        string instr = runner.InstructionText;
+        string hint = runner.HintText;
+
+        var sb = new StringBuilder();
+        bool hasHint = !string.IsNullOrEmpty(hint);
+        if (hasHint && runner.HintReplacesLine)
+            AppendColored(sb, hint, hintColor, 1f);
+        else
+        {
+            if (!string.IsNullOrEmpty(main)) AppendColored(sb, main, textColor, 1f);
+            if (hasHint) AppendColored(sb, hint, hintColor, 1f);
+        }
+        if (!string.IsNullOrEmpty(instr)) AppendColored(sb, instr, instructionColor, instructionScale);
+
+        text.text = sb.ToString();
+        SetVisible(runner.IsRunning && (!hideWhenEmpty || sb.Length > 0));
+    }
+
+    static void AppendColored(StringBuilder sb, string s, Color c, float scale)
+    {
+        if (sb.Length > 0) sb.Append('\n');
+        sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGBA(c)).Append('>');
+        if (!Mathf.Approximately(scale, 1f)) sb.Append("<size=").Append(Mathf.RoundToInt(scale * 100f)).Append("%>");
+        // 台詞裡的 < 不當成標籤
+        sb.Append(s.Replace("<", "<noparse><</noparse>"));
+        if (!Mathf.Approximately(scale, 1f)) sb.Append("</size>");
+        sb.Append("</color>");
+    }
+
+    void SetVisible(bool v)
+    {
+        if (panelRoot == null) return;
+        if (v && !visible) placed = false;   // 重新出現時直接放到頭前方
+        visible = v;
+        if (panelRoot.gameObject.activeSelf != v) panelRoot.gameObject.SetActive(v);
+    }
+
+    // ---------- 跟隨 ----------
+
+    void LateUpdate()
+    {
+        if (!visible || panelRoot == null) return;
+
+        if (rig == null) rig = GuideRigUtil.FindRig();
+        var space = GuideRigUtil.ResolveTrackingSpace(trackingSpace, rig);
+        var h = GuideRigUtil.ResolveHead(head, rig);
+        if (h == null) return;
+
+        if (space == null && !warnedNoSpace)
+        {
+            warnedNoSpace = true;
+            Debug.LogWarning("[Guide] 找不到 TrackingSpace,字幕用世界座標、不乘 rig 縮放。", this);
+        }
+        if (panelRoot.parent != space)
+        {
+            panelRoot.SetParent(space, false);
+            GuideRigUtil.WarnIfNonUniform(space, this, "字幕");
+            if (space != null) Debug.Log($"[Guide] 字幕掛到 {space.name} 底下,rig 縮放 = {space.lossyScale.x:F4}");
+            placed = false;
+        }
+
+        // 面板的設計寬度(單位),1600 單位 → panelWidthMeters 公尺
+        float unitsWide = panelRoot.rect.width > 1f ? panelRoot.rect.width : 1600f;
+        panelRoot.localScale = Vector3.one * (panelWidthMeters / unitsWide);
+
+        Vector3 headPos = GuideRigUtil.ToLocal(space, h.position);   // 實際公尺(TrackingSpace 本地)
+        float headYaw = GuideRigUtil.LocalYaw(h, space);
+        float dt = Time.deltaTime;
+
+        if (!placed)
+        {
+            placed = true;
+            currentYaw = targetYaw = headYaw;
+            yawVelocity = 0f;
+            following = false;
+            anchorPos = headPos;
+            anchorVelocity = Vector3.zero;
+        }
+        else
+        {
+            float diff = Mathf.Abs(Mathf.DeltaAngle(currentYaw, headYaw));
+            if (!following && diff > followAngleDegrees) following = true;
+            if (following)
+            {
+                targetYaw = headYaw;
+                if (diff < settleAngleDegrees) following = false;
+            }
+            currentYaw = Mathf.SmoothDampAngle(currentYaw, targetYaw, ref yawVelocity, rotateSmoothTime, Mathf.Infinity, dt);
+
+            if ((headPos - anchorPos).magnitude > snapDistanceMeters) { anchorPos = headPos; anchorVelocity = Vector3.zero; }
+            else anchorPos = Vector3.SmoothDamp(anchorPos, headPos, ref anchorVelocity, positionSmoothTime, Mathf.Infinity, dt);
+        }
+
+        Quaternion rot = Quaternion.Euler(-pitchOffsetDegrees, currentYaw, 0f);
+        panelRoot.localPosition = anchorPos + rot * Vector3.forward * distanceMeters;
+        panelRoot.localRotation = rot;   // Canvas 的正面朝 -Z,所以 +Z 朝外 = 面向玩家
+    }
+}

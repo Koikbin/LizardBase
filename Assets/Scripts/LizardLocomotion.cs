@@ -110,6 +110,7 @@ public class LizardLocomotion : MonoBehaviour
 
     public bool IsAirborne => airborne;
     public event System.Action Jumped;
+    public event System.Action GroundCalibrated;
     private bool airborne;
     private Vector3 airVelocity;
     private float lastJumpTime = -10f;
@@ -316,6 +317,7 @@ public class LizardLocomotion : MonoBehaviour
         Buzz(leftHand, 0.25f, 1f);
         Buzz(rightHand, 0.25f, 1f);
         Debug.Log($"[Loco] 地面高度校準 = 真實 {seatedGroundHeight:F2} m");
+        GroundCalibrated?.Invoke();
     }
 
     // 手離最近的表面多遠(換算成真實公尺,跟抓取半徑比)

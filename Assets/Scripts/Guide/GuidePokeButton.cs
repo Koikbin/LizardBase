@@ -1,0 +1,310 @@
+using System.Collections;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+// 通用的「伸手去碰」按鈕:左右手把任何一支碰到按鈕並停留 Dwell Seconds 秒,就發出 GuideEvents.Raise(Event Name)。
+// 用手把錨點和按鈕的距離判斷,不用物理碰撞、不用 Interaction SDK。
+// 繼續按鈕:Event Name = continue,指定 Runner → 只在當前步驟允許繼續時顯示(台詞出現後延遲 Appear Delay 秒)。
+// 之後噴射螞蟻的按鈕也用這個元件(Runner 留空 = 一直顯示,Placement 選 Manual 自己擺位置)。
+//
+// 外觀:Sprite 留空 = 陽春方塊 + 文字;指定 Sprite = 用設計師的圖。按下時變色並往裡陷。
+public class GuidePokeButton : MonoBehaviour
+{
+    public enum Placement
+    {
+        BodyRelative,   // 身體前方、胸口高度,跟身體水平方向(不跟頭轉),位置用實際公尺 × rig 縮放
+        Manual,         // 不移動,用這個物件在場景裡的位置(大小仍用實際公尺 × 父物件縮放)
+    }
+
+    [Header("事件")]
+    [Tooltip("碰到時發出的事件名稱")]
+    public string eventName = GuideEvents.Continue;
+
+    [Header("什麼時候顯示")]
+    [Tooltip("指定 = 只在這個 GuideRunner 當前步驟允許繼續時顯示;留空 = 一直顯示")]
+    public GuideRunner runner;
+    [Tooltip("步驟開始(台詞出現)後延遲幾秒才顯示,避免誤觸")]
+    [Min(0f)] public float appearDelay = 1f;
+
+    [Header("玩家(留空 = 從場景裡的 OVRCameraRig 讀)")]
+    public OVRCameraRig rig;
+    public Transform head;
+    public Transform trackingSpace;
+    public Transform leftHand;
+    public Transform rightHand;
+    [Tooltip("身體方向參考(例如 Player/LizardBody)。留空 = 按鈕出現當下的頭水平方向,之後不跟頭轉")]
+    public Transform bodyReference;
+
+    [Header("位置(實際公尺,自動乘 rig 縮放)")]
+    public Placement placement = Placement.BodyRelative;
+    [Tooltip("往前幾公尺(從頭的水平位置算)")]
+    public float forwardMeters = 0.4f;
+    [Tooltip("比眼睛低幾公尺(胸口高度)")]
+    public float belowEyeMeters = 0.3f;
+    [Tooltip("左右偏移(公尺),正數往右")]
+    public float sideMeters = 0f;
+    [Tooltip("頭離按鈕出現時的位置超過幾公尺,或身體轉超過 Recenter Angle,就重新擺位置")]
+    public float recenterDistanceMeters = 0.35f;
+    public float recenterAngleDegrees = 45f;
+
+    [Header("大小與判定(實際公尺)")]
+    public Vector2 sizeMeters = new Vector2(0.14f, 0.07f);
+    [Tooltip("手把錨點離按鈕中心多近算碰到")]
+    public float touchRadiusMeters = 0.07f;
+    [Tooltip("手把錨點往手把前方偏移多少當作「指尖」(錨點在握把附近)")]
+    public float tipForwardMeters = 0.05f;
+    [Tooltip("碰到後停留幾秒才算按下")]
+    [Min(0f)] public float dwellSeconds = 0.2f;
+
+    [Header("外觀")]
+    [Tooltip("按鈕底圖。留空 = 陽春方塊")]
+    public Sprite sprite;
+    public string label = "繼續";
+    [Tooltip("文字字型。留空時在編輯器會自動填 Assets/Fonts/NotoSansTC SDF.asset")]
+    public TMP_FontAsset font;
+    public Color normalColor = new Color(0.1f, 0.55f, 0.75f, 0.9f);
+    public Color hoverColor = new Color(0.2f, 0.8f, 1f, 0.95f);
+    public Color pressedColor = new Color(0.3f, 1f, 0.5f, 1f);
+    public Color labelColor = Color.white;
+    [Tooltip("按下時往裡陷幾公尺")]
+    public float pressDepthMeters = 0.015f;
+    [Tooltip("按下效果持續幾秒")]
+    public float pressedFeedbackSeconds = 0.25f;
+
+    [Header("震動")]
+    [Range(0f, 1f)] public float hapticAmplitude = 0.6f;
+    public float hapticSeconds = 0.08f;
+
+    const string FontPath = "Assets/Fonts/NotoSansTC SDF.asset";
+    const float MillimetersPerMeter = 1000f;   // 畫布 1 單位 = 1 公釐
+
+    RectTransform visualRoot;   // 世界空間畫布
+    RectTransform faceRect;     // 會往裡陷的部分
+    Image face;
+    TextMeshProUGUI labelText;
+    bool shown;
+    float showAllowedAt = -1f;
+    int lastStepIndex = -2;
+    bool placedOnce;
+    Vector3 placedHeadPos;
+    float placedYaw;
+    float leftDwell, rightDwell;
+    bool armed;               // 手要先離開按鈕範圍,才能再按(避免一出現就被手壓著觸發)
+    float pressedUntil = -1f;
+    bool hovering;
+
+    void Reset()
+    {
+#if UNITY_EDITOR
+        if (font == null) font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+#endif
+    }
+
+    void Awake()
+    {
+#if UNITY_EDITOR
+        if (font == null) font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+#endif
+        BuildVisual();
+        SetShown(false);
+    }
+
+    void Start()
+    {
+        if (font != null && !string.IsNullOrEmpty(label) && !font.TryAddCharacters(label, out string missing) && !string.IsNullOrEmpty(missing))
+            Debug.LogWarning($"[Guide] 按鈕字型缺字:{missing}", this);
+    }
+
+    // ---------- 外觀 ----------
+
+    void BuildVisual()
+    {
+        var go = new GameObject("按鈕外觀", typeof(RectTransform));
+        go.layer = 5;
+        visualRoot = (RectTransform)go.transform;
+        visualRoot.SetParent(transform, false);
+        var canvas = go.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        visualRoot.sizeDelta = sizeMeters * MillimetersPerMeter;
+        visualRoot.localScale = Vector3.one / MillimetersPerMeter;
+
+        var faceGo = new GameObject("底圖", typeof(RectTransform));
+        faceGo.layer = 5;
+        faceRect = (RectTransform)faceGo.transform;
+        faceRect.SetParent(visualRoot, false);
+        faceRect.anchorMin = Vector2.zero;
+        faceRect.anchorMax = Vector2.one;
+        faceRect.offsetMin = faceRect.offsetMax = Vector2.zero;
+        face = faceGo.AddComponent<Image>();
+        face.sprite = sprite;
+        face.type = sprite != null && sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+        face.raycastTarget = false;
+        face.color = normalColor;
+
+        var textGo = new GameObject("文字", typeof(RectTransform));
+        textGo.layer = 5;
+        var trt = (RectTransform)textGo.transform;
+        trt.SetParent(faceRect, false);
+        trt.anchorMin = Vector2.zero;
+        trt.anchorMax = Vector2.one;
+        trt.offsetMin = trt.offsetMax = Vector2.zero;
+        labelText = textGo.AddComponent<TextMeshProUGUI>();
+        if (font != null) labelText.font = font;
+        labelText.text = label;
+        labelText.color = labelColor;
+        labelText.alignment = TextAlignmentOptions.Center;
+        labelText.enableAutoSizing = true;
+        labelText.fontSizeMin = 8f;
+        labelText.fontSizeMax = sizeMeters.y * MillimetersPerMeter * 0.55f;
+        labelText.textWrappingMode = TextWrappingModes.NoWrap;
+        labelText.raycastTarget = false;
+    }
+
+    void SetShown(bool v)
+    {
+        if (shown == v && visualRoot != null && visualRoot.gameObject.activeSelf == v) return;
+        shown = v;
+        if (visualRoot != null) visualRoot.gameObject.SetActive(v);
+        leftDwell = rightDwell = 0f;
+        hovering = false;
+        if (v) { armed = false; placedOnce = false; }
+    }
+
+    // ---------- 每幀 ----------
+
+    void Update()
+    {
+        UpdateVisibility();
+        if (!shown) return;
+
+        if (rig == null) rig = GuideRigUtil.FindRig();
+        var space = GuideRigUtil.ResolveTrackingSpace(trackingSpace, rig);
+        var h = GuideRigUtil.ResolveHead(head, rig);
+
+        if (placement == Placement.BodyRelative && h != null) UpdatePlacement(space, h);
+
+        UpdateTouch(space);
+        UpdateFeedback();
+    }
+
+    void UpdateVisibility()
+    {
+        bool want;
+        if (runner == null) want = true;
+        else
+        {
+            if (runner.StepIndex != lastStepIndex)
+            {
+                lastStepIndex = runner.StepIndex;
+                showAllowedAt = runner.StepStartTime + appearDelay;
+            }
+            want = runner.CanContinue && Time.time >= showAllowedAt;
+        }
+        // 剛按下時先讓按下效果播完再藏起來(按下後流程馬上換步,不然看不到變色)
+        if (!want && shown && pressedUntil >= Time.time) return;
+        if (want != shown) SetShown(want);
+    }
+
+    void UpdatePlacement(Transform space, Transform h)
+    {
+        if (transform.parent != space)
+        {
+            transform.SetParent(space, false);
+            GuideRigUtil.WarnIfNonUniform(space, this, "按鈕");
+            placedOnce = false;
+        }
+
+        Vector3 headPos = GuideRigUtil.ToLocal(space, h.position);   // 實際公尺
+        float bodyYaw = bodyReference != null ? GuideRigUtil.LocalYaw(bodyReference, space) : GuideRigUtil.LocalYaw(h, space);
+
+        bool recenter = !placedOnce;
+        if (placedOnce && pressedUntil < Time.time)
+        {
+            Vector3 d = headPos - placedHeadPos; d.y = 0f;
+            if (d.magnitude > recenterDistanceMeters) recenter = true;
+            if (bodyReference != null && Mathf.Abs(Mathf.DeltaAngle(placedYaw, bodyYaw)) > recenterAngleDegrees) recenter = true;
+        }
+        if (!recenter) return;
+
+        placedOnce = true;
+        placedHeadPos = headPos;
+        placedYaw = bodyYaw;
+
+        Quaternion yawRot = Quaternion.Euler(0f, placedYaw, 0f);
+        Vector3 pos = headPos + yawRot * new Vector3(sideMeters, 0f, forwardMeters) + Vector3.down * belowEyeMeters;
+        transform.localPosition = pos;
+        // 面向頭:按鈕正面(-Z)朝眼睛,會往上斜
+        Vector3 toButton = pos - headPos;
+        transform.localRotation = toButton.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(toButton, Vector3.up) : yawRot;
+        transform.localScale = Vector3.one;
+    }
+
+    void UpdateTouch(Transform space)
+    {
+        var lh = GuideRigUtil.ResolveHand(leftHand, rig, true);
+        var rh = GuideRigUtil.ResolveHand(rightHand, rig, false);
+
+        bool lIn = HandInside(lh, space);
+        bool rIn = HandInside(rh, space);
+        hovering = lIn || rIn;
+
+        if (!armed)
+        {
+            if (!hovering) armed = true;   // 手都離開過範圍才開始接受
+            return;
+        }
+        if (pressedUntil >= Time.time) return;
+
+        float dt = Time.deltaTime;
+        leftDwell = lIn ? leftDwell + dt : 0f;
+        rightDwell = rIn ? rightDwell + dt : 0f;
+
+        if (leftDwell >= dwellSeconds) Press(OVRInput.Controller.LTouch);
+        else if (rightDwell >= dwellSeconds) Press(OVRInput.Controller.RTouch);
+    }
+
+    bool HandInside(Transform hand, Transform space)
+    {
+        if (hand == null || !hand.gameObject.activeInHierarchy) return false;
+        // 都換到 TrackingSpace 本地(實際公尺)比較
+        Vector3 tip = GuideRigUtil.ToLocal(space, hand.position + hand.forward * (tipForwardMeters * Scale(space)));
+        Vector3 center = GuideRigUtil.ToLocal(space, transform.position);
+        return (tip - center).magnitude <= touchRadiusMeters;
+    }
+
+    static float Scale(Transform space) => space != null ? space.lossyScale.x : 1f;
+
+    void Press(OVRInput.Controller controller)
+    {
+        leftDwell = rightDwell = 0f;
+        armed = false;   // 要放開再碰一次才會再按
+        pressedUntil = Time.time + pressedFeedbackSeconds;
+        Debug.Log($"[Guide] 按鈕「{label}」被{(controller == OVRInput.Controller.LTouch ? "左" : "右")}手按下,發出 {eventName}");
+        StartCoroutine(Haptic(controller));
+        GuideEvents.Raise(eventName);
+    }
+
+    IEnumerator Haptic(OVRInput.Controller controller)
+    {
+        OVRInput.SetControllerVibration(1f, hapticAmplitude, controller);
+        yield return new WaitForSeconds(hapticSeconds);
+        OVRInput.SetControllerVibration(0f, 0f, controller);
+    }
+
+    void UpdateFeedback()
+    {
+        if (face == null) return;
+        bool pressed = pressedUntil >= Time.time;
+        face.color = pressed ? pressedColor : hovering && armed ? hoverColor : normalColor;
+        // 往裡陷:畫布的 +Z 朝外(離開玩家),本地單位是公釐
+        faceRect.localPosition = new Vector3(0f, 0f, pressed ? pressDepthMeters * MillimetersPerMeter : 0f);
+    }
+
+    void OnDisable()
+    {
+        // 協程被停掉時,確保不會一直震
+        OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.LTouch);
+        OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.RTouch);
+    }
+}
