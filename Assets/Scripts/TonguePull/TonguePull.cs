@@ -61,7 +61,7 @@ public class TonguePull : MonoBehaviour
     public float decelSeconds = 0.12f;
     [Tooltip("扳機按超過這個值(0~1)才算按住")]
     public float triggerThreshold = 0.5f;
-    [Tooltip("嘴巴離抓點這麼近(公尺,真實)= 到達;舌頭也要比這個長才會黏住")]
+    [Tooltip("嘴巴離抓點、或抓點離身體(碰撞膠囊表面)這麼近(公尺,真實)= 到達;已經在這個範圍內的點不會黏住")]
     public float arriveDistance = 0.15f;
 
     [Header("自動放開")]
@@ -282,7 +282,7 @@ public class TonguePull : MonoBehaviour
 
         Vector3 point = bestHit.point;
         float dist = Vector3.Distance(origin, point);
-        if (dist <= arriveDistance * s) return;   // 太近不抓(一抓就到達)
+        if (IsArrived(point, dist)) return;   // 太近不抓(一抓就到達)
         if (dist > tongue.maxLength * s) return;
 
         // 嘴巴到抓點之間有能吃的東西 → 先讓 TongueTrigger 吃
@@ -399,7 +399,7 @@ public class TonguePull : MonoBehaviour
 
         Vector3 toAnchor = anchor - Mouth;
         float dist = toAnchor.magnitude;
-        if (dist <= arriveDistance * s) { Release(ReleaseReason.Arrived, "到達抓點"); return; }
+        if (IsArrived(anchor, dist)) { Release(ReleaseReason.Arrived, "到達抓點"); return; }
 
         if (speed > 0f)
         {
@@ -408,7 +408,7 @@ public class TonguePull : MonoBehaviour
             controller.Move(toAnchor / dist * Mathf.Max(0f, step));
             pulledDistance += (controller.transform.position - before).magnitude;
             dist = Vector3.Distance(Mouth, anchor);
-            if (dist <= arriveDistance * s) { SetTongueLength(dist); Release(ReleaseReason.Arrived, "到達抓點"); return; }
+            if (IsArrived(anchor, dist)) { SetTongueLength(dist); Release(ReleaseReason.Arrived, "到達抓點"); return; }
         }
         SetTongueLength(dist);
         SetTunnel(speed > 0.0001f);
@@ -492,6 +492,29 @@ public class TonguePull : MonoBehaviour
     }
 
     // ---------- 小工具 ----------
+
+    // 到達:嘴巴離抓點 ≤ 到達距離,或抓點離身體(碰撞膠囊表面)≤ 到達距離。
+    // 只看嘴巴的話,抓地板時身體被地板擋住、嘴巴離地還有真實 0.24~0.27 m,永遠到不了;抓牆時嘴巴在膠囊裡,離牆也還有約 0.17 m。
+    bool IsArrived(Vector3 point, float mouthDistance)
+    {
+        float limit = arriveDistance * SizeScale;
+        return mouthDistance <= limit || BodyDistance(point) <= limit;
+    }
+
+    // 點到 CharacterController 膠囊表面的距離(在膠囊裡面 = 0)
+    float BodyDistance(Vector3 point)
+    {
+        Transform t = controller.transform;
+        Vector3 ls = t.lossyScale;
+        float radius = controller.radius * Mathf.Max(Mathf.Abs(ls.x), Mathf.Abs(ls.z));
+        float half = Mathf.Max(0f, controller.height * Mathf.Abs(ls.y) * 0.5f - radius);
+        Vector3 c = t.TransformPoint(controller.center);
+        Vector3 up = t.up;
+        Vector3 a = c - up * half, b = c + up * half;
+        Vector3 ab = b - a;
+        float k = ab.sqrMagnitude > 1e-10f ? Mathf.Clamp01(Vector3.Dot(point - a, ab) / ab.sqrMagnitude) : 0f;
+        return Mathf.Max(0f, Vector3.Distance(point, a + ab * k) - radius);
+    }
 
     // 世界距離 → TonguePivot 本地長度
     void SetTongueLength(float worldDistance)
