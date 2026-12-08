@@ -113,6 +113,7 @@ public class LizardLocomotion : MonoBehaviour
     public bool IsAirborne => airborne;
     public event System.Action Jumped;
     public event System.Action GroundCalibrated;
+    public bool ExternalPause { get; set; }   // 舌頭拉動時暫停爬行與重力(不用 enabled,避免 OnEnable 觸發自動重設視角)
     private bool airborne;
     private Vector3 airVelocity;
     private float lastJumpTime = -10f;
@@ -217,7 +218,8 @@ public class LizardLocomotion : MonoBehaviour
             leftGrip = !debugModifier && OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, OVRInput.Controller.LTouch);
             rightGrip = OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, OVRInput.Controller.RTouch);
         }
-        Tick(Time.deltaTime, leftGrip, rightGrip);
+        if (ExternalPause) { ResetHand(leftHand); ResetHand(rightHand); verticalVelocity = 0f; airborne = false; airVelocity = Vector3.zero; }
+        else Tick(Time.deltaTime, leftGrip, rightGrip);
         UpdateHaptics(leftHand, OVRInput.Controller.LTouch);
         UpdateHaptics(rightHand, OVRInput.Controller.RTouch);
         if (logDiagnostics && Time.time >= nextDiagTime)

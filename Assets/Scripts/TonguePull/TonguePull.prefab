@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4122378344095335602
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 77805031966256934}
+  - component: {fileID: 4052602351669955263}
+  m_Layer: 0
+  m_Name: TonguePull
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &77805031966256934
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4122378344095335602}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4052602351669955263
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4122378344095335602}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9061d998f974e94eb7cc8cf5d9fe56f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TonguePull
+  tongue: {fileID: 0}
+  locomotion: {fileID: 0}
+  controller: {fileID: 0}
+  mic: {fileID: 0}
+  expansion: {fileID: 0}
+  tunnel: {fileID: 0}
+  probeRadius: 0.02
+  grabMask:
+    serializedVersion: 2
+    m_Bits: 4294967291
+  grabAnyCollider: 0
+  minExtension: 0.03
+  holdSeconds: 2
+  dropoutTolerance: 0.3
+  pullSpeed: 1
+  accelSeconds: 0.12
+  decelSeconds: 0.12
+  triggerThreshold: 0.5
+  arriveDistance: 0.15
+  idleReleaseSeconds: 5
+  stuckSeconds: 1.5
+  stuckDistance: 0.05
+  pulledEvent: tongue_pulled
+  minPullDistance: 0.3
+  retractSeconds: 0.15
+  holdHapticAmplitude: 0.15
+  holdHapticFrequency: 0.3
+  lockHapticAmplitude: 1
+  lockHapticFrequency: 0.8
+  lockHapticSeconds: 0.15
+  lockSound: {fileID: 0}
+  lockVolume: 1
+  ringMaterial: {fileID: 2100000, guid: 8a1788df7a2c3e9449226a9de1dc3524, type: 2}
+  ringAngularSize: 3
+  ringWidthRatio: 0.18
+  ringTowardCamera: 0.01
+  ringBaseColor: {r: 1, g: 1, b: 1, a: 0.25}
+  ringFillColor: {r: 1, g: 1, b: 1, a: 0.95}
+  ringFlashColor: {r: 1, g: 1, b: 0.6, a: 1}
+  ringFlashSeconds: 0.25
+  logEvents: 1

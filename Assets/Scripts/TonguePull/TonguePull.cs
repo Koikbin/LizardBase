@@ -1,0 +1,585 @@
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+// 舌頭拉動身體(類似立體機動裝置):吹龍負責伸出、抓住;食指扳機負責拉。
+//
+// 流程:
+//   1. 吹龍 → 舌頭照常由 TongueTrigger 伸出。
+//   2. 舌頭碰到有 TongueGrabSurface 的碰撞體(而且麥克風真的在吹)→ 舌尖黏在碰到的點,接手舌頭(SetOverride)。
+//      之後不用對準(TonguePivot 每幀轉向抓點),只要一直吹。抓點上顯示進度圈,兩手把輕微震動。
+//      吹氣中斷 ≤ 容許中斷秒數:進度暫停不歸零;超過:放開、進度歸零。
+//   3. 持續滿「抓穩秒數」→ 抓穩:「喀」音效、兩手把明顯震一下。舌頭固定,停止吹氣也不縮回;爬行暫停(掛在舌頭上)。
+//   4. 按住左或右食指扳機 → 身體沿舌頭往抓點移動(CharacterController.Move,會被牆擋住);放開 → 停在原地,仍然抓著。
+//   5. 到達抓點附近 / 抓穩後連續「自動放開秒數」沒按扳機 / 按著扳機但卡住 → 舌頭放開並收回,恢復爬行。
+//      到達抓點,或拉動距離達「完成門檻」→ 發出 AI 引導事件 tongue_pulled。被別人搶走舌頭、死亡、凍結 → 中止,不發事件。
+//
+// 舌頭擁有權:沿用 TongueTrigger 的 SetOverride / ReleaseOverride。SetOverride 不檢查目前擁有者(最後呼叫的贏),
+//   所以每幀先 ReleaseOverride(this) 再看 IsOverridden:還是 true = 別人(噴螞蟻 AntLauncher、地洞失溫死亡)拿走了 → 中止。
+// 暫停爬行:LizardLocomotion.ExternalPause(不用 enabled = false:重新啟用 0.5 秒後會自動重設視角)。
+// 不轉視角、不搖鏡頭:只移動 Player(CharacterController),只轉 TonguePivot(舌頭)。
+//
+// 單位:標「真實」的距離、速度都會乘上玩家縮放(TonguePivot 的 lossyScale,含膨脹)。
+// Editor 沒頭盔:空白鍵 = 吹(DebugInput),按住 G = 扳機。
+[DefaultExecutionOrder(-10)]   // 比 TongueTrigger 早:這一幀接手舌頭,TongueTrigger 同一幀就用覆寫長度、不會再去黏螞蟻
+public class TonguePull : MonoBehaviour
+{
+    [Header("參考(留空會自動找)")]
+    public TongueTrigger tongue;
+    public LizardLocomotion locomotion;
+    public CharacterController controller;
+    [Tooltip("麥克風吹龍偵測。留空 = 用 TongueTrigger 的 Mic Input,再沒有就搜尋場景")]
+    public BlowMicDetector mic;
+    [Tooltip("膨脹校準時右扳機是確認鍵,校準期間扳機不算拉")]
+    public ExpansionInput expansion;
+    [Tooltip("拉動時開暗角(forceOn)")]
+    public LateralTunnel tunnel;
+
+    [Header("偵測")]
+    [Tooltip("沿舌頭打 SphereCast 的半徑(公尺,真實)")]
+    public float probeRadius = 0.02f;
+    [Tooltip("偵測哪些圖層。預設 = 全部,但不含 Ignore Raycast(玩家在這層)")]
+    public LayerMask grabMask = ~(1 << 2);
+    [Tooltip("勾選 = 任何碰撞體都能抓(測試用)。不勾 = 只有掛 TongueGrabSurface 的物件")]
+    public bool grabAnyCollider = false;
+    [Tooltip("舌頭至少伸出這麼多(0~1)才開始偵測")]
+    public float minExtension = 0.03f;
+
+    [Header("抓住 → 抓穩")]
+    [Tooltip("持續吹多久才抓穩(秒)")]
+    public float holdSeconds = 2f;
+    [Tooltip("吹氣中斷不超過這麼久(秒),進度暫停不歸零;超過就放開")]
+    public float dropoutTolerance = 0.3f;
+
+    [Header("拉動")]
+    [Tooltip("拉動速度(公尺/秒,真實;玩家縮放 0.25 時 = 世界 0.25 m/s,舌頭全長約 4 秒)")]
+    public float pullSpeed = 1f;
+    [Tooltip("開始拉時從 0 加速到全速的時間(秒)")]
+    public float accelSeconds = 0.12f;
+    [Tooltip("放開扳機時從全速減到 0 的時間(秒)")]
+    public float decelSeconds = 0.12f;
+    [Tooltip("扳機按超過這個值(0~1)才算按住")]
+    public float triggerThreshold = 0.5f;
+    [Tooltip("嘴巴離抓點這麼近(公尺,真實)= 到達;舌頭也要比這個長才會黏住")]
+    public float arriveDistance = 0.15f;
+
+    [Header("自動放開")]
+    [Tooltip("抓穩後連續這麼久(秒)沒按扳機 → 放開")]
+    public float idleReleaseSeconds = 5f;
+    [Tooltip("按著扳機,但這麼久(秒)內幾乎沒前進 → 判定卡牆,放開")]
+    public float stuckSeconds = 1.5f;
+    [Tooltip("「幾乎沒前進」的門檻:這段時間內離抓點縮短不到這個距離(公尺,真實)")]
+    public float stuckDistance = 0.05f;
+
+    [Header("AI 引導事件")]
+    public string pulledEvent = "tongue_pulled";
+    [Tooltip("自動放開、卡牆放開時,累計拉動至少這麼遠(公尺,真實)才發事件。到達抓點一律發")]
+    public float minPullDistance = 0.3f;
+
+    [Header("收回")]
+    [Tooltip("放開後舌頭收回到 0 的時間(秒)。收完要等兩隻扳機都放開才把舌頭交還 TongueTrigger")]
+    public float retractSeconds = 0.15f;
+
+    [Header("震動")]
+    [Tooltip("抓住中(累積進度時)的輕微震動強度 0~1")]
+    [Range(0f, 1f)] public float holdHapticAmplitude = 0.15f;
+    [Range(0f, 1f)] public float holdHapticFrequency = 0.3f;
+    [Tooltip("抓穩那一下的震動強度 0~1")]
+    [Range(0f, 1f)] public float lockHapticAmplitude = 1f;
+    [Range(0f, 1f)] public float lockHapticFrequency = 0.8f;
+    public float lockHapticSeconds = 0.15f;
+
+    [Header("音效(空的就不播)")]
+    public AudioClip lockSound;
+    [Range(0f, 1f)] public float lockVolume = 1f;
+
+    [Header("進度圈")]
+    [Tooltip("LineRenderer 用的材質(支援頂點顏色的透明材質)。留空用 Sprites/Default")]
+    public Material ringMaterial;
+    [Tooltip("看起來的大小(視角,度)")]
+    public float ringAngularSize = 3f;
+    [Tooltip("線寬 / 半徑")]
+    public float ringWidthRatio = 0.18f;
+    [Tooltip("往鏡頭方向挪一點(公尺,真實),避免被地面吃掉")]
+    public float ringTowardCamera = 0.01f;
+    public Color ringBaseColor = new Color(1f, 1f, 1f, 0.25f);
+    public Color ringFillColor = new Color(1f, 1f, 1f, 0.95f);
+    public Color ringFlashColor = new Color(1f, 1f, 0.6f, 1f);
+    public float ringFlashSeconds = 0.25f;
+
+    [Header("除錯")]
+    public bool logEvents = true;
+
+    public enum State { Idle, Holding, Locked, Retracting, WaitTriggerUp }
+    public State CurrentState => state;
+    public float HoldProgress01 => holdSeconds > 0f ? Mathf.Clamp01(holdProgress / holdSeconds) : 1f;
+
+    State state = State.Idle;
+    Transform pivot;
+    Quaternion pivotRestRotation;
+    bool pivotAimed;
+    Vector3 anchor;
+    Collider anchorCollider;
+    float holdProgress;
+    float lastBlowTime;
+    float lockTime;
+    float lastTriggerTime;
+    float speed;            // 目前速度(世界 m/s)
+    float pulledDistance;   // 累計移動(世界 m)
+    float stuckRefDistance = -1f;
+    float stuckRefTime;
+    float retractLength;    // 收回中的舌頭長度(TonguePivot 本地單位)
+    bool pausedLocomotion;
+    bool tunnelForced;
+    bool tunnelWasForced;
+    float lockHapticUntil = -1f;
+    bool hapticOn;
+    TonguePullRing ring;
+    AudioSource audioSource;
+    float nextSearch;
+    readonly RaycastHit[] hits = new RaycastHit[16];
+
+    float SizeScale => pivot != null ? Mathf.Max(0.0001f, pivot.lossyScale.z) : 1f;
+    Vector3 Mouth => pivot.position;
+
+    void Start()
+    {
+        FindRefs(true);
+        Material mat = ringMaterial;
+        if (mat == null)
+        {
+            var sh = Shader.Find("Sprites/Default");
+            if (sh != null) mat = new Material(sh);
+        }
+        ring = TonguePullRing.Create(mat);
+        audioSource = gameObject.AddComponent<AudioSource>();
+        audioSource.playOnAwake = false;
+        audioSource.spatialBlend = 0f;
+    }
+
+    void FindRefs(bool logMissing)
+    {
+        if (tongue == null) tongue = FindFirstObjectByType<TongueTrigger>();
+        if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
+        if (controller == null && locomotion != null) controller = locomotion.GetComponent<CharacterController>();
+        if (mic == null && tongue != null) mic = tongue.micInput;
+        if (mic == null) mic = FindFirstObjectByType<BlowMicDetector>();
+        if (expansion == null && tongue != null) expansion = tongue.expansion;
+        if (tunnel == null) tunnel = FindFirstObjectByType<LateralTunnel>();
+        if (tongue != null && pivot == null) pivot = tongue.transform;
+        if (logMissing && (tongue == null || locomotion == null || controller == null))
+            Debug.LogError($"[TonguePull] 缺少 {(tongue == null ? "TongueTrigger " : "")}{(locomotion == null ? "LizardLocomotion " : "")}{(controller == null ? "CharacterController" : "")},舌頭拉動不會運作。", this);
+    }
+
+    void OnDisable()
+    {
+        if (state != State.Idle)
+        {
+            if (tongue != null) tongue.ReleaseOverride(this);
+            EndPullSideEffects();
+            RestorePivot();
+            if (ring != null) ring.Hide();
+            state = State.Idle;
+        }
+        StopHaptics();
+    }
+
+    void OnDestroy()
+    {
+        if (ring != null) Destroy(ring.gameObject);
+    }
+
+    // ---------- 每幀 ----------
+
+    void Update()
+    {
+        if (tongue == null || locomotion == null || controller == null)
+        {
+            if (Time.unscaledTime >= nextSearch) { nextSearch = Time.unscaledTime + 1f; FindRefs(false); }
+            return;
+        }
+        float dt = Time.deltaTime;
+        if (dt <= 0f) return;   // 暫停選單(timeScale 0)
+
+        if (mic == null && Time.unscaledTime >= nextSearch)
+        {
+            nextSearch = Time.unscaledTime + 1f;
+            mic = tongue.micInput != null ? tongue.micInput : FindFirstObjectByType<BlowMicDetector>();
+        }
+
+        if (state != State.Idle)
+        {
+            // 別人拿走舌頭(噴模式、死亡)→ 中止
+            tongue.ReleaseOverride(this);
+            if (tongue.IsOverridden) { Abort("舌頭被其他系統接手"); return; }
+            // 被凍結(地洞失溫死亡、StageManager 遊戲結束)→ 中止
+            if (!locomotion.enabled || !controller.enabled) { Abort("移動被其他系統停用"); return; }
+        }
+
+        switch (state)
+        {
+            case State.Idle: TickIdle(); break;
+            case State.Holding: TickHolding(dt); break;
+            case State.Locked: TickLocked(dt); break;
+            case State.Retracting: TickRetracting(dt); break;
+            case State.WaitTriggerUp: TickWaitTriggerUp(); break;
+        }
+
+        UpdateHaptics();
+    }
+
+    void LateUpdate()
+    {
+        // 舌頭指向抓點(頭轉了也一樣)。TongueTrigger 只改 Tongue/Tip 的本地 Z,不碰 TonguePivot 的旋轉
+        if (pivot == null) return;
+        if (state == State.Holding || state == State.Locked || state == State.Retracting)
+        {
+            Vector3 d = anchor - Mouth;
+            if (d.sqrMagnitude > 1e-8f)
+            {
+                Transform head = pivot.parent;
+                pivot.rotation = Quaternion.LookRotation(d, head != null ? head.up : Vector3.up);
+                pivotAimed = true;
+            }
+        }
+    }
+
+    // ---------- 待命:偵測舌頭碰到可抓的東西 ----------
+
+    void TickIdle()
+    {
+        if (tongue.IsOverridden || tongue.Caught != null) return;
+        if (!locomotion.enabled || !controller.enabled) return;
+        if (!IsBlowing()) return;   // 只用扳機伸舌頭時不抓(否則黏住 0.3 秒又放開,一直閃)
+        if (tongue.Extension < minExtension) return;
+
+        float s = SizeScale;
+        float len = tongue.CurrentLength * s;
+        if (len <= 1e-4f) return;
+        Vector3 origin = Mouth;
+        Vector3 dir = pivot.forward;
+        float radius = probeRadius * s;
+
+        int count = Physics.SphereCastNonAlloc(origin, radius, dir, hits, len, grabMask, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        RaycastHit bestHit = default;
+        bool found = false;
+        for (int i = 0; i < count; i++)
+        {
+            var h = hits[i];
+            if (h.collider == null || h.distance >= best) continue;
+            if (h.collider.transform.IsChildOf(locomotion.transform)) continue;
+            // 起點就在碰撞體裡面時 distance = 0、point = 零向量,不能用
+            if (h.distance <= 0f && h.point == Vector3.zero) continue;
+            best = h.distance;
+            bestHit = h;
+            found = true;
+        }
+        if (!found) return;
+        // 最靠近嘴巴的那個碰撞體才算(被不可抓的東西擋住就不抓)
+        if (!IsGrabbable(bestHit.collider)) return;
+
+        Vector3 point = bestHit.point;
+        float dist = Vector3.Distance(origin, point);
+        if (dist <= arriveDistance * s) return;   // 太近不抓(一抓就到達)
+        if (dist > tongue.maxLength * s) return;
+
+        // 嘴巴到抓點之間有能吃的東西 → 先讓 TongueTrigger 吃
+        if (EdibleAlong(origin, point)) return;
+
+        StartHolding(point, bestHit.collider);
+    }
+
+    bool IsGrabbable(Collider c)
+    {
+        if (grabAnyCollider) return true;
+        var g = c.GetComponentInParent<TongueGrabSurface>();
+        return g != null && g.grabbable;
+    }
+
+    bool EdibleAlong(Vector3 from, Vector3 to)
+    {
+        float step = Mathf.Max(0.005f, tongue.catchStep * SizeScale);
+        float len = Vector3.Distance(from, to);
+        int n = Mathf.Max(1, Mathf.CeilToInt(len / step));
+        float reach = 2f * Mathf.Max(tongue.catchLength, tongue.catchWidth, tongue.catchHeight) * SizeScale;
+        var seg = new Bounds(from, Vector3.zero);
+        seg.Encapsulate(to);
+        seg.Expand(reach);
+
+        foreach (var a in AntWander.All)
+            if (a != null && seg.Contains(a.transform.position) && NearLine(a, from, to, n)) return true;
+        foreach (var f in TongueFood.All)
+            if (f != null && seg.Intersects(f.WorldBounds()) && NearLine(f, from, to, n)) return true;
+        return false;
+    }
+
+    bool NearLine(ITongueEdible e, Vector3 from, Vector3 to, int n)
+    {
+        if (!e.CanBeCaught) return false;
+        for (int i = 0; i <= n; i++)
+            if (e.CatchValue(tongue, Vector3.Lerp(from, to, (float)i / n)) < 1f) return true;
+        return false;
+    }
+
+    // ---------- 抓住中 ----------
+
+    void StartHolding(Vector3 point, Collider col)
+    {
+        anchor = point;
+        anchorCollider = col;
+        holdProgress = 0f;
+        lastBlowTime = Time.time;
+        pivotRestRotation = pivot.localRotation;
+        pivotAimed = false;
+        state = State.Holding;
+        SetTongueLength(Vector3.Distance(Mouth, anchor));
+        ShowRing();
+        Log($"舌尖黏住 {Describe(col)},距離 {Vector3.Distance(Mouth, anchor) / SizeScale:F2} m(真實),開始累積");
+    }
+
+    void TickHolding(float dt)
+    {
+        float dist = Vector3.Distance(Mouth, anchor);
+        if (dist > tongue.maxLength * SizeScale || anchorCollider == null || !anchorCollider.enabled)
+        {
+            Release(ReleaseReason.Failed, "離抓點太遠或抓點消失");
+            return;
+        }
+        SetTongueLength(dist);
+
+        if (IsBlowing())
+        {
+            lastBlowTime = Time.time;
+            holdProgress += dt;
+            if (ring != null) ring.SetProgress(HoldProgress01);
+            if (holdProgress >= holdSeconds) { Lock(); return; }
+        }
+        else if (Time.time - lastBlowTime > dropoutTolerance)
+        {
+            Release(ReleaseReason.Failed, $"吹氣中斷超過 {dropoutTolerance:F2} 秒");
+            return;
+        }
+        // 中斷容許期間:進度、圓環都停住
+    }
+
+    void Lock()
+    {
+        state = State.Locked;
+        lockTime = Time.time;
+        lastTriggerTime = Time.time;
+        speed = 0f;
+        pulledDistance = 0f;
+        stuckRefDistance = -1f;
+        if (ring != null) ring.Flash();
+        if (lockSound != null) audioSource.PlayOneShot(lockSound, lockVolume);
+        SetHaptics(lockHapticFrequency, lockHapticAmplitude);
+        lockHapticUntil = Time.time + lockHapticSeconds;
+        // 抓穩後掛在舌頭上:爬行、重力暫停
+        locomotion.ExternalPause = true;
+        pausedLocomotion = true;
+        Log("抓穩");
+    }
+
+    // ---------- 抓穩:扳機拉 ----------
+
+    void TickLocked(float dt)
+    {
+        if (anchorCollider == null || !anchorCollider.enabled) { Release(ReleaseReason.Failed, "抓點消失"); return; }
+
+        float s = SizeScale;
+        bool held = TriggerHeld();
+        if (held) lastTriggerTime = Time.time;
+
+        float full = pullSpeed * s;
+        float target = held ? full : 0f;
+        float rampSeconds = target > speed ? accelSeconds : decelSeconds;
+        speed = rampSeconds > 0f ? Mathf.MoveTowards(speed, target, full / rampSeconds * dt) : target;
+
+        Vector3 toAnchor = anchor - Mouth;
+        float dist = toAnchor.magnitude;
+        if (dist <= arriveDistance * s) { Release(ReleaseReason.Arrived, "到達抓點"); return; }
+
+        if (speed > 0f)
+        {
+            float step = Mathf.Min(speed * dt, dist - arriveDistance * s * 0.5f);
+            Vector3 before = controller.transform.position;
+            controller.Move(toAnchor / dist * Mathf.Max(0f, step));
+            pulledDistance += (controller.transform.position - before).magnitude;
+            dist = Vector3.Distance(Mouth, anchor);
+            if (dist <= arriveDistance * s) { SetTongueLength(dist); Release(ReleaseReason.Arrived, "到達抓點"); return; }
+        }
+        SetTongueLength(dist);
+        SetTunnel(speed > 0.0001f);
+
+        // 卡牆:按著扳機,一段時間內離抓點幾乎沒縮短
+        if (held)
+        {
+            if (stuckRefDistance < 0f) { stuckRefDistance = dist; stuckRefTime = Time.time; }
+            else if (stuckRefDistance - dist >= stuckDistance * s) { stuckRefDistance = dist; stuckRefTime = Time.time; }
+            else if (Time.time - stuckRefTime >= stuckSeconds) { Release(ReleaseReason.Stuck, $"卡住 {stuckSeconds:F1} 秒沒前進"); return; }
+        }
+        else stuckRefDistance = -1f;
+
+        if (!held && Time.time - lastTriggerTime >= idleReleaseSeconds)
+            Release(ReleaseReason.Idle, $"{idleReleaseSeconds:F1} 秒沒按扳機");
+    }
+
+    // ---------- 放開 / 收回 ----------
+
+    enum ReleaseReason { Failed, Arrived, Idle, Stuck }
+
+    void Release(ReleaseReason reason, string why)
+    {
+        bool wasLocked = state == State.Locked;
+        float pulledReal = pulledDistance / SizeScale;
+        EndPullSideEffects();
+        if (ring != null && state == State.Holding) ring.Hide();
+        StopHaptics();
+        retractLength = tongue.CurrentLength;
+        tongue.SetOverride(this, retractLength, false);   // 這一幀也要接著握住,否則 TongueTrigger 會讀一幀吹氣輸入、舌頭閃一下
+        state = State.Retracting;
+
+        bool raise = wasLocked && (reason == ReleaseReason.Arrived ? pulledDistance > 0f : pulledReal >= minPullDistance);
+        Log($"放開:{why},拉了 {pulledReal:F2} m(真實){(raise ? $",發出 {pulledEvent}" : "")}");
+        if (raise) GuideEvents.Raise(pulledEvent);
+    }
+
+    void TickRetracting(float dt)
+    {
+        float rate = tongue.maxLength / Mathf.Max(0.01f, retractSeconds);
+        retractLength = Mathf.MoveTowards(retractLength, 0f, rate * dt);
+        tongue.SetOverride(this, retractLength, false);
+        if (retractLength <= 0f)
+        {
+            RestorePivot();
+            state = State.WaitTriggerUp;
+        }
+    }
+
+    // 收完後,扳機還按著就先不交還(否則 TongueTrigger 讀到右扳機,舌頭馬上又彈出去)
+    void TickWaitTriggerUp()
+    {
+        if (TriggerHeld()) { tongue.SetOverride(this, 0f, false); return; }
+        tongue.ReleaseOverride(this);
+        state = State.Idle;
+    }
+
+    // 被別人拿走或凍結:不碰舌頭擁有權、不發事件,只清掉自己造成的狀態
+    void Abort(string why)
+    {
+        Log($"中止:{why}");
+        EndPullSideEffects();
+        RestorePivot();
+        if (ring != null) ring.Hide();
+        StopHaptics();
+        state = State.Idle;
+    }
+
+    void EndPullSideEffects()
+    {
+        if (pausedLocomotion && locomotion != null) locomotion.ExternalPause = false;
+        pausedLocomotion = false;
+        SetTunnel(false);
+        speed = 0f;
+    }
+
+    void RestorePivot()
+    {
+        if (pivot != null && pivotAimed) pivot.localRotation = pivotRestRotation;
+        pivotAimed = false;
+    }
+
+    // ---------- 小工具 ----------
+
+    // 世界距離 → TonguePivot 本地長度
+    void SetTongueLength(float worldDistance)
+    {
+        tongue.SetOverride(this, worldDistance / SizeScale, false);
+    }
+
+    bool IsBlowing()
+    {
+        if (DebugInput.Active) return DebugInput.Blow01 > 0.1f;
+        return tongue.useDepth && mic != null && mic.isActiveAndEnabled && mic.IsBlowing;
+    }
+
+    bool TriggerHeld()
+    {
+        if (DebugInput.Active)
+        {
+#if ENABLE_INPUT_SYSTEM
+            var kb = Keyboard.current;
+            if (kb != null && kb.gKey.isPressed) return true;
+#endif
+        }
+        float l = OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, OVRInput.Controller.LTouch);
+        float r = (expansion != null && expansion.IsCalibrating) ? 0f
+            : OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, OVRInput.Controller.RTouch);
+        return Mathf.Max(l, r) >= triggerThreshold;
+    }
+
+    void SetTunnel(bool on)
+    {
+        if (tunnel == null || on == tunnelForced) return;
+        if (on) { tunnelWasForced = tunnel.forceOn; tunnel.forceOn = true; }
+        else tunnel.forceOn = tunnelWasForced;
+        tunnelForced = on;
+    }
+
+    void ShowRing()
+    {
+        if (ring == null) return;
+        ring.angularSizeDeg = ringAngularSize;
+        ring.widthRatio = ringWidthRatio;
+        ring.towardCamera = ringTowardCamera;
+        ring.sizeScale = SizeScale;
+        ring.baseColor = ringBaseColor;
+        ring.fillColor = ringFillColor;
+        ring.flashColor = ringFlashColor;
+        ring.flashSeconds = ringFlashSeconds;
+        ring.Show(anchor);
+    }
+
+    void UpdateHaptics()
+    {
+        if (lockHapticUntil > 0f)
+        {
+            if (Time.time < lockHapticUntil) return;
+            lockHapticUntil = -1f;
+            StopHaptics();
+        }
+        // 抓住中、而且這一幀真的在累積(不在中斷容許期間)才輕微震動
+        bool light = state == State.Holding && Time.time - lastBlowTime < 0.05f;
+        if (light) SetHaptics(holdHapticFrequency, holdHapticAmplitude);
+        else if (hapticOn) StopHaptics();
+    }
+
+    void SetHaptics(float freq, float amp)
+    {
+        if (DebugInput.Active) return;
+        OVRInput.SetControllerVibration(freq, amp, OVRInput.Controller.LTouch);
+        OVRInput.SetControllerVibration(freq, amp, OVRInput.Controller.RTouch);
+        hapticOn = amp > 0f;
+    }
+
+    void StopHaptics()
+    {
+        if (!hapticOn) return;
+        OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.LTouch);
+        OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.RTouch);
+        hapticOn = false;
+    }
+
+    static string Describe(Collider c)
+    {
+        if (c == null) return "?";
+        return c.transform.parent != null ? c.transform.parent.name + "/" + c.name : c.name;
+    }
+
+    void Log(string msg)
+    {
+        if (logEvents) Debug.Log("[TonguePull] " + msg, this);
+    }
+}
