@@ -1,7 +1,8 @@
 using UnityEngine;
 
 // 膨脹量測和 AI 引導之間的轉接(不改 ExpansionInput;ExpansionCalibration 只用新增的 ClosedRecorded / Failed 事件):
-// - 引導進入第 Measure Step 步(從 1 算,實驗室是第 7 步「手肘合起」)時呼叫 ExpansionCalibration.Restart() 開始量測
+// - 引導進入第 Measure Step 步(從 1 算,實驗室是第 7 步「手肘合起」)的最後一頁時呼叫 ExpansionCalibration.Restart() 開始量測
+//   (台詞用 || 分頁時,前面的說明頁不量測)
 // - 手靜止 Still Seconds 秒自動確認(呼叫 ExpansionCalibration.Tick(距離, true),等於按一下右手扳機;右手扳機仍可用)
 //     併攏:雙手距離要小於 Closed Max Distance 才確認
 //     張開:距離要比併攏時多 minHandRange,手肘角度要比併攏時多 minElbowRange 才確認;
@@ -9,7 +10,7 @@ using UnityEngine;
 // - 轉發事件:
 //     併攏量完 → calib_closed_done     張開量完 → calib_open_done
 //     量測中手移動太快 → calib_moving   手張開但手肘沒打開 → elbow_not_open(量測中和量完之後都會發)
-// - 量測失敗(ExpansionCalibration.Failed)→ 把引導拉回第 Measure Step 步
+// - 量測失敗(ExpansionCalibration.Failed)→ 把引導拉回第 Measure Step 步的最後一頁(不重看說明頁)
 public class GuideExpansionRelay : MonoBehaviour
 {
     [Header("參考(留空會自動找)")]
@@ -46,7 +47,7 @@ public class GuideExpansionRelay : MonoBehaviour
     public float elbowCooldown = 4f;
 
     ExpansionCalibration calibration;
-    int lastStepIndex = -2;
+    bool wasOnMeasurePage;
     bool measuring;
     bool wasDone;
     bool closedRecorded;
@@ -92,11 +93,12 @@ public class GuideExpansionRelay : MonoBehaviour
         Hook();
         UpdateHandSpeed();
 
-        // 進入量測步驟 → 開始量測
-        if (runner != null && runner.StepIndex != lastStepIndex)
+        // 進入量測步驟的最後一頁 → 開始量測
+        if (runner != null)
         {
-            lastStepIndex = runner.StepIndex;
-            if (runner.IsRunning && runner.StepIndex + 1 == measureStep) BeginMeasure();
+            bool onMeasurePage = runner.IsRunning && runner.StepIndex + 1 == measureStep && runner.IsLastPage;
+            if (onMeasurePage && !wasOnMeasurePage) BeginMeasure();
+            wasOnMeasurePage = onMeasurePage;
         }
 
         bool done = ExpansionCalibration.IsDone;
@@ -200,8 +202,8 @@ public class GuideExpansionRelay : MonoBehaviour
         if (reason == "raise_elbows") RaiseElbowNotOpen("量測失敗:手肘不夠");
         if (runner != null && runner.IsRunning)
         {
-            runner.JumpTo(measureStep - 1);
-            lastStepIndex = runner.StepIndex;   // 已經在這裡開始量測,Update 不要再開始一次
+            runner.JumpTo(measureStep - 1, toLastPage: true);
+            wasOnMeasurePage = true;   // 已經在這裡開始量測,Update 不要再開始一次
         }
         BeginMeasure();
     }

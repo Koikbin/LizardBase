@@ -36,7 +36,7 @@ public class GuideScript : ScriptableObject
         foreach (var s in steps)
         {
             if (s == null) continue;
-            sb.Append(s.speaker).Append(s.line).Append(s.instruction).Append(s.hintLine);
+            sb.Append(s.speaker).Append(s.line).Append(s.instruction).Append(s.hintLine).Append(s.completeLine);
             if (s.conditionalHints == null) continue;
             foreach (var c in s.conditionalHints) if (c != null) sb.Append(c.line);
         }
@@ -55,6 +55,7 @@ public class GuideStep
     public string speaker;
     [Tooltip("勾選 = 這一步不顯示說話者")]
     public bool hideSpeaker;
+    [Tooltip("用 || 分頁,依序顯示,按繼續換下一頁;同一頁內照常換行。完成事件、條件提示、逾時提示、操作說明只在最後一頁")]
     [TextArea(2, 6)] public string line;
     [Tooltip("台詞下一行顯示的操作說明(不加說話者),例如「雙手放在地上,按下右手 B」")]
     [TextArea(1, 3)] public string instruction;
@@ -71,6 +72,12 @@ public class GuideStep
     [Tooltip("幾秒後自動進下一步。0 = 不自動")]
     [Min(0f)] public float autoAdvanceSeconds = 0f;
 
+    [Header("完成後")]
+    [Tooltip("這一步完成(完成事件、繼續、自動前進、提前完成)後顯示這一句,隱藏操作說明和繼續按鈕,幾秒後自動進下一步。空的 = 直接進下一步")]
+    [TextArea(1, 4)] public string completeLine;
+    [Tooltip("完成句顯示幾秒")]
+    [Min(0f)] public float completeLineSeconds = 2f;
+
     [Header("逾時提示")]
     [Tooltip("超過幾秒還沒完成就顯示提示。0 = 不提示")]
     [Min(0f)] public float hintDelaySeconds = 0f;
@@ -78,6 +85,17 @@ public class GuideStep
 
     [Header("條件提示(收到事件時顯示一句,不進下一步)")]
     public List<GuideConditionalHint> conditionalHints = new List<GuideConditionalHint>();
+
+    public const string PageSeparator = "||";
+
+    // 把 line 依 || 拆成多頁(每頁去掉前後空白)。沒有 || = 一頁;line 空的 = 一頁空字串
+    public string[] Pages()
+    {
+        if (string.IsNullOrEmpty(line) || !line.Contains(PageSeparator)) return new[] { line ?? string.Empty };
+        var parts = line.Split(new[] { PageSeparator }, StringSplitOptions.None);
+        for (int i = 0; i < parts.Length; i++) parts[i] = parts[i].Trim();
+        return parts;
+    }
 
     public bool IsCompleteEvent(string eventName)
     {

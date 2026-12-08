@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1108126686978545430
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1612217374341196759}
+  - component: {fileID: 8314311041429647498}
+  m_Layer: 0
+  m_Name: GamePauseMenu
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1612217374341196759
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1108126686978545430}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8314311041429647498
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1108126686978545430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f20e6004d1fe2949a2bad143663ca84, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GamePauseMenu
+  showResume: 1
+  showRestartLevel: 1
+  showRestartGame: 1
+  showSkipLab: 0
+  labScenePath: "Assets/NOVA/\u5BE6\u9A57\u5BA4/\u5BE6\u9A57\u5BA4.unity"
+  scene1Path: "Assets/NOVA/\u592A\u7A7A/Scenes/\u5834\u666F1.0.unity"
+  pauseTitle: "\u66AB\u505C"
+  heronDeathTitle: "\u88AB\u5927\u7B28\u9CE5\u5403\u6389\u4E86\u2026\u2026"
+  abyssDeathTitle: "\u6389\u9032\u6DF1\u6DF5\u4E86\u2026\u2026"
+  resumeLabel: "\u7E7C\u7E8C\u904A\u6232"
+  restartLevelLabel: "\u56DE\u5230\u9019\u4E00\u95DC\u958B\u982D"
+  restartGameLabel: "\u91CD\u65B0\u958B\u59CB"
+  restartConfirmLabel: "\u518D\u78B0\u4E00\u6B21\u78BA\u8A8D"
+  skipLabLabel: "\u8DF3\u904E\u5BE6\u9A57\u5BA4\u8A13\u7DF4"
+  confirmSeconds: 3
+  openWithMenuButton: 1
+  pauseOnFocusLoss: 1
+  focusLossInEditor: 0
+  handleDeath: 1
+  heronDeathDelay: 1.5
+  dimMaterial: {fileID: 2100000, guid: fb90b8b1f8a835249922bc6f7d40a430, type: 2}
+  dimRadiusMeters: 1
+  menuForwardMeters: 0.4
+  menuBelowEyeMeters: 0.12
+  buttonSizeMeters: {x: 0.18, y: 0.06}
+  buttonSpacingMeters: 0.08
+  font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
+  buttonColor: {r: 0.1, g: 0.45, b: 0.65, a: 0.95}
+  confirmColor: {r: 0.9, g: 0.3, b: 0.2, a: 0.95}
+  followAngleDegrees: 25
+  disableWhilePaused: []
+  rig: {fileID: 0}

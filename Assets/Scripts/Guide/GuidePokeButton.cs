@@ -76,6 +76,20 @@ public class GuidePokeButton : MonoBehaviour
     [Range(0f, 1f)] public float hapticAmplitude = 0.6f;
     public float hapticSeconds = 0.08f;
 
+    [Header("時間")]
+    [Tooltip("打勾 = 停留判定、按下效果用真實時間(暫停選單的按鈕要勾,遊戲暫停 timeScale = 0 時才按得下去)")]
+    public bool useUnscaledTime = false;
+
+    float Now => useUnscaledTime ? Time.unscaledTime : Time.time;
+    float Dt => useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+
+    // 換文字(例如「噴射」→「噴射中」、「重新開始」→「再碰一次確認」)
+    public void SetLabel(string text)
+    {
+        label = text;
+        if (labelText != null) labelText.text = text;
+    }
+
     const string FontPath = "Assets/Fonts/NotoSansTC SDF.asset";
     const float MillimetersPerMeter = 1000f;   // 畫布 1 單位 = 1 公釐
 
@@ -86,6 +100,7 @@ public class GuidePokeButton : MonoBehaviour
     bool shown;
     float showAllowedAt = -1f;
     int lastStepIndex = -2;
+    int lastPageIndex = -1;
     bool placedOnce;
     Vector3 placedHeadPos;
     float placedYaw;
@@ -194,15 +209,17 @@ public class GuidePokeButton : MonoBehaviour
         if (runner == null) want = true;
         else
         {
-            if (runner.StepIndex != lastStepIndex)
+            // 換步或換頁都重新等 appearDelay(換頁時按鈕會先藏起來再出現,手要離開再碰才會按到下一頁)
+            if (runner.StepIndex != lastStepIndex || runner.PageIndex != lastPageIndex)
             {
                 lastStepIndex = runner.StepIndex;
-                showAllowedAt = runner.StepStartTime + appearDelay;
+                lastPageIndex = runner.PageIndex;
+                showAllowedAt = runner.PageStartTime + appearDelay;
             }
             want = runner.CanContinue && Time.time >= showAllowedAt;
         }
         // 剛按下時先讓按下效果播完再藏起來(按下後流程馬上換步,不然看不到變色)
-        if (!want && shown && pressedUntil >= Time.time) return;
+        if (!want && shown && pressedUntil >= Now) return;
         if (want != shown) SetShown(want);
     }
 
@@ -219,7 +236,7 @@ public class GuidePokeButton : MonoBehaviour
         float bodyYaw = bodyReference != null ? GuideRigUtil.LocalYaw(bodyReference, space) : GuideRigUtil.LocalYaw(h, space);
 
         bool recenter = !placedOnce;
-        if (placedOnce && pressedUntil < Time.time)
+        if (placedOnce && pressedUntil < Now)
         {
             Vector3 d = headPos - placedHeadPos; d.y = 0f;
             if (d.magnitude > recenterDistanceMeters) recenter = true;
@@ -254,9 +271,9 @@ public class GuidePokeButton : MonoBehaviour
             if (!hovering) armed = true;   // 手都離開過範圍才開始接受
             return;
         }
-        if (pressedUntil >= Time.time) return;
+        if (pressedUntil >= Now) return;
 
-        float dt = Time.deltaTime;
+        float dt = Dt;
         leftDwell = lIn ? leftDwell + dt : 0f;
         rightDwell = rIn ? rightDwell + dt : 0f;
 
@@ -279,7 +296,7 @@ public class GuidePokeButton : MonoBehaviour
     {
         leftDwell = rightDwell = 0f;
         armed = false;   // 要放開再碰一次才會再按
-        pressedUntil = Time.time + pressedFeedbackSeconds;
+        pressedUntil = Now + pressedFeedbackSeconds;
         Debug.Log($"[Guide] 按鈕「{label}」被{(controller == OVRInput.Controller.LTouch ? "左" : "右")}手按下,發出 {eventName}");
         StartCoroutine(Haptic(controller));
         GuideEvents.Raise(eventName);
@@ -288,14 +305,14 @@ public class GuidePokeButton : MonoBehaviour
     IEnumerator Haptic(OVRInput.Controller controller)
     {
         OVRInput.SetControllerVibration(1f, hapticAmplitude, controller);
-        yield return new WaitForSeconds(hapticSeconds);
+        yield return new WaitForSecondsRealtime(hapticSeconds);
         OVRInput.SetControllerVibration(0f, 0f, controller);
     }
 
     void UpdateFeedback()
     {
         if (face == null) return;
-        bool pressed = pressedUntil >= Time.time;
+        bool pressed = pressedUntil >= Now;
         face.color = pressed ? pressedColor : hovering && armed ? hoverColor : normalColor;
         // 往裡陷:畫布的 +Z 朝外(離開玩家),本地單位是公釐
         faceRect.localPosition = new Vector3(0f, 0f, pressed ? pressDepthMeters * MillimetersPerMeter : 0f);

@@ -112,14 +112,39 @@ MonoBehaviour:
   endPoint: {fileID: 862985293258887282}
   runner: {fileID: 0}
   appearAtStep: 4
+  followPlayer: 1
+  bodyReference: {fileID: 0}
+  head: {fileID: 0}
+  forwardMeters: 0.7
+  halfWidthMeters: 1.2
+  recenterDistanceMeters: 0.5
+  recenterAngleDegrees: 60
+  relocateFadeSeconds: 0.4
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 4294967291
   count: 5
   speedMeters: 0.15
   fadeSeconds: 0.5
-  antLengthMeters: 0.12
+  antLengthMeters: 0.4
   liftMeters: 0
+  antModel: {fileID: 4300000, guid: fef88f8529e530342bf041f0dc67ba91, type: 2}
+  modelMaterials:
+  - {fileID: 2100000, guid: 9dfc5985a721d734ca5d40f47ac5d3b0, type: 2}
+  - {fileID: 2100000, guid: 3baf8bc1fb94ad54496b6a8ede16752b, type: 2}
+  - {fileID: 2100000, guid: d09884f13fef22f45a1dfca0f3692e56, type: 2}
+  - {fileID: 2100000, guid: 6a3395951acdf1a4a92ba40fb61f06f0, type: 2}
+  useHologram: 1
   material: {fileID: 2100000, guid: 65a38d6ab10145442a0967933cf0c204, type: 2}
   color: {r: 1, g: 1, b: 1, a: 1}
-  opacity: 0.5
+  opacity: 0.6
+  flashMaterial: {fileID: 2100000, guid: 48ff59385c310234ba6aaa6546d7f950, type: 2}
+  flashColor: {r: 1, g: 1, b: 0.8, a: 0.85}
+  flashSeconds: 0.9
+  flashSizeRatio: 3
+  flashOnAppear: 1
+  flashOnRelocate: 1
+  flashOnRespawn: 1
   hiddenSeconds: 0.3
   rig: {fileID: 0}
   trackingSpace: {fileID: 0}

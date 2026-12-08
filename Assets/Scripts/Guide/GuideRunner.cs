@@ -8,13 +8,18 @@ using UnityEngine.Events;
 //   - 超過提示秒數 → 顯示逾時提示
 //   - 收到條件提示的事件 → 暫時顯示提示句,幾秒後回到主台詞,不進下一步
 // 顯示(字幕)和之後的語音都只聽 LineChanged / DisplayChanged,不需要知道流程細節。
+// 完成句:completeLine 不是空的 → 完成後先顯示這句 completeLineSeconds 秒(不收繼續、不顯示提示、不處理事件)再進下一步。
+//   JumpTo(例如量測失敗拉回)不算完成,不會顯示完成句。
+// 分頁:line 用 || 分成多頁,按繼續換下一頁(前面幾頁一定可以按繼續)。
+//   完成事件、條件提示、逾時提示、操作說明、acceptEarly 只在最後一頁生效;allowContinue 只管最後一頁。
 public class GuideRunner : MonoBehaviour
 {
-    public enum LineKind { Main, Hint, ConditionalHint, Cleared }
+    public enum LineKind { Main, Hint, ConditionalHint, Cleared, CompleteLine }
 
     public struct LineInfo
     {
         public int stepIndex;
+        public int pageIndex;
         public LineKind kind;
         public string text;          // 已加上說話者前綴
         public GuideStep step;
@@ -26,6 +31,8 @@ public class GuideRunner : MonoBehaviour
     public bool playOnStart = true;
     [Tooltip("開始後等幾秒才顯示第一句(等頭盔追蹤穩定)")]
     [Min(0f)] public float startDelay = 1f;
+    [Tooltip("開場從第幾步開始(從 1 算)。LevelCheckpoints 會依關卡起點改這個值")]
+    [Min(1)] public int startStepNumber = 1;
     [Tooltip("「提前完成也算」的步驟,台詞至少顯示幾秒才進下一步")]
     [Min(0f)] public float earlyCompleteDelay = 1.5f;
     [Tooltip("每一步開始後幾秒內不接受「繼續」(避免連按跳過兩步)")]
@@ -52,8 +59,16 @@ public class GuideRunner : MonoBehaviour
     public GuideStep CurrentStep => script != null && StepIndex >= 0 && StepIndex < script.steps.Count ? script.steps[StepIndex] : null;
     public float StepStartTime { get; private set; }
     public float TimeInStep => IsRunning ? Time.time - StepStartTime : 0f;
-    // 目前步驟可以按「繼續」(而且還沒在等著換步)
-    public bool CanContinue => IsRunning && pendingAdvanceAt < 0f && CurrentStep != null && CurrentStep.allowContinue;
+    // 分頁(從 0 算)
+    public int PageIndex { get; private set; }
+    public int PageCount => pages != null ? pages.Length : 0;
+    public bool IsLastPage => PageIndex >= PageCount - 1;
+    public float PageStartTime { get; private set; }
+    // 正在顯示完成句(等著自動進下一步)
+    public bool IsShowingCompleteLine { get; private set; }
+    public float TimeInPage => IsRunning ? Time.time - PageStartTime : 0f;
+    // 目前可以按「繼續」(而且還沒在等著換步):不是最後一頁一定可以,最後一頁看 allowContinue
+    public bool CanContinue => IsRunning && pendingAdvanceAt < 0f && CurrentStep != null && (!IsLastPage || CurrentStep.allowContinue);
 
     // 顯示用
     public string MainText { get; private set; } = string.Empty;        // 主台詞(含說話者)
@@ -62,6 +77,7 @@ public class GuideRunner : MonoBehaviour
     public bool HintReplacesLine => hintReplacesLine;
 
     readonly HashSet<string> seenEvents = new HashSet<string>();
+    string[] pages;
     float startAt = -1f;
     float pendingAdvanceAt = -1f;
     bool timedHintShown;
@@ -95,7 +111,7 @@ public class GuideRunner : MonoBehaviour
         IsFinished = false;
         IsRunning = true;
         startAt = -1f;
-        StartStep(0);
+        StartStep(Mathf.Clamp(startStepNumber - 1, 0, script.steps.Count - 1));
     }
 
     public void Stop()
@@ -103,15 +119,17 @@ public class GuideRunner : MonoBehaviour
         IsRunning = false;
         StepIndex = -1;
         pendingAdvanceAt = -1f;
+        IsShowingCompleteLine = false;
         ClearDisplay();
     }
 
-    public void JumpTo(int index)
+    // toLastPage = 直接跳到那一步的最後一頁(例如量測失敗重來,不用再看一次說明)
+    public void JumpTo(int index, bool toLastPage = false)
     {
         if (script == null || index < 0 || index >= script.steps.Count) return;
         IsRunning = true;
         IsFinished = false;
-        StartStep(index);
+        StartStep(index, toLastPage ? int.MaxValue : 0);
     }
 
     // ---------- 流程 ----------
@@ -126,16 +144,21 @@ public class GuideRunner : MonoBehaviour
 
         if (pendingAdvanceAt >= 0f)
         {
-            if (Time.time >= pendingAdvanceAt) Advance();
+            if (Time.time < pendingAdvanceAt) return;
+            if (IsShowingCompleteLine) Advance();
+            else Complete("提前完成");   // acceptEarly 等完 earlyCompleteDelay,有完成句的話接著顯示
             return;
         }
 
-        float t = TimeInStep;
+        float t = TimeInPage;
         if (step.autoAdvanceSeconds > 0f && t >= step.autoAdvanceSeconds)
         {
-            Complete("自動前進");
+            if (!IsLastPage) NextPage("自動前進");
+            else Complete("自動前進");
             return;
         }
+
+        if (!IsLastPage) return;   // 逾時提示、條件提示只在最後一頁
 
         if (!timedHintShown && step.hintDelaySeconds > 0f && !string.IsNullOrEmpty(step.hintLine) && t >= step.hintDelaySeconds)
         {
@@ -155,6 +178,11 @@ public class GuideRunner : MonoBehaviour
 
     void OnGuideEvent(string eventName)
     {
+        if (GamePauseMenu.IsPaused)
+        {
+            if (logEvents) Debug.Log($"[Guide] 遊戲暫停中,忽略事件 {eventName}");
+            return;
+        }
         if (eventName != GuideEvents.Continue) seenEvents.Add(eventName);
 
         if (!IsRunning || pendingAdvanceAt >= 0f)
@@ -167,17 +195,33 @@ public class GuideRunner : MonoBehaviour
 
         if (eventName == GuideEvents.Continue)
         {
+            if (!IsLastPage)
+            {
+                if (TimeInPage < continueIgnoreSeconds)
+                {
+                    if (logEvents) Debug.Log("[Guide] 收到繼續,但這一頁剛開始,忽略(避免連按)");
+                    return;
+                }
+                NextPage("繼續");
+                return;
+            }
             if (!step.allowContinue)
             {
                 if (logEvents) Debug.Log($"[Guide] 收到繼續,但第 {StepIndex + 1} 步不能按繼續跳過,忽略");
                 return;
             }
-            if (TimeInStep < continueIgnoreSeconds)
+            if (TimeInPage < continueIgnoreSeconds)
             {
-                if (logEvents) Debug.Log("[Guide] 收到繼續,但這一步剛開始,忽略(避免連按)");
+                if (logEvents) Debug.Log("[Guide] 收到繼續,但這一頁剛開始,忽略(避免連按)");
                 return;
             }
             Complete("繼續");
+            return;
+        }
+
+        if (!IsLastPage)
+        {
+            if (logEvents) Debug.Log($"[Guide] 收到事件 {eventName},第 {StepIndex + 1} 步還在第 {PageIndex + 1}/{PageCount} 頁(最後一頁才等事件),忽略");
             return;
         }
 
@@ -203,29 +247,52 @@ public class GuideRunner : MonoBehaviour
         if (logEvents) Debug.Log($"[Guide] 收到事件 {eventName},第 {StepIndex + 1} 步沒在等這個事件,忽略");
     }
 
-    void StartStep(int index)
+    void StartStep(int index, int page = 0)
     {
         StepIndex = index;
         StepStartTime = Time.time;
+        var step = CurrentStep;
+        pages = step.Pages();
+
+        if (logEvents)
+        {
+            string label = string.IsNullOrEmpty(step.note) ? "" : $"({step.note})";
+            Debug.Log($"[Guide] 第 {index + 1}/{script.steps.Count} 步{label} 開始。完成:{(string.IsNullOrWhiteSpace(step.completeEvent) ? "-" : step.completeEvent)}"
+                      + $"  繼續:{(step.allowContinue ? "可" : "不可")}  自動:{step.autoAdvanceSeconds:F1}s  頁數:{pages.Length}");
+        }
+
+        SetPage(page);
+        onStepStarted?.Invoke(index);
+        Emit(LineKind.Main, MainText);
+    }
+
+    void NextPage(string reason)
+    {
+        if (logEvents) Debug.Log($"[Guide] 第 {StepIndex + 1} 步第 {PageIndex + 1}/{PageCount} 頁結束({reason})");
+        SetPage(PageIndex + 1);
+        Emit(LineKind.Main, MainText);
+    }
+
+    // 換到某一頁(不發事件)。最後一頁才處理 acceptEarly。
+    void SetPage(int page)
+    {
+        PageIndex = Mathf.Clamp(page, 0, pages.Length - 1);
+        PageStartTime = Time.time;
         pendingAdvanceAt = -1f;
+        IsShowingCompleteLine = false;
         timedHintShown = false;
         timedHintText = string.Empty;
         condHintText = string.Empty;
         condHintUntil = -1f;
 
         var step = CurrentStep;
-        MainText = script.Format(step, step.line, false);
-        InstructionText = step.instruction ?? string.Empty;
+        MainText = script.Format(step, pages[PageIndex], false);
+        InstructionText = ComposeInstruction(step);
         HintText = string.Empty;
 
-        if (logEvents)
-        {
-            string label = string.IsNullOrEmpty(step.note) ? "" : $"({step.note})";
-            Debug.Log($"[Guide] 第 {index + 1}/{script.steps.Count} 步{label} 開始。完成:{(string.IsNullOrWhiteSpace(step.completeEvent) ? "-" : step.completeEvent)}"
-                      + $"  繼續:{(step.allowContinue ? "可" : "不可")}  自動:{step.autoAdvanceSeconds:F1}s");
-        }
+        if (pages.Length > 1 && logEvents) Debug.Log($"[Guide] 第 {StepIndex + 1} 步第 {PageIndex + 1}/{pages.Length} 頁");
 
-        if (step.acceptEarly)
+        if (IsLastPage && step.acceptEarly)
         {
             foreach (var e in step.CompleteEvents())
             {
@@ -235,20 +302,59 @@ public class GuideRunner : MonoBehaviour
                 break;
             }
         }
+    }
 
-        onStepStarted?.Invoke(index);
-        Emit(LineKind.Main, MainText);
+    // ---------- 額外的操作說明(例如場景1 沒校準地面時提醒按右手 B) ----------
+
+    string extraInstruction = string.Empty;
+
+    // 每一步的操作說明下面再多顯示一行;空字串 = 拿掉
+    public void SetExtraInstruction(string text)
+    {
+        extraInstruction = text ?? string.Empty;
+        if (!IsRunning || CurrentStep == null || IsShowingCompleteLine) return;
+        InstructionText = ComposeInstruction(CurrentStep);
+        DisplayChanged?.Invoke();
+    }
+
+    string ComposeInstruction(GuideStep step)
+    {
+        // 操作說明只在最後一頁顯示(前面幾頁是說明台詞)
+        string a = step != null && IsLastPage ? step.instruction ?? string.Empty : string.Empty;
+        if (string.IsNullOrEmpty(extraInstruction)) return a;
+        return string.IsNullOrEmpty(a) ? extraInstruction : a + "\n" + extraInstruction;
     }
 
     void Complete(string reason)
     {
         if (logEvents) Debug.Log($"[Guide] 第 {StepIndex + 1} 步完成({reason})");
+        var step = CurrentStep;
+        if (step != null && !string.IsNullOrWhiteSpace(step.completeLine))
+        {
+            ShowCompleteLine(step);
+            return;
+        }
         Advance();
+    }
+
+    void ShowCompleteLine(GuideStep step)
+    {
+        IsShowingCompleteLine = true;
+        pendingAdvanceAt = Time.time + Mathf.Max(0f, step.completeLineSeconds);
+        timedHintShown = false;
+        timedHintText = condHintText = string.Empty;
+        condHintUntil = -1f;
+        MainText = script.Format(step, step.completeLine, false);
+        InstructionText = string.Empty;
+        HintText = string.Empty;
+        if (logEvents) Debug.Log($"[Guide] 第 {StepIndex + 1} 步顯示完成句 {step.completeLineSeconds:F1} 秒:{step.completeLine}");
+        Emit(LineKind.CompleteLine, MainText);
     }
 
     void Advance()
     {
         pendingAdvanceAt = -1f;
+        IsShowingCompleteLine = false;
         int next = StepIndex + 1;
         if (script == null || next >= script.steps.Count) Finish();
         else StartStep(next);
@@ -258,6 +364,7 @@ public class GuideRunner : MonoBehaviour
     {
         IsRunning = false;
         IsFinished = true;
+        IsShowingCompleteLine = false;
         if (logEvents) Debug.Log("[Guide] 全部步驟結束");
         ClearDisplay();
         onFinished?.Invoke();
@@ -277,7 +384,7 @@ public class GuideRunner : MonoBehaviour
 
     void Emit(LineKind kind, string text)
     {
-        LineChanged?.Invoke(new LineInfo { stepIndex = StepIndex, kind = kind, text = text, step = CurrentStep });
+        LineChanged?.Invoke(new LineInfo { stepIndex = StepIndex, pageIndex = PageIndex, kind = kind, text = text, step = CurrentStep });
         DisplayChanged?.Invoke();
     }
 }

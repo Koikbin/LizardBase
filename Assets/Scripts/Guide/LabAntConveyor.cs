@@ -25,6 +25,27 @@ public class LabAntConveyor : MonoBehaviour
     [Tooltip("第幾步(從 1 算)開始出現,之後一直保留。實驗室「舌頭捕捉獵物」是第 4 步")]
     [Min(1)] public int appearAtStep = 4;
 
+    [Header("跟隨玩家(打勾 = 起點、終點由程式擺在玩家眼前的地面,Scene 裡拖的位置會被取代)")]
+    public bool followPlayer = true;
+    [Tooltip("身體方向參考(Player/LizardBody)。留空 = 用頭的水平方向")]
+    public Transform bodyReference;
+    [Tooltip("頭(CenterEyeAnchor)。留空 = 從 OVRCameraRig 讀")]
+    public Transform head;
+    [Tooltip("路線中心在頭前方幾公尺(實際,水平距離)")]
+    public float forwardMeters = 0.4f;
+    [Tooltip("路線左右各多長(實際公尺)")]
+    public float halfWidthMeters = 0.6f;
+    [Tooltip("打勾 = 玩家移動或轉身時,螞蟻跟著重新擺到眼前;不勾 = 只在出現時擺一次")]
+    public bool relocateWhenMoving = false;
+    [Tooltip("頭離上次擺放的位置超過幾公尺(實際,水平)就重新擺到眼前")]
+    public float recenterDistanceMeters = 0.5f;
+    [Tooltip("身體轉超過幾度就重新擺到眼前")]
+    public float recenterAngleDegrees = 60f;
+    [Tooltip("重新擺放時淡出、淡入各幾秒")]
+    [Min(0.05f)] public float relocateFadeSeconds = 0.4f;
+    [Tooltip("哪些 Layer 算地面(預設排除 Ignore Raycast,玩家在那層)")]
+    public LayerMask groundMask = ~(1 << 2);
+
     [Header("數量與速度(實際公尺,自動乘 rig 縮放)")]
     [Min(1)] public int count = 5;
     [Tooltip("前進速度(實際公尺/秒)")]
@@ -37,14 +58,34 @@ public class LabAntConveyor : MonoBehaviour
     public float liftMeters = 0f;
 
     [Header("外觀")]
+    [Tooltip("螞蟻模型:AntRoot 合併成一個網格(Assets/Scripts/Guide/Models/LabAntMesh.asset)。留空 = 程式產生的簡單螞蟻")]
+    public Mesh antModel;
+    [Tooltip("模型原本的材質(依網格分段的順序)")]
+    public Material[] modelMaterials;
+    [Tooltip("打勾 = 用下面的半透明全息材質(淡入淡出用透明度);不勾 = 用模型原本的材質(淡入淡出用縮放)")]
+    public bool useHologram = false;
     [Tooltip("URP 透明材質(Assets/Scripts/Guide/Materials/LabAntHologram.mat)")]
     public Material material;
     public Color color = Color.white;
     [Range(0f, 1f)] public float opacity = 0.5f;
 
+    [Header("出現時的閃光")]
+    [Tooltip("URP 透明材質(Assets/Scripts/Guide/Materials/LabAntFlash.mat)。留空 = 不閃")]
+    public Material flashMaterial;
+    public Color flashColor = new Color(1f, 1f, 0.8f, 0.85f);
+    [Tooltip("閃光持續幾秒")]
+    [Min(0.05f)] public float flashSeconds = 0.9f;
+    [Tooltip("閃光擴散到多大(直徑,相對螞蟻長度的倍數)")]
+    [Min(0.1f)] public float flashSizeRatio = 3f;
+    public bool flashOnAppear = true;
+    public bool flashOnRelocate = true;
+    public bool flashOnRespawn = true;
+
     [Header("被吃掉")]
     [Tooltip("被吃掉後隱藏多久才從起點淡入(秒)")]
     [Min(0.05f)] public float hiddenSeconds = 0.3f;
+    [Tooltip("重生時起點附近要空出多遠才出發(螞蟻長度的倍數);同時被吃好幾隻時會排隊,不會疊在一起")]
+    [Min(0.5f)] public float respawnGapRatio = 1.3f;
 
     [Header("玩家(留空 = 從場景裡的 OVRCameraRig 讀)")]
     public OVRCameraRig rig;
@@ -57,7 +98,20 @@ public class LabAntConveyor : MonoBehaviour
         public AntWander wander;
         public Renderer renderer;
         public float distance;      // 離起點多遠(世界單位)
+        public Vector3 baseScale;   // 原本大小(用縮放淡入淡出時的 1)
+        public bool wasEaten;
+        public bool waiting;        // 重生後排隊:起點有別隻時先不出發
     }
+
+    class Flash
+    {
+        public Transform t;
+        public Renderer r;
+        public float age;
+    }
+
+    readonly List<Flash> flashes = new List<Flash>();
+    float modelScale = 1f;          // 模型網格 → 世界大小的縮放
 
     readonly List<Ant> ants = new List<Ant>();
     MaterialPropertyBlock block;
@@ -94,9 +148,10 @@ public class LabAntConveyor : MonoBehaviour
             enabled = false;
             return;
         }
-        if (material == null) Debug.LogWarning("[Guide] LabAntConveyor 沒有指定材質,螞蟻會是粉紅色。", this);
+        if ((useHologram || antModel == null) && material == null) Debug.LogWarning("[Guide] LabAntConveyor 沒有指定全息材質,螞蟻會是粉紅色。", this);
 
         appeared = true;
+        if (followPlayer) PlaceLine();
         BuildMesh();
         block = new MaterialPropertyBlock();
 
@@ -110,9 +165,13 @@ public class LabAntConveyor : MonoBehaviour
 
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             ant.renderer = go.AddComponent<MeshRenderer>();
-            ant.renderer.sharedMaterial = material;
+            ant.renderer.sharedMaterials = MaterialsFor(mesh);
             ant.renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             ant.renderer.receiveShadows = false;
+            float parentScale = Mathf.Max(1e-6f, transform.lossyScale.x);
+            ant.baseScale = Vector3.one * (modelScale / parentScale);
+            go.transform.localScale = ant.baseScale;
+            if (flashOnAppear) SpawnFlash(go.transform.position);
 
             var w = go.AddComponent<AntWander>();
             w.wanderSpeed = 0f;
@@ -137,10 +196,34 @@ public class LabAntConveyor : MonoBehaviour
     {
         float s = RigScale();
         builtScale = s;
-        mesh = AntMeshFactory.Create(antLengthMeters * s);
-        mesh.name = "練習螞蟻";
-        meshLift = -mesh.bounds.min.y;
+        if (antModel != null)
+        {
+            // 合併好的 AntRoot 網格:依長度(Z)縮放到 antLengthMeters
+            mesh = antModel;
+            float len = Mathf.Max(1e-6f, mesh.bounds.size.z);
+            modelScale = antLengthMeters * s / len;
+            meshLift = -mesh.bounds.min.y * modelScale;
+        }
+        else
+        {
+            mesh = AntMeshFactory.Create(antLengthMeters * s);
+            mesh.name = "練習螞蟻";
+            modelScale = 1f;
+            meshLift = -mesh.bounds.min.y;
+        }
     }
+
+    Material[] MaterialsFor(Mesh m)
+    {
+        int n = Mathf.Max(1, m.subMeshCount);
+        var mats = new Material[n];
+        bool hologram = useHologram || antModel == null || modelMaterials == null || modelMaterials.Length == 0;
+        for (int i = 0; i < n; i++)
+            mats[i] = hologram ? material : modelMaterials[Mathf.Min(i, modelMaterials.Length - 1)];
+        return mats;
+    }
+
+    bool FadeByAlpha => useHologram || antModel == null || modelMaterials == null || modelMaterials.Length == 0;
 
     float LineLength() => Vector3.Distance(startPoint.position, endPoint.position);
 
@@ -164,20 +247,37 @@ public class LabAntConveyor : MonoBehaviour
     {
         if (!appeared || startPoint == null || endPoint == null) return;
 
+        float dt = Time.deltaTime;
+        if (followPlayer) UpdateFollow(dt);
+
         float length = LineLength();
         if (length < 1e-5f) return;
         float speed = speedMeters * RigScale();
         float fadeDist = Mathf.Min(speed * fadeSeconds, length * 0.5f);
-        float dt = Time.deltaTime;
+
+        UpdateFlashes(Time.deltaTime);
 
         foreach (var ant in ants)
         {
             if (ant.wander == null) continue;
 
-            if (ant.wander.IsEaten)
+            if (ant.wander.IsEaten || ant.waiting)
             {
-                ant.distance = 0f;                                    // 回到起點,等 AntWander 重新顯示後從起點淡入
+                // 被吃掉 / 等起點空出來:藏在地面下很遠(舌頭抓不到看不見的螞蟻),不在線上
+                ant.distance = 0f;
+                ant.wander.transform.position = startPoint.position + Vector3.down * (length + 10f);
+                SetAlpha(ant, 0f);
+                if (ant.wander.IsEaten) { ant.wasEaten = true; continue; }
+                if (!StartIsClear(ant, length)) continue;            // 起點還有別隻:繼續排隊
+                ant.waiting = false;                                  // 起點空了:從起點出發
                 Place(ant.wander.transform, 0f, length);
+                if (flashOnRespawn) SpawnFlash(ant.wander.transform.position);
+            }
+            else if (ant.wasEaten)
+            {
+                ant.wasEaten = false;                                 // AntWander 剛把它顯示回來:先排隊,起點空了才出發
+                ant.waiting = true;
+                ant.wander.transform.position = startPoint.position + Vector3.down * (length + 10f);
                 SetAlpha(ant, 0f);
                 continue;
             }
@@ -193,14 +293,175 @@ public class LabAntConveyor : MonoBehaviour
         }
     }
 
+    // 起點附近(含快到終點、馬上要繞回起點的)沒有別隻線上的螞蟻
+    bool StartIsClear(Ant self, float length)
+    {
+        float s = builtScale > 0f ? builtScale : RigScale();
+        float minGap = antLengthMeters * s * respawnGapRatio;
+        foreach (var other in ants)
+        {
+            if (other == self || other.wander == null || other.waiting || other.wander.IsEaten || other.wander.IsCaught) continue;
+            float d = Mathf.Min(other.distance, length - other.distance);
+            if (d < minGap) return false;
+        }
+        return true;
+    }
+
     void SetAlpha(Ant ant, float fade)
     {
         if (ant.renderer == null) return;
+        float f = fade * relocateAlpha;
+        if (!FadeByAlpha)
+        {
+            // 不透明的原本材質沒辦法淡出:改成縮放出現 / 消失
+            ant.renderer.transform.localScale = ant.baseScale * Mathf.Max(0.001f, f);
+            return;
+        }
         Color c = color;
-        c.a = opacity * fade;
+        c.a = opacity * f;
         ant.renderer.GetPropertyBlock(block);
         block.SetColor(BaseColorId, c);
         ant.renderer.SetPropertyBlock(block);
+    }
+
+    // ---------- 閃光:一團光從螞蟻位置擴散後淡掉 ----------
+
+    void SpawnFlash(Vector3 pos)
+    {
+        if (flashMaterial == null) return;
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = "螞蟻閃光";
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(transform, true);
+        go.transform.position = pos;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = flashMaterial;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        go.transform.localScale = Vector3.zero;
+        flashes.Add(new Flash { t = go.transform, r = r, age = 0f });
+    }
+
+    void UpdateFlashes(float dt)
+    {
+        if (flashes.Count == 0) return;
+        float s = builtScale > 0f ? builtScale : RigScale();
+        float maxSize = antLengthMeters * s * flashSizeRatio / Mathf.Max(1e-6f, transform.lossyScale.x);
+        for (int i = flashes.Count - 1; i >= 0; i--)
+        {
+            var f = flashes[i];
+            f.age += dt;
+            float p = Mathf.Clamp01(f.age / flashSeconds);
+            if (f.t == null || p >= 1f)
+            {
+                if (f.t != null) Destroy(f.t.gameObject);
+                flashes.RemoveAt(i);
+                continue;
+            }
+            f.t.localScale = Vector3.one * (maxSize * Mathf.Lerp(0.2f, 1f, Mathf.Sqrt(p)));
+            Color c = flashColor;
+            c.a *= 1f - p * p;   // 前段維持亮,後段才淡掉
+            f.r.GetPropertyBlock(block);
+            block.SetColor(BaseColorId, c);
+            f.r.SetPropertyBlock(block);
+        }
+    }
+
+    // ---------- 跟隨玩家 ----------
+
+    float relocateAlpha = 1f;     // 重新擺放時整排淡出/淡入
+    bool relocating;
+    Vector3 placedHeadPos;        // 上次擺放時頭的位置(世界)
+    float placedYaw;
+
+    Transform ResolveHead()
+    {
+        if (head != null) return head;
+        if (rig == null) rig = GuideRigUtil.FindRig();
+        return GuideRigUtil.ResolveHead(null, rig);
+    }
+
+    float BodyYaw(Transform h)
+    {
+        Transform t = bodyReference != null ? bodyReference : h;
+        Vector3 f = t.forward; f.y = 0f;
+        if (f.sqrMagnitude < 1e-6f) { f = t.up; f.y = 0f; }
+        return f.sqrMagnitude < 1e-6f ? 0f : Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+    }
+
+    void UpdateFollow(float dt)
+    {
+        var h = ResolveHead();
+        if (h == null || startPoint == null || endPoint == null) return;
+        float s = RigScale();
+
+        if (!relocating && relocateWhenMoving)
+        {
+            Vector3 d = h.position - placedHeadPos; d.y = 0f;
+            bool far = d.magnitude > recenterDistanceMeters * s;
+            bool turned = Mathf.Abs(Mathf.DeltaAngle(placedYaw, BodyYaw(h))) > recenterAngleDegrees;
+            if (far || turned) relocating = true;
+        }
+
+        float step = dt / Mathf.Max(0.01f, relocateFadeSeconds);
+        if (relocating)
+        {
+            relocateAlpha = Mathf.MoveTowards(relocateAlpha, 0f, step);
+            if (relocateAlpha <= 0f)
+            {
+                PlaceLine();
+                float length = LineLength();
+                for (int i = 0; i < ants.Count; i++)
+                {
+                    ants[i].distance = length * i / Mathf.Max(1, ants.Count);   // 重新平均排開
+                    if (ants[i].wander == null || ants[i].wander.IsEaten) continue;
+                    ants[i].waiting = false;                                     // 排隊中的也一起平均排上線
+                    if (flashOnRelocate)
+                    {
+                        Place(ants[i].wander.transform, ants[i].distance, length);
+                        SpawnFlash(ants[i].wander.transform.position);
+                    }
+                }
+                relocating = false;
+            }
+        }
+        else relocateAlpha = Mathf.MoveTowards(relocateAlpha, 1f, step);
+    }
+
+    // 把起點、終點擺到玩家眼前最近的地面:頭的水平前方 forwardMeters,往下打射線找地面,路線橫在眼前(由左到右)
+    void PlaceLine()
+    {
+        var h = ResolveHead();
+        if (h == null || startPoint == null || endPoint == null) return;
+        float s = RigScale();
+        float yaw = BodyYaw(h);
+        Vector3 fwd = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+        Vector3 right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
+
+        Vector3 center = h.position + fwd * (forwardMeters * s);
+        center.y = GroundY(center, h.position.y, s);
+
+        startPoint.position = center - right * (halfWidthMeters * s);
+        endPoint.position = center + right * (halfWidthMeters * s);
+        startPoint.position = new Vector3(startPoint.position.x, GroundY(startPoint.position, h.position.y, s), startPoint.position.z);
+        endPoint.position = new Vector3(endPoint.position.x, GroundY(endPoint.position, h.position.y, s), endPoint.position.z);
+
+        placedHeadPos = h.position;
+        placedYaw = yaw;
+    }
+
+    // 從頭的高度往下打射線,回傳最近的地面高度;打不到就用中心點原本的高度。靶(AntTarget)不算地面
+    float GroundY(Vector3 p, float fromY, float s)
+    {
+        Vector3 origin = new Vector3(p.x, fromY + 0.1f * s, p.z);
+        float best = float.MaxValue, y = p.y;
+        foreach (var hit in Physics.RaycastAll(origin, Vector3.down, 5f * s + 1f, groundMask, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.GetComponentInParent<AntTarget>() != null) continue;
+            if (hit.distance < best) { best = hit.distance; y = hit.point.y; }
+        }
+        if (best == float.MaxValue && placedHeadPos != Vector3.zero) return startPoint.position.y;   // 沒打到:維持上次的高度
+        return y;
     }
 
     void OnDestroy()

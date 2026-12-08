@@ -70,8 +70,12 @@ public class GuideTestWindow : EditorWindow
 
         string note = string.IsNullOrEmpty(step.note) ? "" : $"  {step.note}";
         EditorGUILayout.LabelField("步驟", $"第 {runner.StepIndex + 1} / {total} 步{note}");
-        EditorGUILayout.LabelField("已經過", $"{runner.TimeInStep:F1} 秒");
+        if (runner.PageCount > 1)
+            EditorGUILayout.LabelField("頁", $"第 {runner.PageIndex + 1} / {runner.PageCount} 頁" + (runner.IsLastPage ? "(最後一頁,開始等完成條件)" : "(說明頁,按繼續換頁)"));
+        EditorGUILayout.LabelField("已經過", $"{runner.TimeInStep:F1} 秒" + (runner.PageCount > 1 ? $"(這一頁 {runner.TimeInPage:F1} 秒)" : ""));
 
+        if (runner.IsShowingCompleteLine)
+            EditorGUILayout.LabelField("狀態", $"顯示完成句中({step.completeLineSeconds:F1} 秒後進下一步)");
         EditorGUILayout.LabelField("主台詞");
         EditorGUILayout.LabelField(string.IsNullOrEmpty(runner.MainText) ? "(空)" : runner.MainText, EditorStyles.wordWrappedLabel);
         if (!string.IsNullOrEmpty(runner.InstructionText))
@@ -86,7 +90,8 @@ public class GuideTestWindow : EditorWindow
         }
 
         EditorGUILayout.LabelField("完成條件", string.IsNullOrWhiteSpace(step.completeEvent) ? "(只靠繼續/自動前進)" : step.completeEvent);
-        string cont = step.allowContinue ? (runner.CanContinue ? "可以" : "可以(等待換步中)") : "不可以";
+        bool contAllowed = step.allowContinue || !runner.IsLastPage;
+        string cont = contAllowed ? (runner.CanContinue ? (runner.IsLastPage ? "可以" : "可以(換下一頁)") : "可以(等待換步中)") : "不可以";
         EditorGUILayout.LabelField("可以繼續", cont);
         if (step.autoAdvanceSeconds > 0f)
             EditorGUILayout.LabelField("自動前進", $"{step.autoAdvanceSeconds:F1} 秒");
