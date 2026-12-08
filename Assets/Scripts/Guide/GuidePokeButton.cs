@@ -56,6 +56,10 @@ public class GuidePokeButton : MonoBehaviour
     public float tipForwardMeters = 0.05f;
     [Tooltip("碰到後停留幾秒才算按下")]
     [Min(0f)] public float dwellSeconds = 0.2f;
+    [Tooltip("左手能按。按鈕掛在左手臂上(GuideAttachToArm)時要關掉")]
+    public bool acceptLeftHand = true;
+    [Tooltip("右手能按。按鈕掛在右手臂上時要關掉")]
+    public bool acceptRightHand = true;
 
     [Header("外觀")]
     [Tooltip("按鈕底圖。留空 = 陽春方塊")]
@@ -262,8 +266,8 @@ public class GuidePokeButton : MonoBehaviour
         var lh = GuideRigUtil.ResolveHand(leftHand, rig, true);
         var rh = GuideRigUtil.ResolveHand(rightHand, rig, false);
 
-        bool lIn = HandInside(lh, space);
-        bool rIn = HandInside(rh, space);
+        bool lIn = acceptLeftHand && HandInside(lh, space);
+        bool rIn = acceptRightHand && HandInside(rh, space);
         hovering = lIn || rIn;
 
         if (!armed)

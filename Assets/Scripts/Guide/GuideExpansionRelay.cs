@@ -10,6 +10,13 @@ using UnityEngine;
 // - 轉發事件:
 //     併攏量完 → calib_closed_done     張開量完 → calib_open_done
 //     量測中手移動太快 → calib_moving   手張開但手肘沒打開 → elbow_not_open(量測中和量完之後都會發)
+//     每個階段開始後 Grace Seconds 秒內不發提示;之後還沒擺好姿勢(每 Not Posed Repeat 秒一次):
+//       併攏階段:雙手太遠 → calib_hands_apart;手肘沒夾緊 → calib_elbows_open
+//       張開階段:calib_not_posed(手張開但手肘不夠 → elbow_not_open)
+//     併攏要「雙手距離 < Closed Max Distance」而且「手肘角度 < Closed Max Elbow Angle」才算擺好
+// - 量完後把新的手肘校準同步給 ExpansionInput(它只在校準中/開場時同步,自動確認會跳過,量完就不能膨脹)
+// - 擺對姿勢時:字幕操作說明顯示「Hold Text」,字幕下方進度條顯示靜止確認的倒數
+// - 量完後玩家張開手時,每 2 秒在 Console 印一次膨脹狀態(查「量完卻沒有膨脹」用,Log Expansion State 可關)
 // - 量測失敗(ExpansionCalibration.Failed)→ 把引導拉回第 Measure Step 步的最後一頁(不重看說明頁)
 public class GuideExpansionRelay : MonoBehaviour
 {
@@ -29,6 +36,24 @@ public class GuideExpansionRelay : MonoBehaviour
     [Min(0.1f)] public float stillSeconds = 2f;
     [Tooltip("併攏時雙手距離要小於這個值(實際公尺)才確認")]
     public float closedMaxDistanceMeters = 0.3f;
+    [Tooltip("併攏時手肘角度(上臂和身體的夾角)要小於這個值才算夾緊;手肘追蹤無效時不檢查")]
+    public float closedMaxElbowAngle = 25f;
+
+    [Header("提示時機")]
+    [Tooltip("每個階段(併攏 / 張開)開始後幾秒內不發 calib_moving / calib_not_posed,讓玩家有時間看字和擺姿勢")]
+    [Min(0f)] public float graceSeconds = 4f;
+    [Tooltip("超過 Grace Seconds 還沒擺好姿勢,每隔幾秒發一次 calib_not_posed")]
+    [Min(1f)] public float notPosedRepeat = 6f;
+
+    [Header("維持姿勢")]
+    [Tooltip("擺對姿勢時顯示在操作說明的文字")]
+    public string holdText = "請維持這個姿勢";
+    [Tooltip("擺對姿勢時顯示進度條(靜止確認的倒數)")]
+    public bool showProgress = true;
+
+    [Header("除錯")]
+    [Tooltip("量完後玩家張開手時,每 2 秒在 Console 印膨脹狀態")]
+    public bool logExpansionState = true;
 
     [Header("手亂動提示(calib_moving)")]
     [Tooltip("量測中手把速度超過這個值(實際公尺/秒)算亂動")]
@@ -60,6 +85,9 @@ public class GuideExpansionRelay : MonoBehaviour
     float stillTimer;
     float nextMovingAt, nextElbowAt;
     float elbowTimer;
+    float phaseStartAt, nextNotPosedAt;
+    bool showingHold;
+    float nextStateLogAt;
 
     void Awake()
     {
@@ -68,7 +96,13 @@ public class GuideExpansionRelay : MonoBehaviour
         if (expansion == null) expansion = FindFirstObjectByType<ExpansionInput>();
     }
 
-    void OnDisable() { Unhook(); }
+    void OnDisable()
+    {
+        Unhook();
+        // 暫停選單會關掉這個元件;進度條和「維持姿勢」先收起來,回來後重新計時
+        if (showingHold) ShowHold(false, 0f);
+        stillTimer = 0f;
+    }
 
     void Hook()
     {
@@ -105,13 +139,15 @@ public class GuideExpansionRelay : MonoBehaviour
         if (measuring && done && !wasDone)
         {
             measuring = false;
+            ShowHold(false, 0f);
+            SyncExpansionCalibration();
             Debug.Log($"[Guide] 膨脹量測完成:距離 {ExpansionCalibration.MinD:F2}→{ExpansionCalibration.MaxD:F2} m,手肘 {ExpansionCalibration.MinA:F0}→{ExpansionCalibration.MaxA:F0}°");
             GuideEvents.Raise("calib_open_done");
         }
         wasDone = done;
 
         if (measuring && !done) UpdateMeasuring();
-        else UpdateElbowHint();
+        else { UpdateElbowHint(); LogExpansionState(); }
     }
 
     void BeginMeasure()
@@ -122,6 +158,7 @@ public class GuideExpansionRelay : MonoBehaviour
         wasDone = false;
         closedRecorded = false;
         stillTimer = 0f;
+        StartPhase();
         Debug.Log("[Guide] 開始膨脹量測(雙手併攏,靜止 " + stillSeconds.ToString("F1") + " 秒確認)");
     }
 
@@ -138,35 +175,100 @@ public class GuideExpansionRelay : MonoBehaviour
         prevLeft = l; prevRight = r; hasPrev = true;
     }
 
+    void StartPhase()
+    {
+        phaseStartAt = Time.time;
+        nextNotPosedAt = Time.time + graceSeconds;
+        nextMovingAt = Mathf.Max(nextMovingAt, Time.time + graceSeconds);
+        ShowHold(false, 0f);
+    }
+
     void UpdateMeasuring()
     {
-        if (handSpeed > movingSpeedMeters && Time.time >= nextMovingAt)
+        bool inGrace = Time.time - phaseStartAt < graceSeconds;
+
+        if (!inGrace && handSpeed > movingSpeedMeters && Time.time >= nextMovingAt)
         {
             nextMovingAt = Time.time + movingCooldown;
             GuideEvents.Raise("calib_moving");
         }
 
-        if (!autoConfirm || calibration == null) return;
-        stillTimer = handSpeed < stillSpeedMeters ? stillTimer + Time.deltaTime : 0f;
-        if (stillTimer < stillSeconds) return;
-        stillTimer = 0f;
+        if (calibration == null) return;
 
+        // 這一階段要的姿勢擺好了沒
         float d = expansion.distance;
+        bool posed;
+        string notPosedEvent = "calib_not_posed";
         if (!closedRecorded)
         {
-            if (d > closedMaxDistanceMeters) return;   // 還沒併攏
-            calibration.Tick(d, true);
+            bool handsOk = d <= closedMaxDistanceMeters;
+            bool elbowsOk = !expansion.ElbowReady || expansion.elbow.Angle <= closedMaxElbowAngle;
+            posed = handsOk && elbowsOk;
+            notPosedEvent = !handsOk ? "calib_hands_apart" : "calib_elbows_open";
+        }
+        else
+        {
+            posed = d - closedDistance >= calibration.minHandRange;
+            if (posed && expansion.Required && expansion.ElbowReady && closedAngleValid &&
+                expansion.elbow.Angle - closedAngle < expansion.minElbowRange)
+            {
+                posed = false;
+                if (!inGrace) RaiseElbowNotOpen("量測:手張開但手肘角度不夠");
+            }
+        }
+
+        if (!posed)
+        {
+            stillTimer = 0f;
+            ShowHold(false, 0f);
+            if (!inGrace && Time.time >= nextNotPosedAt)
+            {
+                nextNotPosedAt = Time.time + notPosedRepeat;
+                GuideEvents.Raise(notPosedEvent);
+            }
             return;
         }
 
-        if (d - closedDistance < calibration.minHandRange) return;   // 還沒張開
-        if (expansion.Required && expansion.ElbowReady && closedAngleValid &&
-            expansion.elbow.Angle - closedAngle < expansion.minElbowRange)
-        {
-            RaiseElbowNotOpen("量測:手張開但手肘角度不夠");
-            return;
-        }
+        // 姿勢對了:靜止才累積,動了就從頭算
+        nextNotPosedAt = Time.time + notPosedRepeat;
+        stillTimer = handSpeed < stillSpeedMeters ? stillTimer + Time.deltaTime : 0f;
+        ShowHold(true, stillTimer / stillSeconds);
+
+        if (!autoConfirm || stillTimer < stillSeconds) return;
+        stillTimer = 0f;
+        ShowHold(false, 0f);
         calibration.Tick(d, true);
+    }
+
+    // ExpansionInput 只在「校準中」和開場時把手肘校準抄到自己的欄位;
+    // 自動確認是在這裡呼叫 Tick,它下一幀看到已完成就不再抄,elbowCalibrated 會停在 false(手肘值 0 → 不膨脹)
+    void SyncExpansionCalibration()
+    {
+        expansion.elbowCalibrated = ExpansionCalibration.IsDone && ExpansionCalibration.HasElbow;
+        expansion.minA = ExpansionCalibration.MinA;
+        expansion.maxA = ExpansionCalibration.MaxA;
+    }
+
+    void ShowHold(bool on, float progress)
+    {
+        if (runner == null) return;
+        if (on != showingHold)
+        {
+            showingHold = on;
+            runner.SetExtraInstruction(on ? holdText : string.Empty);
+        }
+        runner.SetProgress(on && showProgress ? Mathf.Clamp01(progress) : -1f);
+    }
+
+    void LogExpansionState()
+    {
+        if (!logExpansionState || !ExpansionCalibration.IsDone || Time.time < nextStateLogAt) return;
+        if (expansion.distance < ExpansionCalibration.MinD + 0.15f) return;   // 沒在張開手
+        nextStateLogAt = Time.time + 2f;
+        Debug.Log($"[Guide] 膨脹狀態:enabled {expansion.isActiveAndEnabled}  距離 {expansion.distance:F2}({ExpansionCalibration.MinD:F2}→{ExpansionCalibration.MaxD:F2})= {expansion.distanceT:F2}  " +
+                  $"手肘 {(expansion.ElbowReady ? expansion.elbow.Angle.ToString("F0") + "°" : "無效")}({ExpansionCalibration.MinA:F0}→{ExpansionCalibration.MaxA:F0},已校準 {expansion.elbowCalibrated})= {expansion.elbowT:F2}  " +
+                  $"手勢 {expansion.gestureT:F2}  靜止 {expansion.isStill}(頭速 {expansion.headSpeed:F2})  衰退 {expansion.useDecay}/{expansion.charge}  縮放 x{expansion.scale:F2}  " +
+                  $"用預設值 {ExpansionCalibration.UsingDefaults}");
     }
 
     void UpdateElbowHint()
@@ -192,6 +294,7 @@ public class GuideExpansionRelay : MonoBehaviour
         closedAngleValid = expansion.ElbowReady;
         closedAngle = closedAngleValid ? expansion.elbow.Angle : 0f;
         Debug.Log($"[Guide] 併攏量完:距離 {closedDistance:F2} m" + (closedAngleValid ? $",手肘 {closedAngle:F0}°" : ""));
+        StartPhase();   // 張開階段重新給 Grace Seconds
         GuideEvents.Raise("calib_closed_done");
     }
 
@@ -199,6 +302,7 @@ public class GuideExpansionRelay : MonoBehaviour
     {
         Debug.Log($"[Guide] 膨脹量測失敗({reason}),拉回第 {measureStep} 步重新量");
         closedRecorded = false;
+        ShowHold(false, 0f);
         if (reason == "raise_elbows") RaiseElbowNotOpen("量測失敗:手肘不夠");
         if (runner != null && runner.IsRunning)
         {

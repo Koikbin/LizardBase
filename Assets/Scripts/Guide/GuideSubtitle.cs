@@ -91,6 +91,13 @@ public class GuideSubtitle : MonoBehaviour
     [Tooltip("文字都是空的時隱藏面板")]
     public bool hideWhenEmpty = true;
 
+    [Header("進度條(GuideRunner.SetProgress 0~1 時顯示,例如膨脹量測維持姿勢)")]
+    public Vector2 progressBarSize = new Vector2(1000f, 40f);
+    [Tooltip("相對於面板中心的位置(面板單位)")]
+    public Vector2 progressBarOffset = new Vector2(0f, -250f);
+    public Color progressBackColor = new Color(1f, 1f, 1f, 0.25f);
+    public Color progressFillColor = new Color(0.55f, 0.9f, 1f, 1f);
+
     const string FontPath = "Assets/Fonts/NotoSansTC SDF.asset";
 
     RectTransform panelRoot;
@@ -102,6 +109,7 @@ public class GuideSubtitle : MonoBehaviour
     bool following;
     Vector3 anchorPos, anchorVelocity;
     bool warnedNoSpace;
+    RectTransform progressRoot, progressFill;
 
     void Reset()
     {
@@ -222,7 +230,46 @@ public class GuideSubtitle : MonoBehaviour
         text.color = textColor;
         text.text = string.Empty;
 
+        BuildProgressBar(content);
         SetVisible(false);
+    }
+
+    void BuildProgressBar(Transform content)
+    {
+        var back = new GameObject("GuideProgress", typeof(RectTransform));
+        back.layer = content.gameObject.layer;
+        progressRoot = (RectTransform)back.transform;
+        progressRoot.SetParent(content, false);
+        progressRoot.anchorMin = progressRoot.anchorMax = progressRoot.pivot = new Vector2(0.5f, 0.5f);
+        progressRoot.sizeDelta = progressBarSize;
+        progressRoot.anchoredPosition = progressBarOffset;
+        progressRoot.localScale = Vector3.one;
+        progressRoot.SetAsLastSibling();
+        var bg = back.AddComponent<Image>();
+        bg.color = progressBackColor;
+        bg.raycastTarget = false;
+
+        var fill = new GameObject("Fill", typeof(RectTransform));
+        fill.layer = back.layer;
+        progressFill = (RectTransform)fill.transform;
+        progressFill.SetParent(progressRoot, false);
+        progressFill.anchorMin = Vector2.zero;
+        progressFill.anchorMax = new Vector2(0f, 1f);
+        progressFill.offsetMin = progressFill.offsetMax = Vector2.zero;
+        var img = fill.AddComponent<Image>();
+        img.color = progressFillColor;
+        img.raycastTarget = false;
+
+        back.SetActive(false);
+    }
+
+    void UpdateProgressBar()
+    {
+        if (progressRoot == null || runner == null) return;
+        float p = runner.Progress;
+        bool show = p >= 0f;
+        if (progressRoot.gameObject.activeSelf != show) progressRoot.gameObject.SetActive(show);
+        if (show) progressFill.anchorMax = new Vector2(Mathf.Clamp01(p), 1f);
     }
 
     RectTransform BuildFallbackPanel()
@@ -296,6 +343,7 @@ public class GuideSubtitle : MonoBehaviour
     void LateUpdate()
     {
         if (!visible || panelRoot == null) return;
+        UpdateProgressBar();
 
         if (rig == null) rig = GuideRigUtil.FindRig();
         var space = GuideRigUtil.ResolveTrackingSpace(trackingSpace, rig);

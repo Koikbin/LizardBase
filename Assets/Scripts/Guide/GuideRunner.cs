@@ -145,7 +145,11 @@ public class GuideRunner : MonoBehaviour
         if (pendingAdvanceAt >= 0f)
         {
             if (Time.time < pendingAdvanceAt) return;
-            if (IsShowingCompleteLine) Advance();
+            if (IsShowingCompleteLine)
+            {
+                if (!pausingAfter && step.pauseAfterSeconds > 0f) BeginPauseAfter(step);
+                else Advance();
+            }
             else Complete("提前完成");   // acceptEarly 等完 earlyCompleteDelay,有完成句的話接著顯示
             return;
         }
@@ -317,6 +321,12 @@ public class GuideRunner : MonoBehaviour
         DisplayChanged?.Invoke();
     }
 
+    // ---------- 進度條(例如膨脹量測「維持姿勢」倒數)----------
+
+    // 0~1 = 字幕下方顯示橫向進度條;小於 0 = 不顯示。GuideSubtitle 每幀讀取
+    public float Progress { get; private set; } = -1f;
+    public void SetProgress(float value) { Progress = value; }
+
     string ComposeInstruction(GuideStep step)
     {
         // 操作說明只在最後一頁顯示(前面幾頁是說明台詞)
@@ -334,7 +344,22 @@ public class GuideRunner : MonoBehaviour
             ShowCompleteLine(step);
             return;
         }
+        if (step != null && step.pauseAfterSeconds > 0f) { BeginPauseAfter(step); return; }
         Advance();
+    }
+
+    // 完成後停頓:字幕隱藏、不能按繼續,幾秒後進下一步
+    bool pausingAfter;
+    void BeginPauseAfter(GuideStep step)
+    {
+        pausingAfter = true;
+        IsShowingCompleteLine = true;   // 沿用完成句的狀態:擋住繼續、Update 時間到就 Advance
+        pendingAdvanceAt = Time.time + step.pauseAfterSeconds;
+        timedHintShown = false;
+        timedHintText = condHintText = string.Empty;
+        condHintUntil = -1f;
+        if (logEvents) Debug.Log($"[Guide] 第 {StepIndex + 1} 步完成後停頓 {step.pauseAfterSeconds:F1} 秒");
+        ClearDisplay();
     }
 
     void ShowCompleteLine(GuideStep step)
@@ -353,6 +378,7 @@ public class GuideRunner : MonoBehaviour
 
     void Advance()
     {
+        pausingAfter = false;
         pendingAdvanceAt = -1f;
         IsShowingCompleteLine = false;
         int next = StepIndex + 1;

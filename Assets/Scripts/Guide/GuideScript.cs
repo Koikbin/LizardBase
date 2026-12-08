@@ -77,6 +77,8 @@ public class GuideStep
     [TextArea(1, 4)] public string completeLine;
     [Tooltip("完成句顯示幾秒")]
     [Min(0f)] public float completeLineSeconds = 2f;
+    [Tooltip("這一步完成後(有完成句就在完成句之後)字幕先隱藏幾秒,再顯示下一步。0 = 不停頓")]
+    [Min(0f)] public float pauseAfterSeconds = 0f;
 
     [Header("逾時提示")]
     [Tooltip("超過幾秒還沒完成就顯示提示。0 = 不提示")]

@@ -54,21 +54,22 @@ MonoBehaviour:
   heronDeathTitle: "\u88AB\u5927\u7B28\u9CE5\u5403\u6389\u4E86\u2026\u2026"
   abyssDeathTitle: "\u6389\u9032\u6DF1\u6DF5\u4E86\u2026\u2026"
   resumeLabel: "\u7E7C\u7E8C\u904A\u6232"
-  restartLevelLabel: "\u56DE\u5230\u9019\u4E00\u95DC\u958B\u982D"
+  restartLevelLabel: "\u91CD\u65B0\u958B\u59CB\u6B64\u95DC"
   restartGameLabel: "\u91CD\u65B0\u958B\u59CB"
-  restartConfirmLabel: "\u518D\u78B0\u4E00\u6B21\u78BA\u8A8D"
-  skipLabLabel: "\u8DF3\u904E\u5BE6\u9A57\u5BA4\u8A13\u7DF4"
+  restartConfirmLabel: "\u78BA\u8A8D\u96E2\u958B"
+  skipLabLabel: "\u8DF3\u904E\u8A13\u7DF4"
   confirmSeconds: 3
   openWithMenuButton: 1
   pauseOnFocusLoss: 1
   focusLossInEditor: 0
+  ignoreFocusLossSeconds: 2
   handleDeath: 1
   heronDeathDelay: 1.5
   dimMaterial: {fileID: 2100000, guid: fb90b8b1f8a835249922bc6f7d40a430, type: 2}
   dimRadiusMeters: 1
   menuForwardMeters: 0.4
   menuBelowEyeMeters: 0.12
-  buttonSizeMeters: {x: 0.18, y: 0.06}
+  buttonSizeMeters: {x: 0.24, y: 0.06}
   buttonSpacingMeters: 0.08
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
   buttonColor: {r: 0.1, g: 0.45, b: 0.65, a: 0.95}

@@ -34,7 +34,21 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private float maxHandSpeed = 6f;
     [Tooltip("在地面上能否往視線後方移動。關閉時，手貼地往前伸不會把身體往後推")]
     [SerializeField] private bool allowBackwardOnGround = false;
+    [Tooltip("手在地面上主要是上下動(上下量 > 水平量 × 這個比例)時不算拖地,避免抬手、放手時身體往前挪")]
+    [SerializeField] private float verticalMoveRatio = 1f;
+    [Tooltip("手抓住地面後,要先往後拖超過這個距離(真實公尺)才開始移動身體;手輕微晃動不會觸發")]
+    [SerializeField] private float dragStartDistance = 0.02f;
     [SerializeField] private float gravity = -9.8f;
+
+    [Header("掌心朝下才算摸地(拖地前進、兩手往下推跳躍都要)")]
+    [Tooltip("打勾 = 掌心朝下時手才算碰到地面;手側著、手背朝下碰到地面不會前進也不會跳。抓牆不受影響")]
+    [SerializeField] private bool requirePalmDown = true;
+    [Tooltip("掌心方向和正下方的夾角小於這個值(度)才算掌心朝下")]
+    [SerializeField] private float palmDownMaxAngle = 60f;
+    [Tooltip("已經抓住地面時放寬這麼多度,避免在邊界反覆抓放")]
+    [SerializeField] private float palmDownHysteresis = 10f;
+    [Tooltip("左手掌心方向(手把的本地座標)。握著手把時左手掌心朝 +X;右手自動把 X 反過來(-X)")]
+    [SerializeField] private Vector3 leftPalmLocalNormal = Vector3.right;
 
     [Header("跳躍:兩手同時碰著地面、一起快速往下推 → 往看的方向彈出去")]
     [SerializeField] private bool enableJump = true;
@@ -49,6 +63,13 @@ public class LizardLocomotion : MonoBehaviour
     [Tooltip("手離開地面後多久內往下推還算數(秒);往下推時手會穿進地面,碰不到了")]
     [SerializeField] private float jumpGroundMemory = 0.2f;
     [SerializeField] private float jumpCooldown = 0.4f;
+    [Tooltip("打勾(預設)= 兩手都掌心朝下摸著地面、同時快速往後滑才跳(下面兩個速度)。\n" +
+             "不勾 = 舊的方式:兩手碰著地面一起往下推(Jump Push Speed)")]
+    [SerializeField] private bool jumpBySlidingBack = true;
+    [Tooltip("兩隻手往後滑的水平速度都超過這個值才跳(公尺/秒,真實的手速)。平常爬行是一手一手拖,比這個慢")]
+    [SerializeField] private float jumpSlideSpeed = 1.0f;
+    [Tooltip("兩手往後滑到這個速度 = 跳最遠")]
+    [SerializeField] private float jumpFullSlideSpeed = 2.2f;
 
     [Header("坐著玩:把真實的某個高度當作遊戲地面(手放在這個高度 = 摸到地面)")]
     [Tooltip("打勾 = 坐姿。真實高度 Seated Ground Height 會對到遊戲的地面")]
@@ -101,6 +122,9 @@ public class LizardLocomotion : MonoBehaviour
         public float hapticUntil;
         public bool hapticOn;
         public float lastGroundTime = -10f;
+        public float dragAccum;          // 這次抓住地面後往後拖了多遠(真實公尺)
+        public bool dragStarted;         // 已經拖超過 dragStartDistance,開始移動身體
+        public float palmAngle;          // 掌心和正下方的夾角(度),除錯用
     }
 
     private readonly Collider[] overlapResults = new Collider[16];
@@ -360,7 +384,7 @@ public class LizardLocomotion : MonoBehaviour
             nearest = $"最近表面 {best / s:F2}m(真實,抓取半徑 {grabRadius:F2}m) {(bestC.transform.parent != null ? bestC.transform.parent.name : bestC.name)}/{bestC.name}";
         string below = Physics.Raycast(hand.position + Vector3.up * 0.05f * s, Vector3.down, out RaycastHit hb, 1.5f * s, surfaceMask, QueryTriggerInteraction.Ignore)
             ? $"正下方表面 {(hb.distance - 0.05f * s) / s:F2}m {hb.collider.name}" : "正下方 1.5m 內沒有表面";
-        return $"{hand.name} grip={grip} 抓住={hand.isGrabbing} 爬牆={hand.onClimbable} 手高={(hand.position.y - transform.position.y) / s:F2}m(真實,離腳底) {below} {nearest}";
+        return $"{hand.name} grip={grip} 抓住={hand.isGrabbing} 爬牆={hand.onClimbable} 掌心離正下方={hand.palmAngle:F0}° 手高={(hand.position.y - transform.position.y) / s:F2}m(真實,離腳底) {below} {nearest}";
     }
 
     private void UpdateHaptics(Hand hand, OVRInput.Controller controller)
@@ -590,17 +614,26 @@ public class LizardLocomotion : MonoBehaviour
             bool bothOnGround = Time.time - leftHand.lastGroundTime < jumpGroundMemory
                              && Time.time - rightHand.lastGroundTime < jumpGroundMemory;
             if (!bothOnGround) return;
-            push = Mathf.Min(-leftHand.localVelocity.y, -rightHand.localVelocity.y);   // 比較慢的那隻手
+            if (jumpBySlidingBack)
+            {
+                // 兩手都要抓著地面(掌心朝下),同時往視線後方滑;取比較慢的那隻手
+                if (!leftHand.isGrabbing || !rightHand.isGrabbing || leftHand.onClimbable || rightHand.onClimbable) return;
+                Vector3 back = -Vector3.ProjectOnPlane(trackingSpace.InverseTransformDirection(cameraTransform.forward), Vector3.up).normalized;
+                push = Mathf.Min(Vector3.Dot(leftHand.localVelocity, back), Vector3.Dot(rightHand.localVelocity, back));
+            }
+            else push = Mathf.Min(-leftHand.localVelocity.y, -rightHand.localVelocity.y);   // 比較慢的那隻手
         }
-        if (push < jumpPushSpeed) return;
+        float minPush = jumpBySlidingBack && !UseSimulatedHands ? jumpSlideSpeed : jumpPushSpeed;
+        float fullPush = jumpBySlidingBack && !UseSimulatedHands ? jumpFullSlideSpeed : jumpFullPushSpeed;
+        if (push < minPush) return;
 
-        float t = Mathf.InverseLerp(jumpPushSpeed, jumpFullPushSpeed, push);
+        float t = Mathf.InverseLerp(minPush, fullPush, push);
         Vector3 forward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
         airVelocity = forward * Mathf.Lerp(jumpForwardSpeed.x, jumpForwardSpeed.y, t);
         verticalVelocity = Mathf.Lerp(jumpUpSpeed.x, jumpUpSpeed.y, t);
         airborne = true;
         lastJumpTime = Time.time;
-        if (logGrabEvents) Debug.Log($"跳!手往下推 {push:F2} m/s → 往前 {airVelocity.magnitude:F2}、往上 {verticalVelocity:F2} m/s");
+        if (logGrabEvents) Debug.Log($"跳!{(jumpBySlidingBack ? "兩手往後滑" : "手往下推")} {push:F2} m/s → 往前 {airVelocity.magnitude:F2}、往上 {verticalVelocity:F2} m/s");
         Jumped?.Invoke();
     }
 
@@ -611,6 +644,9 @@ public class LizardLocomotion : MonoBehaviour
 
         // 沼澤裡手抓不住地面(泥巴),只能揮手;旁邊的岩壁(Climbable)還是可以抓著爬出去
         if (InSwamp) touchingGround = false;
+
+        // 掌心沒朝下(手側著、手背朝下)碰到地面不算:不會拖地前進,也不算跳躍的「兩手碰著地面」
+        if (touchingGround && !IsPalmDown(hand, hand.isGrabbing && !hand.onClimbable)) touchingGround = false;
 
         // 抓住牆後只要 Grip 還按著就不會放手，即使手暫時離開牆面
         bool onClimbable = gripHeld && (touchingClimbable || hand.onClimbable);
@@ -623,6 +659,15 @@ public class LizardLocomotion : MonoBehaviour
         hand.isGrabbing = isGrabbing;
         hand.onClimbable = onClimbable;
         if (touchingGround || touchingClimbable) hand.lastGroundTime = Time.time;
+    }
+
+    private bool IsPalmDown(Hand hand, bool alreadyOnGround)
+    {
+        if (!requirePalmDown || UseSimulatedHands || hand.anchor == null) return true;
+        Vector3 local = leftPalmLocalNormal;
+        if (hand.side > 0f) local.x = -local.x;   // 右手
+        hand.palmAngle = Vector3.Angle(hand.anchor.TransformDirection(local), Vector3.down);
+        return hand.palmAngle <= palmDownMaxAngle + (alreadyOnGround ? palmDownHysteresis : 0f);
     }
 
     private void FindSurfaces(Vector3 position, float radius, out bool touchingGround, out bool touchingClimbable)
@@ -656,13 +701,25 @@ public class LizardLocomotion : MonoBehaviour
         hand.previousLocalPosition = localPosition;
         hand.hasPreviousPosition = true;
 
-        if (!hadPreviousPosition || !hand.isGrabbing) return Vector3.zero;
+        if (!hadPreviousPosition || !hand.isGrabbing) { hand.dragAccum = 0f; hand.dragStarted = false; return Vector3.zero; }
 
         Vector3 handDelta = trackingSpace.TransformVector(localDelta);
         if (handDelta.magnitude / deltaTime > maxHandSpeed * SizeScale) return Vector3.zero;
 
         Vector3 move = -handDelta * pullGain;
         if (hand.onClimbable) return move;
+
+        // 地面:手主要在上下動(抬手、放手的弧線)時不算拖地
+        Vector3 horizontal = new Vector3(handDelta.x, 0f, handDelta.z);
+        if (Mathf.Abs(handDelta.y) > horizontal.magnitude * verticalMoveRatio) return Vector3.zero;
+        // 地面:抓住後要先往後拖超過一小段距離,才開始移動身體
+        if (!hand.dragStarted)
+        {
+            Vector3 viewForward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
+            hand.dragAccum = Mathf.Max(0f, hand.dragAccum - Vector3.Dot(horizontal, viewForward) / SizeScale);
+            if (hand.dragAccum < dragStartDistance) return Vector3.zero;
+            hand.dragStarted = true;
+        }
 
         move.y = 0f;
         if (!allowBackwardOnGround)
@@ -683,5 +740,7 @@ public class LizardLocomotion : MonoBehaviour
         hand.hasPreviousPosition = false;
         hand.isGrabbing = false;
         hand.onClimbable = false;
+        hand.dragAccum = 0f;
+        hand.dragStarted = false;
     }
 }

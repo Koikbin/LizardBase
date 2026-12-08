@@ -38,10 +38,10 @@ public class GamePauseMenu : MonoBehaviour
     public string heronDeathTitle = "被大笨鳥吃掉了……";
     public string abyssDeathTitle = "掉進深淵了……";
     public string resumeLabel = "繼續遊戲";
-    public string restartLevelLabel = "回到這一關開頭";
+    public string restartLevelLabel = "重新開始此關";
     public string restartGameLabel = "重新開始";
-    public string restartConfirmLabel = "再碰一次確認";
-    public string skipLabLabel = "跳過實驗室訓練";
+    public string restartConfirmLabel = "確認離開";
+    public string skipLabLabel = "跳過訓練";
     [Tooltip("「重新開始」碰第一次後,幾秒內要再碰一次才算確認")]
     public float confirmSeconds = 3f;
 
@@ -68,7 +68,7 @@ public class GamePauseMenu : MonoBehaviour
     public float menuForwardMeters = 0.4f;
     [Tooltip("選單中心比眼睛低幾公尺")]
     public float menuBelowEyeMeters = 0.12f;
-    public Vector2 buttonSizeMeters = new Vector2(0.18f, 0.06f);
+    public Vector2 buttonSizeMeters = new Vector2(0.24f, 0.06f);
     [Tooltip("按鈕上下間隔")]
     public float buttonSpacingMeters = 0.08f;
     public TMP_FontAsset font;

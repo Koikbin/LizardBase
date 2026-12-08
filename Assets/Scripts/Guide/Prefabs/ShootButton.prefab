@@ -50,10 +50,10 @@ MonoBehaviour:
   runner: {fileID: 0}
   toggleEvent: shoot_toggle
   appearAtStep: 10
-  eatLabel: "\u5674\u5C04"
-  shootLabel: "\u5674\u5C04\u4E2D"
-  eatColor: {r: 0.85, g: 0.45, b: 0.1, a: 0.9}
-  shootColor: {r: 1, g: 0.2, b: 0.2, a: 0.95}
+  eatLabel: "\u5674\u5C04 Off"
+  shootLabel: "\u5674\u5C04 On"
+  eatColor: {r: 0, g: 0.18, b: 0.27, a: 0.55}
+  shootColor: {r: 0, g: 0.45, b: 0.62, a: 0.85}
 --- !u!1 &7937543768905445516
 GameObject:
   m_ObjectHideFlags: 0
@@ -64,6 +64,8 @@ GameObject:
   m_Component:
   - component: {fileID: 3001091662958155379}
   - component: {fileID: 6766273618179429409}
+  - component: {fileID: 6487114500773268858}
+  - component: {fileID: 1474900421612903101}
   m_Layer: 0
   m_Name: Button
   m_TagString: Untagged
@@ -107,24 +109,62 @@ MonoBehaviour:
   leftHand: {fileID: 0}
   rightHand: {fileID: 0}
   bodyReference: {fileID: 0}
-  placement: 0
+  placement: 1
   forwardMeters: 0.3
   belowEyeMeters: 0.38
   sideMeters: 0.25
   recenterDistanceMeters: 0.35
   recenterAngleDegrees: 45
-  sizeMeters: {x: 0.14, y: 0.07}
-  touchRadiusMeters: 0.07
+  sizeMeters: {x: 0.1, y: 0.0866}
+  touchRadiusMeters: 0.05
   tipForwardMeters: 0.05
   dwellSeconds: 0.2
-  sprite: {fileID: 0}
-  label: "\u5674\u5C04"
+  acceptLeftHand: 0
+  acceptRightHand: 1
+  sprite: {fileID: 21300000, guid: 655af87131dbb9f4b9ce254eaae96e76, type: 3}
+  label: "\u5674\u5C04 Off"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
-  normalColor: {r: 0.85, g: 0.45, b: 0.1, a: 0.9}
-  hoverColor: {r: 0.2, g: 0.8, b: 1, a: 0.95}
-  pressedColor: {r: 0.3, g: 1, b: 0.5, a: 1}
+  normalColor: {r: 0, g: 0.18, b: 0.27, a: 0.55}
+  hoverColor: {r: 0, g: 0.42, b: 0.6, a: 0.75}
+  pressedColor: {r: 0.1, g: 0.75, b: 0.9, a: 0.9}
   labelColor: {r: 1, g: 1, b: 1, a: 1}
   pressDepthMeters: 0.015
   pressedFeedbackSeconds: 0.25
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
+  useUnscaledTime: 0
+--- !u!114 &6487114500773268858
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7937543768905445516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1854b3b2f676fa34e8d107572af3e36a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideHexButtonDecor
+  outlineSprite: {fileID: 21300000, guid: 2a1913eaa8142db44aaff748f9a5ce3d, type: 3}
+  outlineColor: {r: 1, g: 1, b: 1, a: 1}
+  labelInsetX: 0.2
+  labelInsetY: 0.25
+  labelColor: {r: 1, g: 1, b: 1, a: 1}
+  boldLabel: 1
+--- !u!114 &1474900421612903101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7937543768905445516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f9fc3ccdbcd36d4aa7c349bc331b071, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideAttachToArm
+  arm: 0
+  upMeters: 0.07
+  towardElbowMeters: 0.1
+  smoothTime: 0.05
+  rig: {fileID: 0}

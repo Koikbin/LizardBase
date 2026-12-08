@@ -57,11 +57,13 @@ MonoBehaviour:
   grabAnyCollider: 0
   minExtension: 0.03
   holdSeconds: 2
+  triggerCountsAsBlow: 1
   dropoutTolerance: 0.3
-  pullSpeed: 1
+  pullSpeed: 2
   accelSeconds: 0.12
   decelSeconds: 0.12
   triggerThreshold: 0.5
+  pullToEndOnPress: 1
   arriveDistance: 0.15
   idleReleaseSeconds: 5
   stuckSeconds: 1.5

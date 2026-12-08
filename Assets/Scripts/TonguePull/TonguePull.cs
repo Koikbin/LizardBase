@@ -12,6 +12,7 @@ using UnityEngine.InputSystem;
 //      吹氣中斷 ≤ 容許中斷秒數:進度暫停不歸零;超過:放開、進度歸零。
 //   3. 持續滿「抓穩秒數」→ 抓穩:「喀」音效、兩手把明顯震一下。舌頭固定,停止吹氣也不縮回;爬行暫停(掛在舌頭上)。
 //   4. 按住左或右食指扳機 → 身體沿舌頭往抓點移動(CharacterController.Move,會被牆擋住);放開 → 停在原地,仍然抓著。
+//      Pull To End On Press 打勾(預設):按一下扳機就一路拉到抓點,中途放開扳機也不會停(撞牆卡住照樣放開)。
 //   5. 到達抓點附近 / 抓穩後連續「自動放開秒數」沒按扳機 / 按著扳機但卡住 → 舌頭放開並收回,恢復爬行。
 //      到達抓點,或拉動距離達「完成門檻」→ 發出 AI 引導事件 tongue_pulled。被別人搶走舌頭、死亡、凍結 → 中止,不發事件。
 //
@@ -49,18 +50,23 @@ public class TonguePull : MonoBehaviour
     [Header("抓住 → 抓穩")]
     [Tooltip("持續吹多久才抓穩(秒)")]
     public float holdSeconds = 2f;
+    [Tooltip("右手食指扳機也算吹氣(黏住、累積進度都算)。右扳機還能伸舌頭的期間打開;完成品拿掉扳機伸舌頭時關掉。\n" +
+             "打開時,抓穩後要先放開扳機、再按住才會開始拉(不然一路按著,抓穩瞬間就被拉走)")]
+    public bool triggerCountsAsBlow = true;
     [Tooltip("吹氣中斷不超過這麼久(秒),進度暫停不歸零;超過就放開")]
     public float dropoutTolerance = 0.3f;
 
     [Header("拉動")]
-    [Tooltip("拉動速度(公尺/秒,真實;玩家縮放 0.25 時 = 世界 0.25 m/s,舌頭全長約 4 秒)")]
-    public float pullSpeed = 1f;
+    [Tooltip("拉動速度(公尺/秒,真實;玩家縮放 0.25 時 = 世界 0.5 m/s,舌頭全長約 2 秒)")]
+    public float pullSpeed = 2f;
     [Tooltip("開始拉時從 0 加速到全速的時間(秒)")]
     public float accelSeconds = 0.12f;
     [Tooltip("放開扳機時從全速減到 0 的時間(秒)")]
     public float decelSeconds = 0.12f;
     [Tooltip("扳機按超過這個值(0~1)才算按住")]
     public float triggerThreshold = 0.5f;
+    [Tooltip("打勾 = 按一下扳機就一路拉到抓點,中途不能停。不勾 = 按住才拉、放開就停")]
+    public bool pullToEndOnPress = true;
     [Tooltip("嘴巴離抓點、或抓點離身體(碰撞膠囊表面)這麼近(公尺,真實)= 到達;已經在這個範圍內的點不會黏住")]
     public float arriveDistance = 0.15f;
 
@@ -134,6 +140,8 @@ public class TonguePull : MonoBehaviour
     bool tunnelForced;
     bool tunnelWasForced;
     float lockHapticUntil = -1f;
+    bool pullArmed;         // 抓穩後扳機放開過一次了(才能開始拉)
+    bool pullCommitted;     // Pull To End On Press:已經按下扳機,一路拉到底
     bool hapticOn;
     TonguePullRing ring;
     AudioSource audioSource;
@@ -376,6 +384,9 @@ public class TonguePull : MonoBehaviour
         if (lockSound != null) audioSource.PlayOneShot(lockSound, lockVolume);
         SetHaptics(lockHapticFrequency, lockHapticAmplitude);
         lockHapticUntil = Time.time + lockHapticSeconds;
+        // 抓穩那一刻扳機還按著(用扳機伸舌頭、累積)→ 要先放開一次才開始拉
+        pullArmed = !TriggerHeld();
+        pullCommitted = false;
         // 抓穩後掛在舌頭上:爬行、重力暫停
         locomotion.ExternalPause = true;
         pausedLocomotion = true;
@@ -390,6 +401,16 @@ public class TonguePull : MonoBehaviour
 
         float s = SizeScale;
         bool held = TriggerHeld();
+        if (!pullArmed)
+        {
+            if (!held) { pullArmed = true; Log("扳機放開過,可以開始拉"); }
+            held = false;   // 還沒放開過:按著也不拉(自動放開的 5 秒照算)
+        }
+        if (pullToEndOnPress)
+        {
+            if (held && !pullCommitted) { pullCommitted = true; Log("按下扳機,一路拉到抓點"); }
+            held |= pullCommitted;
+        }
         if (held) lastTriggerTime = Time.time;
 
         float full = pullSpeed * s;
@@ -525,7 +546,16 @@ public class TonguePull : MonoBehaviour
     bool IsBlowing()
     {
         if (DebugInput.Active) return DebugInput.Blow01 > 0.1f;
-        return tongue.useDepth && mic != null && mic.isActiveAndEnabled && mic.IsBlowing;
+        if (tongue.useDepth && mic != null && mic.isActiveAndEnabled && mic.IsBlowing) return true;
+        return triggerCountsAsBlow && RightTriggerExtendsTongue()
+            && OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, OVRInput.Controller.RTouch) >= triggerThreshold;
+    }
+
+    // 和 TongueTrigger.ReadInput 一樣的條件:這時候右扳機真的會伸舌頭
+    bool RightTriggerExtendsTongue()
+    {
+        if (expansion != null && expansion.IsCalibrating) return false;
+        return tongue.triggerAlsoWorks || !tongue.useDepth;
     }
 
     bool TriggerHeld()

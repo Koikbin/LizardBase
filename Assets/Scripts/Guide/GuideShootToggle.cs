@@ -21,8 +21,8 @@ public class GuideShootToggle : MonoBehaviour
     [Min(1)] public int appearAtStep = 10;
 
     [Header("外觀")]
-    public string eatLabel = "噴射";
-    public string shootLabel = "噴射中";
+    public string eatLabel = "啟用噴射殘骸";
+    public string shootLabel = "噴射殘骸啟用中";
     public Color eatColor = new Color(0.85f, 0.45f, 0.1f, 0.9f);
     public Color shootColor = new Color(1f, 0.2f, 0.2f, 0.95f);
 
