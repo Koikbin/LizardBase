@@ -35,3 +35,10 @@ Recordings/
 # 編輯器截圖
 /Assets/Screenshots/
 /Assets/Screenshots.meta
+
+# 建置暫存、Unity 當機復原場景、麥克風錄音資料
+/.utmp/
+/Assets/_Recovery/
+/Assets/_Recovery.meta
+/MicClips/
+/Recordings_1110/
