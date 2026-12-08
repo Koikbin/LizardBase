@@ -26,19 +26,169 @@ MonoBehaviour:
     allowContinue: 0
     acceptEarly: 0
     autoAdvanceSeconds: 3
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
   - note: "\u7B2C\u4E00\u95DC\u958B\u5834"
     speaker: 
     hideSpeaker: 0
-    line: "\u4F60\u5DF2\u7D93\u5230\u4E86\u5916\u661F\uFF0C\u8ACB\u52AA\u529B\u627E\u56DE\u6211\u5011\u7684\u6A5F\u5BC6\u8CC7\u6599\u3002"
+    line: "\u4F60\u5DF2\u7D93\u5230\u4E86\u5916\u661F\n\u8ACB\u52AA\u529B\u627E\u56DE\u6211\u5011\u7684\u6A5F\u5BC6\u8CC7\u6599"
     instruction: 
     image: {fileID: 0}
     completeEvent: 
-    allowContinue: 1
+    allowContinue: 0
     acceptEarly: 0
     autoAdvanceSeconds: 6
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u7B49\u5F85\u9032\u6D1E(\u770B\u4E0D\u898B)"
+    speaker: 
+    hideSpeaker: 0
+    line: 
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: cave_entered
+    allowContinue: 0
+    acceptEarly: 1
+    autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u7B2C\u4E8C\u95DC:\u9032\u6D1E\u8B66\u544A"
+    speaker: 
+    hideSpeaker: 0
+    line: "\u6CE8\u610F\uFF01\u5730\u6D1E\u4E2D\u74B0\u5883\u9670\u51B7\n\u4F60\u7684\u9AD4\u6EAB\u5DF2\u7D93\u958B\u59CB\u4E0B\u964D\uFF01\n\u60F3\u8FA6\u6CD5\u5728\u6642\u9650\u5167\u9003\u96E2\u5730\u6D1E\uFF01"
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: 
+    allowContinue: 0
+    acceptEarly: 0
+    autoAdvanceSeconds: 8
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u7B49\u5F85\u51FA\u6D1E(\u770B\u4E0D\u898B)"
+    speaker: 
+    hideSpeaker: 0
+    line: 
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: cave_exited
+    allowContinue: 0
+    acceptEarly: 1
+    autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u51FA\u6D1E:\u53BB\u5BE6\u9A57\u5BA4"
+    speaker: 
+    hideSpeaker: 0
+    line: "\u73FE\u5728\u6211\u5011\u51FA\u5730\u6D1E\u4E86\n\u73FE\u5728\u53BB\u5BE6\u9A57\u5BA4\u627E\u6211\u5011\u8981\u7684\u6A5F\u5BC6\u8CC7\u6599"
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: 
+    allowContinue: 0
+    acceptEarly: 0
+    autoAdvanceSeconds: 6
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u7B2C\u4E09\u95DC:\u7B49\u5F85\u770B\u898B\u786C\u789F(\u770B\u4E0D\u898B)"
+    speaker: 
+    hideSpeaker: 0
+    line: 
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: drive_seen
+    allowContinue: 0
+    acceptEarly: 1
+    autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u770B\u898B\u786C\u789F"
+    speaker: 
+    hideSpeaker: 0
+    line: "\u90A3\u584A\u786C\u789F\u5C31\u662F\u6211\u5011\u8981\u7684\u8CC7\u6599\uFF01"
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: 
+    allowContinue: 0
+    acceptEarly: 0
+    autoAdvanceSeconds: 5
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u7B49\u5F85\u5403\u6389\u786C\u789F(\u770B\u4E0D\u898B)"
+    speaker: 
+    hideSpeaker: 0
+    line: 
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: drive_eaten
+    allowContinue: 0
+    acceptEarly: 1
+    autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u53D6\u5F97\u8CC7\u6599"
+    speaker: 
+    hideSpeaker: 0
+    line: "\u6210\u529F\u53D6\u5F97\u8CC7\u6599\n\u6E96\u5099\u8FD4\u822A"
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: 
+    allowContinue: 0
+    acceptEarly: 0
+    autoAdvanceSeconds: 4
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u8FD4\u822A\u65B9\u5411"
+    speaker: 
+    hideSpeaker: 0
+    line: "\u5F9E\u53E6\u4E00\u5074\u7684\u7A97\u6236\u722C\u51FA\n\u592A\u7A7A\u8239\u5728\u90A3\u500B\u65B9\u5411"
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: 
+    allowContinue: 0
+    acceptEarly: 0
+    autoAdvanceSeconds: 6
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []

@@ -4,6 +4,7 @@ using UnityEngine.XR;
 /// 手抓住表面後，手相對身體移動多少，身體就往反方向移動多少。
 /// 一般表面（地面）：手碰到就抓住，只能水平爬行。
 /// Tag 為 Climbable 的表面（牆）：手碰到並按住 Grip 才抓住，可以往任何方向爬，抓住時不受重力影響，放開 Grip 才會放手。
+/// （Climb Without Grip 勾選時不用按 Grip：手碰到牆就抓住，手離開牆就放開。）
 ///
 /// 沒有頭顯時（場景裡有啟用的 DebugInput、Simulate Hands 有勾、沒有偵測到 XR 裝置），改用滑鼠模擬手：
 /// 按住滑鼠左鍵 = 左手、按住 F = 右手，手會放到滑鼠游標指到的表面上並按住 Grip；
@@ -30,6 +31,8 @@ public class LizardLocomotion : MonoBehaviour
     [Header("Movement")]
     [Tooltip("手移動 1 公尺時，身體移動幾公尺")]
     [SerializeField] private float pullGain = 1f;
+    [Tooltip("爬牆時手移動 1 公尺,身體移動幾公尺。1 = 手釘在牆上不滑;大於 1 手會沿著牆滑走、容易鬆手")]
+    [SerializeField] private float climbPullGain = 1f;
     [Tooltip("手速超過這個值（公尺/秒）視為追蹤跳動，該幀不移動")]
     [SerializeField] private float maxHandSpeed = 6f;
     [Tooltip("在地面上能否往視線後方移動。關閉時，手貼地往前伸不會把身體往後推")]
@@ -39,6 +42,10 @@ public class LizardLocomotion : MonoBehaviour
     [Tooltip("手抓住地面後,要先往後拖超過這個距離(真實公尺)才開始移動身體;手輕微晃動不會觸發")]
     [SerializeField] private float dragStartDistance = 0.02f;
     [SerializeField] private float gravity = -9.8f;
+
+    [Header("攀爬")]
+    [Tooltip("勾選 = 手碰到 Climbable 表面就自動抓住開始攀爬,不用按 Grip;手離開表面就放開")]
+    [SerializeField] private bool climbWithoutGrip = false;
 
     [Header("掌心朝下才算摸地(拖地前進、兩手往下推跳躍都要)")]
     [Tooltip("打勾 = 掌心朝下時手才算碰到地面;手側著、手背朝下碰到地面不會前進也不會跳。抓牆不受影響")]
@@ -648,17 +655,40 @@ public class LizardLocomotion : MonoBehaviour
         // 掌心沒朝下(手側著、手背朝下)碰到地面不算:不會拖地前進,也不算跳躍的「兩手碰著地面」
         if (touchingGround && !IsPalmDown(hand, hand.isGrabbing && !hand.onClimbable)) touchingGround = false;
 
-        // 抓住牆後只要 Grip 還按著就不會放手，即使手暫時離開牆面
-        bool onClimbable = gripHeld && (touchingClimbable || hand.onClimbable);
+        // 不用 Grip:手碰到牆就抓住、離開就放開(放開的距離用 releaseRadius,比抓住的距離大一點,不會一直閃)
+        // 用 Grip:抓住牆後只要 Grip 還按著就不會放手，即使手暫時離開牆面
+        // 不用 Grip 時,手穿進牆裡(頭到手的線穿過牆面)也算抓著,手要拉回牆面外才放開
+        bool onClimbable = climbWithoutGrip
+            ? touchingClimbable || (hand.onClimbable && HandInsideClimbable(hand))
+            : gripHeld && (touchingClimbable || hand.onClimbable);
         bool isGrabbing = onClimbable || touchingGround;
 
         if (isGrabbing && (!hand.isGrabbing || onClimbable != hand.onClimbable)) Buzz(hand, 0.06f, onClimbable ? 0.8f : 0.4f);
         if (logGrabEvents && (isGrabbing != hand.isGrabbing || onClimbable != hand.onClimbable))
-            Debug.Log(isGrabbing ? $"{hand.name} 抓住（{(onClimbable ? "牆面" : "地面")}）" : $"{hand.name} 放開");
+            Debug.Log((isGrabbing ? $"{hand.name} 抓住（{(onClimbable ? "牆面" : "地面")}）" : $"{hand.name} 放開") + $" 縮放={SizeScale:F2}");
 
         hand.isGrabbing = isGrabbing;
         hand.onClimbable = onClimbable;
         if (touchingGround || touchingClimbable) hand.lastGroundTime = Time.time;
+    }
+
+    // 頭(攝影機)到手的線有穿過 Climbable 表面 = 手在牆裡面
+    private bool HandInsideClimbable(Hand hand)
+    {
+        if (cameraTransform == null) return false;
+        Vector3 from = cameraTransform.position;
+        Vector3 delta = hand.position - from;
+        float dist = delta.magnitude;
+        if (dist < 1e-4f) return false;
+        int count = Physics.RaycastNonAlloc(from, delta / dist, rayResults, dist, surfaceMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            Collider c = rayResults[i].collider;
+            if (c == null || c.transform.IsChildOf(transform)) continue;
+            if (SlipperySlope.Instance != null && SlipperySlope.Instance.IsSlippery(c, rayResults[i].point)) continue;
+            if (c.CompareTag(ClimbableTag)) return true;
+        }
+        return false;
     }
 
     private bool IsPalmDown(Hand hand, bool alreadyOnGround)
@@ -707,7 +737,7 @@ public class LizardLocomotion : MonoBehaviour
         if (handDelta.magnitude / deltaTime > maxHandSpeed * SizeScale) return Vector3.zero;
 
         Vector3 move = -handDelta * pullGain;
-        if (hand.onClimbable) return move;
+        if (hand.onClimbable) return -handDelta * climbPullGain;
 
         // 地面:手主要在上下動(抬手、放手的弧線)時不算拖地
         Vector3 horizontal = new Vector3(handDelta.x, 0f, handDelta.z);

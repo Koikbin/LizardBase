@@ -54,6 +54,24 @@ public class ExpansionInput : MonoBehaviour
     public float headSpeed;           // 目前頭部水平速度,可在 Inspector 看著調門檻
     public bool isStill;              // 目前是否算靜止
 
+    // ---- 爬牆時不膨脹(2026-12-09:爬牆時兩手一上一下、手臂伸直,剛好符合膨脹手勢;膨脹會把手推離牆面而鬆手)----
+    [Tooltip("勾選 = 有手抓著牆或地面時膨脹大小停在目前的值不變,兩手都放開一小段時間後才恢復")]
+    public bool freezeWhileClimbing = true;
+    [Tooltip("兩手都放開後,再等這麼多秒才恢復膨脹(換手的空檔不要突然膨脹)")]
+    public float climbFreezeHoldSeconds = 1.5f;
+    [Tooltip("留空會自動找")]
+    public LizardLocomotion locomotion;
+    float lastClimbTime = -10f;
+
+    // ---- 膨脹要兩手對稱張開(爬牆換手是一高一低,不算)----
+    [Tooltip("左右手肘外展角度差超過這個值(度)就不算膨脹手勢(爬牆換手一高一低)。0 = 不檢查。手肘追蹤無效時不檢查")]
+    public float maxElbowAngleDiff = 35f;
+    [Tooltip("兩手高低差超過這個值(真實公尺)就不算膨脹手勢。0 = 不檢查")]
+    public float maxHandHeightDiff = 0.25f;
+    [Tooltip("膨脹被上面兩個條件擋掉時印 log(每 0.5 秒最多一行),用來調門檻")]
+    public bool logAsymmetryBlock = true;
+    float lastAsymmetryLog = -10f;
+
     // ---- 膨脹衰退（撐太久會自己縮小,要收手再張開才能重新膨脹）----
     public enum ChargeState { Ready, Holding, Decaying, Spent }
     [Tooltip("膨脹是否會隨時間衰退。預設關閉,由 HeronThreat 在有天敵的場景開啟。")]
@@ -330,7 +348,38 @@ public class ExpansionInput : MonoBehaviour
         float t = gestureT;
         if (useDecay) t = Mathf.Min(t, UpdateCharge(gestureT, Time.deltaTime));
         if (requireStill && !isStill) t = 0f;
+
+        // 兩手要對稱張開:手肘角度差太多、或兩手一高一低 → 不算膨脹
+        if (t >= deadZone)
+        {
+            float elbowDiff = ElbowReady ? Mathf.Abs(elbow.leftAngle - elbow.rightAngle) : 0f;
+            float heightDiff = Mathf.Abs(leftHand.localPosition.y - rightHand.localPosition.y);
+            bool elbowBad = maxElbowAngleDiff > 0f && ElbowReady && elbowDiff > maxElbowAngleDiff;
+            bool heightBad = maxHandHeightDiff > 0f && heightDiff > maxHandHeightDiff;
+            if (elbowBad || heightBad)
+            {
+                if (logAsymmetryBlock && Time.time - lastAsymmetryLog >= 0.5f)
+                {
+                    lastAsymmetryLog = Time.time;
+                    Debug.Log($"[Expansion] 兩手不對稱,不膨脹(手勢={t:F2}):手肘 左 {(ElbowReady ? elbow.leftAngle.ToString("F0") : "-")}° 右 {(ElbowReady ? elbow.rightAngle.ToString("F0") : "-")}° 差 {(ElbowReady ? elbowDiff.ToString("F0") : "-")}°(上限 {maxElbowAngleDiff:F0})"
+                            + $" | 兩手高低差 {heightDiff:F2}m(上限 {maxHandHeightDiff:F2})", this);
+                }
+                t = 0f;
+            }
+        }
         if (t < deadZone) t = 0f;
+
+        // 手抓著牆或地面中(或剛放開):膨脹大小不變,手才不會被推離牆面
+        if (freezeWhileClimbing)
+        {
+            if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
+            if (locomotion != null && (locomotion.IsClimbing || locomotion.IsLeftGrabbing || locomotion.IsRightGrabbing)) lastClimbTime = Time.time;
+            if (Time.time - lastClimbTime < climbFreezeHoldSeconds)
+            {
+                velocity = 0f;
+                return;
+            }
+        }
 
         float targetScale = Mathf.Lerp(1f, maxScale, t);
         scale = Mathf.SmoothDamp(scale, targetScale, ref velocity, smoothTime);

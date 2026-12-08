@@ -4,7 +4,8 @@ using UnityEngine;
 // 失溫死亡的畫面:
 //   - 視野四周慢慢變暗變藍(包住頭的小球,沿用 Resources/LateralTunnel.shader「Lizard/LateralTunnel」)。
 //     只跟著頭的位置,不旋轉、不搖晃,不動攝影機。
-//   - 手變色:把手的所有材質換成 Frozen Hand Material,恢復時換回原本的材質。
+//   - 手變色:把 Frozen Renderers 指定的 Renderer 的材質全部換成 Frozen Hand Material,恢復時換回原本的材質。
+//     不靠名字找,在 Inspector 直接指定(例如只放皮膚,手環不放)。
 // 中間要留清楚的範圍,台詞和「重來」按鈕(胸口前方,往下約 35 度)才看得到。
 public class CaveColdDeathEffect : MonoBehaviour
 {
@@ -26,10 +27,9 @@ public class CaveColdDeathEffect : MonoBehaviour
     public float sphereRadius = 0.4f;
 
     [Header("手變色")]
-    [Tooltip("手的根物件(底下所有 Renderer 都會換材質)。留空 = 自動找 LizardHand_L / LizardHand_R / 蜥蜴左手 / 蜥蜴右手")]
-    public Transform[] hands;
+    [Tooltip("要變色的 Renderer(只換這些,不包含子物件)。空的 = 手不變色")]
+    public Renderer[] frozenRenderers;
     public Material frozenHandMaterial;
-    public string[] autoHandNames = { "LizardHand_L", "LizardHand_R", "蜥蜴左手", "蜥蜴右手" };
 
     static readonly int ColorId = Shader.PropertyToID("_Color");
     static readonly int AlphaId = Shader.PropertyToID("_Alpha");
@@ -113,9 +113,9 @@ public class CaveColdDeathEffect : MonoBehaviour
     {
         if (frozenHandMaterial == null) { Debug.LogWarning("[CaveCold] 沒有指定 Frozen Hand Material,手不會變色。", this); return; }
         RestoreHands();
-        foreach (var root in ResolveHands())
+        if (frozenRenderers != null)
         {
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            foreach (var r in frozenRenderers)
             {
                 if (r == null || savedMaterials.ContainsKey(r)) continue;
                 var orig = r.sharedMaterials;
@@ -125,27 +125,12 @@ public class CaveColdDeathEffect : MonoBehaviour
                 r.sharedMaterials = frozen;
             }
         }
-        if (savedMaterials.Count == 0) Debug.LogWarning("[CaveCold] 找不到手的 Renderer,手不會變色。", this);
+        if (savedMaterials.Count == 0) Debug.LogWarning("[CaveCold] Frozen Renderers 是空的,手不會變色。", this);
     }
 
     void RestoreHands()
     {
         foreach (var kv in savedMaterials) if (kv.Key != null) kv.Key.sharedMaterials = kv.Value;
         savedMaterials.Clear();
-    }
-
-    IEnumerable<Transform> ResolveHands()
-    {
-        if (hands != null && hands.Length > 0)
-        {
-            foreach (var h in hands) if (h != null) yield return h;
-            yield break;
-        }
-        // 自動找:只找玩家 rig 底下的手
-        var rig = GuideRigUtil.FindRig();
-        if (rig == null) yield break;
-        foreach (var t in rig.GetComponentsInChildren<Transform>(true))
-            foreach (var n in autoHandNames)
-                if (t.name == n) { yield return t; break; }
     }
 }

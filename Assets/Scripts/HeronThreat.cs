@@ -159,6 +159,12 @@ public class HeronThreat : MonoBehaviour
     public bool forcedStop = false;
     [Tooltip("預告被取消後,解除停住再隔幾秒才重新預告。")]
     public float interruptedRetrySeconds = 1f;
+    [Tooltip("勾選 = 被迫停住時先往遠離玩家的方向跑開躲避(會被牆擋),跑到 Flee Distance 就停下;解除後再走回來。不勾 = 原地停住甩頭(舊行為)。")]
+    public bool fleeOnStun = false;
+    [Tooltip("跑開的速度(公尺/秒)")]
+    public float fleeSpeed = 0.6f;
+    [Tooltip("跑開多遠就停下(公尺)")]
+    public float fleeDistance = 2f;
     [HideInInspector] public int antsOnBody;   // 只給頭上的除錯文字用
     [HideInInspector] public int antsMax;
 
@@ -485,8 +491,14 @@ public class HeronThreat : MonoBehaviour
         if (player == null) return;
         if (CheckPlayerLeft()) return;
 
-        // 被螞蟻逼得停住:原地不動、不轉身
-        if (forcedStop) { ApplyRotation(0f); return; }
+        // 被螞蟻逼得停住:原地不動、不轉身(Flee On Stun 勾選時改成跑開躲避)
+        if (forcedStop)
+        {
+            if (fleeOnStun) FleeStep();
+            else ApplyRotation(0f);
+            return;
+        }
+        fleeing = false;
 
         Vector3 pos = transform.position;
         Vector3 toPlayer = Flat(player.position - pos);
@@ -544,9 +556,10 @@ public class HeronThreat : MonoBehaviour
         {
             case BitePhase.Waiting:
             {
-                // 被螞蟻逼得停住:原地等,下一口的倒數暫停,也不重新走過去
+                // 被螞蟻逼得停住:原地等,下一口的倒數暫停,也不重新走過去(Flee On Stun 勾選時改成跑開躲避)
                 if (forcedStop)
                 {
+                    if (fleeOnStun) { StopAttackToFlee(); return; }
                     phaseEnd += Time.deltaTime;
                     break;
                 }
@@ -583,6 +596,7 @@ public class HeronThreat : MonoBehaviour
             case BitePhase.Windup:
             {
                 // 被螞蟻逼得停住:取消這一口,回到等待(姿勢直接回正);停住期間倒數暫停,解除後隔 interruptedRetrySeconds 再預告
+                if (forcedStop && fleeOnStun) { StopAttackToFlee(); return; }
                 if (forcedStop)
                 {
                     CurrentBitePhase = BitePhase.Waiting;
@@ -1022,6 +1036,7 @@ public class HeronThreat : MonoBehaviour
         expandLocked = false;
         waitingAfterCatch = false;
         CurrentBitePhase = BitePhase.Waiting;
+        fleeing = false;
     }
 
     void LogRoundEnd(string result)
@@ -1130,6 +1145,43 @@ public class HeronThreat : MonoBehaviour
         if (antsOnBody > 0 || forcedStop)
             line3 += $"\n<size=60%><color=#C080FF>ants {antsOnBody}/{antsMax}{(forcedStop ? " STUNNED" : "")}</color></size>";
         return line1 + "\n" + line2 + "\n" + line3;
+    }
+
+    // ================= 黏滿螞蟻:跑開躲避(Flee On Stun) =================
+
+    bool fleeing;
+    Vector3 fleeStart;
+
+    // 等待或預告中被迫停住:取消這一口,回到接近狀態(由 TickApproach 呼叫 FleeStep 跑開)
+    void StopAttackToFlee()
+    {
+        CurrentBitePhase = BitePhase.Waiting;
+        judgeMax = 0f;
+        stepPending = false;
+        transform.position = attackPos;   // 預告的後退位移歸零
+        ApplyRotation(0f);
+        CurrentState = State.Approach;
+        LogPhase("身上螞蟻太多,這一口取消,跑開躲避");
+    }
+
+    void FleeStep()
+    {
+        Vector3 pos = transform.position;
+        if (!fleeing) { fleeing = true; fleeStart = pos; LogPhase("身上螞蟻太多,跑開躲避"); }
+
+        Vector3 away = Flat(pos - player.position);
+        if (away.sqrMagnitude < 1e-6f) away = -Forward();
+        away.Normalize();
+
+        float done = Flat(pos - fleeStart).magnitude;
+        if (done < fleeDistance)
+        {
+            TurnToward(away);
+            float step = Mathf.Min(fleeSpeed * Time.deltaTime, fleeDistance - done);
+            transform.position = MoveWithWalls(pos, away * step);
+        }
+        else TurnToward(-away);   // 躲好了:轉回來看著玩家,原地甩頭直到螞蟻掉光
+        ApplyRotation(0f);
     }
 
     void TurnToward(Vector3 flatDir)

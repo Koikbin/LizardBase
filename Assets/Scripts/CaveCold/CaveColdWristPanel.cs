@@ -6,6 +6,7 @@ using UnityEngine;
 // 面板在執行時產生,掛在左手把錨點(LeftControllerAnchor)底下,不改任何 prefab。
 // 錨點的本地單位 = 真實公尺(rig 縮放 0.25 由父物件自動乘上),所以位置、大小都直接用真實公尺。
 // 倒數開始後才顯示;過關後隱藏。
+// 數字下面有一條倒數橫條:長度 = 剩餘秒數 / 總秒數,最後 Bar Warn Seconds 秒變黃、最後 Bar Danger Seconds 秒變紅。
 public class CaveColdWristPanel : MonoBehaviour
 {
     public CaveColdController cold;
@@ -28,7 +29,7 @@ public class CaveColdWristPanel : MonoBehaviour
     [Tooltip("勾選 = 面板一直轉向眼睛(數字永遠是正的);不勾 = 用 Local Euler 固定角度")]
     public bool faceHead = true;
     public Vector3 localEuler = new Vector3(90f, 0f, 0f);
-    public Vector2 sizeMeters = new Vector2(0.08f, 0.04f);
+    public Vector2 sizeMeters = new Vector2(0.08f, 0.046f);
     [Tooltip("數字高度佔面板高度的比例")]
     [Range(0.2f, 1f)] public float textHeightRatio = 0.8f;
 
@@ -43,12 +44,29 @@ public class CaveColdWristPanel : MonoBehaviour
     [Range(0f, 1f)] public float blinkMinAlpha = 0.15f;
     public string format = "{0}°C";
 
+    [Header("倒數橫條")]
+    public bool showBar = true;
+    [Tooltip("橫條高度(真實公尺)")]
+    [Min(0.001f)] public float barHeightMeters = 0.005f;
+    [Tooltip("橫條離面板左右和下緣的距離(真實公尺)")]
+    [Min(0f)] public float barMarginMeters = 0.004f;
+    [Tooltip("剩下幾秒以內變成 Bar Warn Color")]
+    [Min(0f)] public float barWarnSeconds = 30f;
+    [Tooltip("剩下幾秒以內變成 Bar Danger Color")]
+    [Min(0f)] public float barDangerSeconds = 10f;
+    public Color barNormalColor = Color.white;
+    public Color barWarnColor = new Color(1f, 0.85f, 0.1f, 1f);
+    public Color barDangerColor = new Color(1f, 0.2f, 0.15f, 1f);
+    public Color barBackColor = new Color(1f, 1f, 1f, 0.15f);
+
     const string FontPath = "Assets/Fonts/NotoSansTC SDF.asset";
     const float UnitsPerMeter = 1000f;   // 畫布 1 單位 = 1 公釐
 
     RectTransform root;
     TextMeshProUGUI text;
     int shownValue = int.MinValue;
+    RectTransform barFill;
+    UnityEngine.UI.Image barFillImage;
 
     void Reset()
     {
@@ -110,6 +128,16 @@ public class CaveColdWristPanel : MonoBehaviour
         else if (t <= cold.coldThreshold) c = coldColor;
         else c = normalColor;
         text.color = c;
+
+        if (barFill != null)
+        {
+            float left = cold.SecondsLeft;
+            float frac = cold.totalSeconds > 0f ? Mathf.Clamp01(left / cold.totalSeconds) : 0f;
+            barFill.anchorMax = new Vector2(frac, 1f);
+            barFillImage.color = left <= barDangerSeconds ? barDangerColor
+                               : left <= barWarnSeconds ? barWarnColor
+                               : barNormalColor;
+        }
     }
 
     bool Build()
@@ -154,16 +182,47 @@ public class CaveColdWristPanel : MonoBehaviour
         trt.anchorMin = Vector2.zero;
         trt.anchorMax = Vector2.one;
         trt.offsetMin = trt.offsetMax = Vector2.zero;
+        float barArea = showBar ? (barHeightMeters + 2f * barMarginMeters) * UnitsPerMeter : 0f;
+        trt.offsetMin = new Vector2(0f, barArea);   // 數字放在橫條上面
         text = textGo.AddComponent<TextMeshProUGUI>();
         if (font != null) text.font = font;
         text.alignment = TextAlignmentOptions.Center;
         text.fontStyle = FontStyles.Bold;
         text.enableAutoSizing = true;
         text.fontSizeMin = 8f;
-        text.fontSizeMax = sizeMeters.y * UnitsPerMeter * textHeightRatio;
+        text.fontSizeMax = (sizeMeters.y * UnitsPerMeter - barArea) * textHeightRatio;
         text.textWrappingMode = TextWrappingModes.NoWrap;
         text.raycastTarget = false;
         shownValue = int.MinValue;
+
+        barFill = null;
+        if (showBar)
+        {
+            float m = barMarginMeters * UnitsPerMeter, h = barHeightMeters * UnitsPerMeter;
+            var backGo = new GameObject("倒數橫條", typeof(RectTransform));
+            backGo.layer = 5;
+            var brt = (RectTransform)backGo.transform;
+            brt.SetParent(root, false);
+            brt.anchorMin = new Vector2(0f, 0f);
+            brt.anchorMax = new Vector2(1f, 0f);
+            brt.pivot = new Vector2(0.5f, 0f);
+            brt.offsetMin = new Vector2(m, m);
+            brt.offsetMax = new Vector2(-m, m + h);
+            var back = backGo.AddComponent<UnityEngine.UI.Image>();
+            back.color = barBackColor;
+            back.raycastTarget = false;
+
+            var fillGo = new GameObject("剩餘", typeof(RectTransform));
+            fillGo.layer = 5;
+            barFill = (RectTransform)fillGo.transform;
+            barFill.SetParent(brt, false);
+            barFill.anchorMin = Vector2.zero;
+            barFill.anchorMax = Vector2.one;
+            barFill.offsetMin = barFill.offsetMax = Vector2.zero;
+            barFillImage = fillGo.AddComponent<UnityEngine.UI.Image>();
+            barFillImage.color = barNormalColor;
+            barFillImage.raycastTarget = false;
+        }
         return true;
     }
 

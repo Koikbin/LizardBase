@@ -16,7 +16,8 @@ using UnityEngine.Events;
 // 傳送照 StageManager.RestartLevel 的做法(先關 CharacterController 再設位置)。
 public class CaveColdController : MonoBehaviour
 {
-    public enum State { NotStarted, Running, Paused, Dead, Completed }
+    // Respawning = 重來中:已經傳送,畫面維持全暗、等視角重設,還沒開始倒數
+    public enum State { NotStarted, Running, Paused, Dead, Respawning, Completed }
 
     [Header("範圍(GameZone 方塊)")]
     [Tooltip("地洞範圍。角蜥(Player 的位置 = 腳底)在任何一個方塊裡 = 在地洞裡")]
@@ -49,8 +50,19 @@ public class CaveColdController : MonoBehaviour
     [Header("聲音(留空 = 不播)")]
     public AudioClip backgroundMusic;
     [Range(0f, 1f)] public float musicVolume = 0.6f;
+    [Tooltip("留空時用程式產生的「滴」聲(Generate Tick If Empty)")]
     public AudioClip tickSound;
-    [Range(0f, 1f)] public float tickVolume = 1f;
+    public bool generateTickIfEmpty = true;
+    [Min(50f)] public float generatedTickHz = 1000f;
+    [Range(0.01f, 0.3f)] public float generatedTickLength = 0.06f;
+    [Tooltip("平常的滴答音量")]
+    [Range(0f, 1f)] public float tickVolume = 0.35f;
+    [Tooltip("剩下這麼多秒以內,滴答改用 Loud Tick Volume")]
+    [Min(0f)] public float loudLastSeconds = 30f;
+    [Range(0f, 1f)] public float loudTickVolume = 0.65f;
+    [Tooltip("剩下這麼多秒以內,音量從 Loud Tick Volume 逐漸升到 Final Tick Volume")]
+    [Min(0f)] public float finalLastSeconds = 10f;
+    [Range(0f, 1f)] public float finalTickVolume = 1f;
     [Tooltip("Cold Threshold 以下的滴答間隔(秒)")]
     [Min(0.05f)] public float tickInterval = 1f;
     [Tooltip("Critical Threshold 以下的滴答間隔(秒)")]
@@ -76,6 +88,21 @@ public class CaveColdController : MonoBehaviour
     public GuideSubtitle[] hideSubtitles;
     [Tooltip("死亡時要隱藏的物件(例如主引導的繼續按鈕),重來後恢復原本的開關")]
     public GameObject[] hideObjects;
+    [Tooltip("重來時:傳送、重新啟用爬行後,畫面維持全暗幾秒(秒)。期間重設視角,完成後才開始變亮")]
+    [Min(0f)] public float holdDarkSeconds = 0.7f;
+    [Tooltip("維持全暗結束時,頭部追蹤還沒正常(戴歪、剛戴上),最多再等幾秒;超過就不等,直接重設視角並變亮")]
+    [Min(0f)] public float maxWaitHeadTrackedSeconds = 3f;
+
+    [Header("主引導(講劇情的 AI)")]
+    [Tooltip("主引導。第一次進洞時發出 Cave Entered Event 給它;死亡期間停用它(不能前進、收不到繼續),重來後回到死亡前那一句")]
+    public GuideRunner mainGuide;
+    [Tooltip("第一次進洞時發出的引導事件(每次載入場景只發一次;重來、從入口退出再進來都不發)")]
+    public string caveEnteredEvent = "cave_entered";
+    [Tooltip("從出口離開地洞(過關)時發出的引導事件")]
+    public string caveExitedEvent = "cave_exited";
+    [Tooltip("過關時把 GameProgress.CurrentCheckpoint 設成這個起點(LevelCheckpoints 的名稱),暫停選單「重新開始此關」會回到那裡。" +
+             "載入場景時目前起點已經是它 = 地洞已經過關,不會再觸發。空的 = 不設定")]
+    public string completedCheckpointName = "第三關起點";
 
     [Header("事件")]
     public UnityEvent onStarted;
@@ -104,6 +131,11 @@ public class CaveColdController : MonoBehaviour
     bool[] hiddenPanelsWereActive;
     RectTransform[] hiddenPanels;
     Coroutine hapticRoutine;
+    Coroutine respawnRoutine;
+    bool caveEnteredOnce;        // 這次載入場景後已經進過洞
+    bool caveEnteredPending;     // 要發 cave_entered,等主引導開始跑
+    bool mainGuideSaved, mainGuideWasEnabled, mainGuideWasRunning, mainGuideWasCompleting;
+    int mainGuideStep = -1;
 
     static readonly FieldInfo SubtitlePanelField =
         typeof(GuideSubtitle).GetField("panelRoot", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -127,6 +159,36 @@ public class CaveColdController : MonoBehaviour
         sfxSource = gameObject.AddComponent<AudioSource>();
         sfxSource.playOnAwake = false;
         sfxSource.spatialBlend = 0f;
+
+        if (tickSound == null && generateTickIfEmpty) tickSound = MakeTickClip(generatedTickHz, generatedTickLength);
+    }
+
+    // 程式產生的「滴」:正弦波,開頭 3ms 淡入避免爆音,之後指數衰減
+    static AudioClip MakeTickClip(float hz, float length)
+    {
+        const int rate = 44100;
+        int n = Mathf.Max(1, Mathf.RoundToInt(rate * length));
+        var data = new float[n];
+        float attack = rate * 0.003f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = (float)i / rate;
+            float env = Mathf.Min(1f, i / attack) * Mathf.Exp(-5f * i / n);
+            data[i] = Mathf.Sin(2f * Mathf.PI * hz * t) * env * 0.9f;
+        }
+        var clip = AudioClip.Create("CaveColdTick(產生)", n, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    // 平常 tickVolume;最後 loudLastSeconds 秒 loudTickVolume;最後 finalLastSeconds 秒逐漸升到 finalTickVolume
+    float CurrentTickVolume()
+    {
+        float left = SecondsLeft;
+        if (finalLastSeconds > 0f && left <= finalLastSeconds)
+            return Mathf.Lerp(loudTickVolume, finalTickVolume, 1f - left / finalLastSeconds);
+        if (left <= loudLastSeconds) return loudTickVolume;
+        return tickVolume;
     }
 
     void OnEnable()
@@ -151,10 +213,26 @@ public class CaveColdController : MonoBehaviour
         if (deathGuide == null) Debug.LogWarning("[CaveCold] 沒有指定失溫引導(Death Guide),死亡後只能靠 Retry Event 重來。", this);
         if (SubtitlePanelField == null && hideSubtitles != null && hideSubtitles.Length > 0)
             Debug.LogWarning("[CaveCold] GuideSubtitle 裡找不到 panelRoot 欄位,死亡時無法隱藏主引導字幕。", this);
+        if (mainGuide == null) Debug.LogWarning("[CaveCold] 沒有指定主引導(Main Guide),進洞台詞不會接上、死亡時主引導不會暫停。", this);
+
+        // 從「第三關起點」載入(暫停選單的「重新開始此關」)= 地洞已經過關,不再觸發
+        if (!string.IsNullOrEmpty(completedCheckpointName) && GameProgress.CurrentCheckpoint == completedCheckpointName)
+        {
+            state = State.Completed;
+            Log($"目前起點是「{completedCheckpointName}」,地洞已經過關,不觸發倒數");
+        }
     }
 
     void Update()
     {
+        // 第一次進洞的事件:等主引導開始跑才發(GuideRunner.Play 會清掉開始前收到的事件)
+        if (caveEnteredPending && (mainGuide == null || mainGuide.IsRunning))
+        {
+            caveEnteredPending = false;
+            Log($"發出引導事件 {caveEnteredEvent}");
+            GuideEvents.Raise(caveEnteredEvent);
+        }
+
         if (player == null) return;
         Vector3 pos = player.position;
 
@@ -200,6 +278,11 @@ public class CaveColdController : MonoBehaviour
         state = State.Running;
         PlayMusic(true);
         Log("進入地洞,體溫開始下降");
+        if (!caveEnteredOnce)
+        {
+            caveEnteredOnce = true;
+            if (!string.IsNullOrEmpty(caveEnteredEvent)) caveEnteredPending = true;
+        }
         onStarted?.Invoke();
     }
 
@@ -225,6 +308,17 @@ public class CaveColdController : MonoBehaviour
         musicSource.Stop();
         StopHaptic();
         Log($"從出口離開地洞,第二關完成,體溫 {temperature:F1}°C");
+        // 之後「重新開始此關」回到第三關起點(LevelCheckpoints 那個起點的 Reach Zone 留空,不會被它蓋掉)
+        if (!string.IsNullOrEmpty(completedCheckpointName))
+        {
+            GameProgress.CurrentCheckpoint = completedCheckpointName;
+            Log($"目前起點設為「{completedCheckpointName}」");
+        }
+        if (!string.IsNullOrEmpty(caveExitedEvent))
+        {
+            Log($"發出引導事件 {caveExitedEvent}");
+            GuideEvents.Raise(caveExitedEvent);
+        }
         onCompleted?.Invoke();
     }
 
@@ -242,7 +336,7 @@ public class CaveColdController : MonoBehaviour
             if (tickTimer >= interval)
             {
                 tickTimer = 0f;
-                if (tickSound != null) sfxSource.PlayOneShot(tickSound, tickVolume);
+                if (tickSound != null) sfxSource.PlayOneShot(tickSound, CurrentTickVolume());
                 if (SecondsLeft <= hapticLastSeconds) Buzz();
             }
         }
@@ -273,7 +367,7 @@ public class CaveColdController : MonoBehaviour
         // 舌頭:放掉黏著的東西,長度鎖在 0、不能黏
         if (tongue != null) { tongue.DropCaught(); tongue.SetOverride(this, 0f, false); }
 
-        HideMainGuide();
+        HideMainGuide();   // 字幕、繼續按鈕藏起來,主引導停用(不能前進、收不到繼續)
         if (deathEffect != null) deathEffect.Show();
         if (deathGuide != null) deathGuide.Play();
         onDied?.Invoke();
@@ -290,10 +384,17 @@ public class CaveColdController : MonoBehaviour
         if (state == State.Dead) Respawn();
     }
 
+    // 重來:
+    //   1. 畫面還是全暗:傳送到重生點、重新啟用爬行(LizardLocomotion.OnEnable 會排定 0.5 秒後自動重設視角)
+    //   2. 維持全暗 Hold Dark Seconds;再等頭部追蹤正常(最多 Max Wait Head Tracked Seconds)
+    //   3. 自己呼叫 ResetView:確定視角重設在變亮前完成(自動重設已經做過的話,再做一次結果一樣,也還在暗中)
+    //   4. 開始變亮、恢復主引導,重新倒數
     public void Respawn()
     {
+        if (state != State.Dead) return;
         if (deathGuide != null && deathGuide.IsRunning) deathGuide.Stop();
-        ClearDeath();
+        state = State.Respawning;
+        ClearDeathControls();
 
         if (respawnPoint != null && player != null)
         {
@@ -306,32 +407,61 @@ public class CaveColdController : MonoBehaviour
         }
         if (locomotion != null) { locomotion.enabled = true; locomotion.ResetMotion(); }
 
-        Log("重來:回到地洞入口,體溫重設");
+        Log("重來:回到地洞入口,體溫重設,畫面維持全暗等視角重設");
         onRespawned?.Invoke();
-        // 重生點在地洞裡 → 直接重新倒數;不在 → 等走進地洞
+        if (respawnRoutine != null) StopCoroutine(respawnRoutine);
+        respawnRoutine = StartCoroutine(FinishRespawn());
+    }
+
+    IEnumerator FinishRespawn()
+    {
+        if (holdDarkSeconds > 0f) yield return new WaitForSeconds(holdDarkSeconds);
+
+        float giveUpAt = Time.time + maxWaitHeadTrackedSeconds;
+        while (!HeadTracked() && Time.time < giveUpAt) yield return null;
+        if (locomotion != null && locomotion.enabled)
+        {
+            if (HeadTracked()) locomotion.ResetView();
+            // 頭部追蹤一直沒恢復:不強制重設(頭的高度不對會把地面算錯),交給 LizardLocomotion 追蹤恢復後自動重設
+            else Log("頭部追蹤沒恢復,這次不在暗中重設視角");
+        }
+
+        if (deathEffect != null) deathEffect.Hide();
+        RestoreMainGuide();
+        respawnRoutine = null;
+
+        // 重生點在地洞裡 → 直接重新倒數(音樂從頭);不在 → 等走進地洞
         state = State.NotStarted;
         if (player != null && InCave(player.position)) StartCountdown();
     }
 
-    // 死亡時被別的系統(A 選單)傳走:不傳送,體溫重設,等再次進洞
+    // 和 LizardLocomotion.HeadTracked 同樣的判斷:有頭盔,而且頭的真實高度(TrackingSpace 本地)超過 0.5 公尺
+    static bool HeadTracked()
+    {
+        if (OVRManager.instance != null && !OVRManager.isHmdPresent) return false;
+        var rig = GuideRigUtil.FindRig();
+        var head = rig != null ? rig.centerEyeAnchor : null;
+        return head != null && head.localPosition.y > 0.5f;
+    }
+
+    // 死亡時被別的系統(選單)傳走:不傳送,體溫重設,等再次進洞
     void ExternalRestart()
     {
         if (deathGuide != null && deathGuide.IsRunning) deathGuide.Stop();
-        ClearDeath();
+        ClearDeathControls();
+        if (deathEffect != null) deathEffect.Hide();
+        RestoreMainGuide();
         if (locomotion != null) locomotion.ResetMotion();
         state = State.NotStarted;
-        temperature = startTemperature;
-        elapsed = 0f;
         Log("死亡時被選單重來,體溫重設,等再次進入地洞");
         onRespawned?.Invoke();
     }
 
-    void ClearDeath()
+    // 移動、舌頭、轉向、震動、體溫回到死亡前;畫面和主引導另外處理
+    void ClearDeathControls()
     {
         if (tongue != null) { tongue.DropCaught(); tongue.ReleaseOverride(this); }
         if (stickTurn != null) stickTurn.enabled = stickTurnWasEnabled;
-        if (deathEffect != null) deathEffect.Hide();
-        RestoreMainGuide();
         StopHaptic();
         temperature = startTemperature;
         elapsed = 0f;
@@ -342,6 +472,19 @@ public class CaveColdController : MonoBehaviour
 
     void HideMainGuide()
     {
+        // 主引導停用:OnDisable 退訂 GuideEvents(收不到右搖桿的「繼續」),Update 不跑(不會自動前進、不跑提示計時)
+        mainGuideSaved = false;
+        if (mainGuide != null)
+        {
+            mainGuideSaved = true;
+            mainGuideWasEnabled = mainGuide.enabled;
+            mainGuideWasRunning = mainGuide.IsRunning;
+            mainGuideStep = mainGuide.StepIndex;
+            mainGuideWasCompleting = mainGuide.IsShowingCompleteLine;
+            mainGuide.enabled = false;
+            Log($"主引導暫停(第 {mainGuideStep + 1} 步,{(mainGuideWasRunning ? "進行中" : "沒在跑")})");
+        }
+
         if (hideObjects != null)
         {
             hideObjectsWereActive = new bool[hideObjects.Length];
@@ -388,6 +531,21 @@ public class CaveColdController : MonoBehaviour
             }
         hiddenPanels = null;
         hiddenPanelsWereActive = null;
+
+        // 主引導最後恢復(字幕已經重新訂閱,JumpTo 的顯示更新才收得到)
+        if (mainGuideSaved && mainGuide != null)
+        {
+            mainGuideSaved = false;
+            mainGuide.enabled = mainGuideWasEnabled;
+            if (mainGuideWasEnabled && mainGuideWasRunning && !mainGuideWasCompleting && mainGuideStep >= 0)
+            {
+                // 回到死亡前那一句(從第 1 頁重新顯示,計時重算),之後照原本流程
+                mainGuide.JumpTo(mainGuideStep);
+                Log($"主引導恢復,回到第 {mainGuideStep + 1} 步");
+            }
+            // 死亡時正在顯示完成句 / 完成後停頓:那一步已經完成,重新啟用後由 GuideRunner 自己接著進下一步
+            else Log("主引導恢復");
+        }
     }
 
     // ---------- 震動 ----------

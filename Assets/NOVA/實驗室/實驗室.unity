@@ -6767,6 +6767,14 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1446580909}
     - target: {fileID: 4052602351669955263, guid: 3f06f7c1dc62d8047b00feb8d9f06adc, type: 3}
+      propertyPath: logEvents
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4052602351669955263, guid: 3f06f7c1dc62d8047b00feb8d9f06adc, type: 3}
+      propertyPath: pullSpeed
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 4052602351669955263, guid: 3f06f7c1dc62d8047b00feb8d9f06adc, type: 3}
       propertyPath: controller
       value: 
       objectReference: {fileID: 1823779646}
@@ -8820,6 +8828,12 @@ MonoBehaviour:
   stillSeconds: 0.2
   headSpeed: 0
   isStill: 0
+  freezeWhileClimbing: 1
+  climbFreezeHoldSeconds: 1.5
+  locomotion: {fileID: 0}
+  maxElbowAngleDiff: 35
+  maxHandHeightDiff: 0.25
+  logAsymmetryBlock: 0
   useDecay: 0
   holdSeconds: 2.5
   decaySeconds: 2.5
@@ -9229,7 +9243,7 @@ MonoBehaviour:
   triggerToggleController: 1
   triggerEnabledAtStart: 1
   editorHoldShoot: 0
-  showLabel: 1
+  showLabel: 0
   labelOffset: {x: 0.17, y: -0.14, z: 0.6}
   labelFontSize: 0.2
   eatColor: {r: 0.4, g: 1, b: 0.5, a: 1}
@@ -9317,7 +9331,7 @@ MonoBehaviour:
   minRange: 0.2
   maxRange: 1.5
   gravity: 9.81
-  writeLogFile: 1
+  writeLogFile: 0
   burstLogFileName: launch_bursts.txt
   logEachAnt: 0
   antLogFileName: launch_ants.txt
@@ -11763,11 +11777,13 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 27
   pullGain: 1
+  climbPullGain: 1
   maxHandSpeed: 6
   allowBackwardOnGround: 0
   verticalMoveRatio: 1
   dragStartDistance: 0.02
   gravity: -9.8
+  climbWithoutGrip: 1
   requirePalmDown: 1
   palmDownMaxAngle: 60
   palmDownHysteresis: 10
@@ -11790,8 +11806,8 @@ MonoBehaviour:
   autoResetDelay: 0.5
   allowManualReset: 1
   hapticOnGrab: 1
-  logDiagnostics: 1
-  logGrabEvents: 1
+  logDiagnostics: 0
+  logGrabEvents: 0
   debugReach: 1.5
   debugRestOffset: {x: 0.2, y: -0.05, z: 0.1}
   bounceOffSurfaces: 1
@@ -12789,7 +12805,7 @@ MonoBehaviour:
   notPosedRepeat: 6
   holdText: "\u8ACB\u7DAD\u6301\u9019\u500B\u59FF\u52E2"
   showProgress: 1
-  logExpansionState: 1
+  logExpansionState: 0
   movingSpeedMeters: 0.5
   movingCooldown: 4
   handsOpenAbove: 0.8
@@ -15425,6 +15441,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: AIGuide
       objectReference: {fileID: 0}
+    - target: {fileID: 3456842506970189420, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3838418443683715894, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -15463,6 +15483,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3838418443683715894, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7152295109970176833, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
+      propertyPath: logEvents
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7152295109970176833, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}

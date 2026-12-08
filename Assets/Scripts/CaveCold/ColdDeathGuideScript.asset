@@ -12,20 +12,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f76aef28ee27f946a428a834778dbf7, type: 3}
   m_Name: ColdDeathGuideScript
   m_EditorClassIdentifier: Assembly-CSharp::GuideScript
-  defaultSpeaker: AI
+  defaultSpeaker: 
   speakerSeparator: "\uFF1A"
   speakerOnHints: 0
   steps:
   - note: "\u5730\u6D1E\u5931\u6EAB\u6B7B\u4EA1"
     speaker: 
     hideSpeaker: 0
-    line: "\u4F60\u7684\u8EAB\u9AD4\u5DF2\u7D93\u5931\u6EAB\uFF0C\u7121\u6CD5\u79FB\u52D5\u3002"
+    line: "\u4F60\u7684\u8EAB\u9AD4\u5DF2\u7D93\u5931\u6EAB\n\u7121\u6CD5\u79FB\u52D5"
     instruction: 
     image: {fileID: 0}
     completeEvent: cold_retry
     allowContinue: 1
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []

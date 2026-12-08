@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f76aef28ee27f946a428a834778dbf7, type: 3}
+  m_Name: SwampDeathGuideScript
+  m_EditorClassIdentifier: Assembly-CSharp::GuideScript
+  defaultSpeaker: 
+  speakerSeparator: "\uFF1A"
+  speakerOnHints: 0
+  steps:
+  - note: "\u6CBC\u6FA4\u6D3B\u529B\u8017\u76E1"
+    speaker: 
+    hideSpeaker: 0
+    line: "\u4F60\u7684\u8EAB\u9AD4\u6D3B\u529B\u5DF2\u7D93\u8017\u76E1\n\u7121\u6CD5\u79FB\u52D5"
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: swamp_retry
+    allowContinue: 1
+    acceptEarly: 0
+    autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
