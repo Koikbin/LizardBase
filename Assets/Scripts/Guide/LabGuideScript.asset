@@ -20,102 +20,106 @@ MonoBehaviour:
     speaker: 
     hideSpeaker: 0
     line: "\u6211\u5011\u6B63\u8981\u524D\u5F80 Nova7 \u661F\u7403\n\u4E4B\u524D\u7684\u7814\u7A76\u5718\u968A\u5728\u90A3\u88E1\u907A\u5931\u4E86\u91CD\u8981\u7684\u6A5F\u5BC6\u8CC7\u6599||\u5728\u4F60\u51FA\u767C\u4E4B\u524D\n\u4F60\u9700\u8981\u4E86\u89E3\u5728\u90A3\u88E1\u751F\u5B58\u7684\u5FC5\u8981\u6280\u80FD"
-    instruction:
+    instruction: 
     image: {fileID: 0}
     completeEvent: 
     allowContinue: 1
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-    completeLine:
-    completeLineSeconds: 2
   - note: "2 \u690D\u5165\u57FA\u56E0"
     speaker: 
     hideSpeaker: 0
     line: "\u70BA\u4E86\u8B93\u4F60\u80FD\u5728\u5916\u661F\u6210\u529F\u751F\u5B58\n\u6211\u5011\u5DF2\u5728\u4F60\u8EAB\u4E0A\u690D\u5165\u5404\u7A2E\u8725\u8734\u7684\u7279\u6B8A\u57FA\u56E0"
-    instruction:
+    instruction: 
     image: {fileID: 0}
     completeEvent: 
     allowContinue: 1
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-    completeLine:
-    completeLineSeconds: 2
   - note: "\u5730\u9762\u6821\u6E96"
     speaker: 
     hideSpeaker: 0
     line: "\u70BA\u4E86\u9069\u61C9\u5916\u661F\u7684\u91CD\u529B\u5834\n\u73FE\u5728\u6211\u5011\u8981\u8ABF\u6574\u4F60\u7684\u8868\u76AE\u8CEA\u91CF"
-    instruction: "\u96D9\u624B\u653E\u5728\u5730\u4E0A\n\u6309\u4E0B\u53F3\u624B B"
+    instruction: "\u96D9\u624B\u653E\u5728\u5730\u4E0A\n\u6309\u4E0B\u53F3\u624B
+      B"
     image: {fileID: 0}
     completeEvent: ground_calibrated
     allowContinue: 0
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: "\u8ABF\u6574\u5B8C\u6210"
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-    completeLine: "\u8ABF\u6574\u5B8C\u6210"
-    completeLineSeconds: 2
   - note: "3 \u820C\u982D\u6355\u6349\u7375\u7269"
     speaker: 
     hideSpeaker: 0
     line: "\u73FE\u5728\u8A66\u8457\u7528\u820C\u982D\u6355\u6349\u7375\u7269\n\u7260\u5011\u662F\u4F60\u5728\u5916\u661F\u91CD\u8981\u7684\u751F\u5B58\u8CC7\u6E90"
-    instruction:
+    instruction: 
     image: {fileID: 0}
     completeEvent: 
     allowContinue: 1
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-    completeLine:
-    completeLineSeconds: 2
   - note: "4 \u820C\u982D\u62C9\u52D5\u8EAB\u9AD4"
     speaker: 
     hideSpeaker: 0
-    line: "\u4F60\u5F37\u5927\u7684\u820C\u982D\u4E5F\u80FD\u62C9\u52D5\u4F60\u7684\u8EAB\u9AD4\n\u9700\u8981\u5FEB\u901F\u79FB\u52D5\u6642\u5F88\u5BE6\u7528"
-    instruction: "\u6309\u4E0B\u96D9\u624B\u6273\u6A5F\u3000\u7528\u820C\u982D\u5438\u4F4F\u5730\u9762\n\u60F3\u79FB\u52D5\u6642\u653E\u958B"
+    line: "\u5C0D\u8457\u5439\u9F8D\u5439\u6C23\uFF0C\u8B93\u820C\u982D\u9ECF\u4F4F\u5730\u9762\u3002\u7B49\u5713\u5708\u586B\u6EFF\uFF0C\u518D\u6309\u4F4F\u6273\u6A5F\uFF0C\u4F60\u5C31\u6703\u88AB\u62C9\u904E\u53BB\u3002"
+    instruction: "\u5439\u6C23\u9ECF\u4F4F\u5730\u9762 \u2192 \u7B49\u5713\u5708\u586B\u6EFF
+      \u2192 \u6309\u4F4F\u6273\u6A5F"
     image: {fileID: 0}
     completeEvent: tongue_pulled
     allowContinue: 1
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-    completeLine:
-    completeLineSeconds: 2
   - note: "5 \u81A8\u8139\u6280\u80FD(\u4E4B\u5F8C\u986F\u793A\u89D2\u8725\u5716\u7247)"
     speaker: 
     hideSpeaker: 0
     line: "\u900F\u904E\u89D2\u8725\u7684\u57FA\u56E0\n\u4F60\u73FE\u5728\u64C1\u6709\u81A8\u8139\u7684\u6280\u80FD||\u906D\u9047\u672A\u77E5\u5929\u6575\u6642\u3000\u5F35\u958B\u4F60\u7684\u96D9\u81C2\n\u81A8\u8139\u8EAB\u9AD4\u4F86\u7372\u5F97\u77ED\u66AB\u7684\u9632\u79A6\u80FD\u529B"
-    instruction:
+    instruction: 
     image: {fileID: 0}
     completeEvent: 
     allowContinue: 1
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-    completeLine:
-    completeLineSeconds: 2
   - note: "6 \u91CF\u6E2C:\u624B\u8098\u5408\u8D77"
     speaker: 
     hideSpeaker: 0
     line: "\u70BA\u4E86\u914D\u5408\u5916\u661F\u7684\u7279\u6B8A\u91CD\u529B\u5834\n\u6211\u5011\u8981\u8ABF\u6574\u4F60\u7684\u8EAB\u9AD4\u81A8\u8139\u4FC2\u6578||\u73FE\u5728\u96D9\u624B\u4F75\u650F\u3000\u5408\u8D77\u624B\u8098\n\u6211\u5011\u4F86\u91CF\u6E2C\u4F60\u7684\u8EAB\u9AD4\u5C3A\u5BF8"
-    instruction:
+    instruction: 
     image: {fileID: 0}
     completeEvent: calib_closed_done
     allowContinue: 0
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints:
@@ -123,18 +127,18 @@ MonoBehaviour:
       - calib_moving
       line: "\u8ACB\u914D\u5408\u91CF\u6E2C\n\u9019\u662F\u70BA\u4E86\u4F60\u7684\u751F\u547D\u5B89\u5168"
       displaySeconds: 4
-    completeLine:
-    completeLineSeconds: 2
   - note: "7 \u91CF\u6E2C:\u624B\u8098\u5F35\u958B"
     speaker: 
     hideSpeaker: 0
     line: "\u63A5\u8457\u628A\u624B\u81C2\u548C\u624B\u8098\u5F35\u958B\u5230\u6700\u5927"
-    instruction:
+    instruction: 
     image: {fileID: 0}
     completeEvent: calib_open_done
     allowContinue: 0
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints:
@@ -143,18 +147,18 @@ MonoBehaviour:
       - elbow_not_open
       line: "\u8ACB\u914D\u5408\u91CF\u6E2C\n\u9019\u662F\u70BA\u4E86\u4F60\u7684\u751F\u547D\u5B89\u5168"
       displaySeconds: 4
-    completeLine:
-    completeLineSeconds: 2
   - note: "8 \u81A8\u8139\u7DF4\u7FD2(\u53F0\u8A5E\u672A\u5B9A)"
     speaker: 
     hideSpeaker: 0
-    line:
-    instruction:
+    line: 
+    instruction: 
     image: {fileID: 0}
     completeEvent: 
     allowContinue: 1
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints:
@@ -162,35 +166,33 @@ MonoBehaviour:
       - elbow_not_open
       line: "\u8A18\u5F97\u628A\u624B\u8098\u5B8C\u5168\u5F35\u958B\n\u624D\u80FD\u6FC0\u767C\u89D2\u8725\u7684\u81A8\u8139\u80FD\u529B"
       displaySeconds: 4
-    completeLine:
-    completeLineSeconds: 2
   - note: "9 \u5674\u5C04\u6BAD\u5C4D"
     speaker: 
     hideSpeaker: 0
     line: "\u79D1\u5B78\u5718\u968A\u5728\u4F60\u8EAB\u4E0A\u958B\u767C\u4E86\u5674\u5C04\u6BAD\u5C4D\u6280\u80FD\n\u88AB\u4F60\u6355\u98DF\u7684\u7375\u7269\u6B98\u9AB8\u6703\u8B8A\u6210\u5F37\u5927\u7684\u5E72\u64FE\u6B66\u5668||\u6309\u4E0B\u6309\u9215\u555F\u52D5\u5674\u5C04\n\u5674\u51FA\u81F4\u547D\u7684\u6BAD\u5C4D\u6B98\u9AB8"
-    instruction:
+    instruction: 
     image: {fileID: 0}
     completeEvent: 
     allowContinue: 1
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-    completeLine:
-    completeLineSeconds: 2
   - note: "10 \u51FA\u4EFB\u52D9(\u7D50\u675F\u5F8C\u756B\u9762\u6F38\u9ED1)"
     speaker: 
     hideSpeaker: 0
     line: "\u4F60\u5DF2\u7D93\u77E5\u9053\u5FC5\u5099\u7684\u751F\u5B58\u6280\u80FD\n\u53EF\u4EE5\u51FA\u4EFB\u52D9\u4E86"
-    instruction:
+    instruction: 
     image: {fileID: 0}
     completeEvent: 
     allowContinue: 1
     acceptEarly: 0
     autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-    completeLine:
-    completeLineSeconds: 2
