@@ -125803,6 +125803,7 @@ GameObject:
   - component: {fileID: 4539702728805943111}
   - component: {fileID: 1729679758}
   - component: {fileID: 313143054}
+  - component: {fileID: 5334037118769814425}
   m_Layer: 0
   m_Name: Cube
   m_TagString: Climbable
@@ -133936,7 +133937,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 396019979711551247}
-  - component: {fileID: 1023762691281014198}
   m_Layer: 0
   m_Name: "\u6CBC\u6FA4"
   m_TagString: Untagged
@@ -133944,19 +133944,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1023762691281014198
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1023762691281014197}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 163ea1ca2b029b840861979cf17ebafe, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TongueGrabSurface
-  grabbable: 1
 --- !u!4 &1024039692208737409
 Transform:
   m_ObjectHideFlags: 0
@@ -309949,7 +309936,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5522438985399585936}
-  - component: {fileID: 5522438985399585937}
   m_Layer: 0
   m_Name: "\u5CF6\u5DBC"
   m_TagString: Untagged
@@ -316433,6 +316419,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 832149485757588460}
   m_Mesh: {fileID: -5495902117074765545, guid: 115b99ca25c59104fae361bf4c503fb2, type: 3}
+--- !u!114 &5334037118769814425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 832149485757588460}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f0f74f0c5e42364eaa7f8bdcadc61ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TongueGrabGlow
+  glowMaterial: {fileID: 2100000, guid: 3ea496028cf472141ae4ee8669eee35a, type: 2}
+  color: {r: 0.35, g: 1, b: 0.85, a: 1}
+  pulseSpeed: 0.8
+  minBrightness: 0.55
 --- !u!23 &5334069857692661075
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -324394,6 +324396,10 @@ PrefabInstance:
       propertyPath: holdSeconds
       value: 0.75
       objectReference: {fileID: 0}
+    - target: {fileID: 4052602351669955263, guid: 3f06f7c1dc62d8047b00feb8d9f06adc, type: 3}
+      propertyPath: bothTriggersToStick
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4122378344095335602, guid: 3f06f7c1dc62d8047b00feb8d9f06adc, type: 3}
       propertyPath: m_Name
       value: "\u820C\u982D\u62C9\u52D5"
@@ -324879,19 +324885,6 @@ Transform:
   - {fileID: 2318938470590857512}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 81.684, z: 0}
---- !u!114 &5522438985399585937
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5181519271526831658}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 163ea1ca2b029b840861979cf17ebafe, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TongueGrabSurface
-  grabbable: 1
 --- !u!1 &5522681933431654729
 GameObject:
   m_ObjectHideFlags: 0
@@ -452078,6 +452071,7 @@ GameObject:
   - component: {fileID: 8544783546879456837}
   - component: {fileID: 1729679756}
   - component: {fileID: 1729679762}
+  - component: {fileID: 8544783546879456838}
   m_Layer: 0
   m_Name: Cube.002
   m_TagString: Climbable
@@ -458304,6 +458298,22 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8544783546879456838
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8416272007331188845}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f0f74f0c5e42364eaa7f8bdcadc61ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TongueGrabGlow
+  glowMaterial: {fileID: 2100000, guid: 3ea496028cf472141ae4ee8669eee35a, type: 2}
+  color: {r: 0.35, g: 1, b: 0.85, a: 1}
+  pulseSpeed: 0.8
+  minBrightness: 0.55
 --- !u!4 &8546976890671283137
 Transform:
   m_ObjectHideFlags: 0
@@ -465225,6 +465235,7 @@ GameObject:
   - component: {fileID: 7762067043743363993}
   - component: {fileID: 1729679757}
   - component: {fileID: 1729679765}
+  - component: {fileID: 8707273951355572633}
   m_Layer: 0
   m_Name: Cube.001
   m_TagString: Climbable
@@ -465232,6 +465243,22 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &8707273951355572633
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8707273951355572632}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f0f74f0c5e42364eaa7f8bdcadc61ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TongueGrabGlow
+  glowMaterial: {fileID: 2100000, guid: 3ea496028cf472141ae4ee8669eee35a, type: 2}
+  color: {r: 0.35, g: 1, b: 0.85, a: 1}
+  pulseSpeed: 0.8
+  minBrightness: 0.55
 --- !u!23 &8708571902075531718
 MeshRenderer:
   m_ObjectHideFlags: 0
