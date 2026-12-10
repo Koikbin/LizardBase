@@ -60765,7 +60765,7 @@ MonoBehaviour:
   glideSeconds: 0.35
   maxGlideSpeed: 1.5
   glideVelocitySmoothing: 0.08
-  climbGripWithFist: 1
+  climbGripWithFist: 0
   lostTrackingHoldSeconds: 0.5
   requirePalmDown: 1
   palmDownMaxAngle: 60

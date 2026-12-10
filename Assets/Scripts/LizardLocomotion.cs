@@ -9,7 +9,7 @@ using UnityEngine.XR;
 /// 用手(手部追蹤,HandInput.UsingHands)時:
 ///   地面:不看模型表面,手掌低於「校準的地面高度 + Ground Grab Margin」就算抓地(虛擬平面,坐著站著都一樣);
 ///         手往後拖多少、身體往頭的前方走多少;放開後有一小段滑行。
-///   牆(Climbable):手碰到表面 + 握拳 = 抓住(取代 Grip),張開手就放開。
+///   牆(Climbable):手碰到表面就抓住、手離開表面就放開(Climb Grip With Fist 打勾時改成要握拳)。
 ///   手的位置用手掌中心(HandInput),不用手把錨點。手把模式完全照舊。
 ///
 /// 沒有頭顯時（場景裡有啟用的 DebugInput、Simulate Hands 有勾、沒有偵測到 XR 裝置），改用滑鼠模擬手：
@@ -72,7 +72,7 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private float glideVelocitySmoothing = 0.08f;
     [Tooltip("用手時:打勾 = 手碰到牆 + 握拳才抓得住,張開手就放開(可以換手、往上伸不會把自己拖下去)。" +
              "不勾 = 手碰到牆就抓住、離開牆才放開(同 Climb Without Grip)。拿手把時照 Climb Without Grip")]
-    [SerializeField] private bool climbGripWithFist = true;
+    [SerializeField] private bool climbGripWithFist = false;
     [Tooltip("抓著牆時手的追蹤中斷,這麼久(秒)內維持抓住,不會突然掉下去")]
     [SerializeField] private float lostTrackingHoldSeconds = 0.5f;
 
