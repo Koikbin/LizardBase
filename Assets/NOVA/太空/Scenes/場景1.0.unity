@@ -80564,7 +80564,7 @@ PrefabInstance:
       objectReference: {fileID: 1921902851}
     - target: {fileID: 3318430921868293390, guid: 135221be90fdaf44497c12309c70c05e, type: 3}
       propertyPath: checkpoints.Array.data[1].guideStep
-      value: 7
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 3318430921868293390, guid: 135221be90fdaf44497c12309c70c05e, type: 3}
       propertyPath: checkpoints.Array.data[1].reachZone
@@ -80572,7 +80572,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3318430921868293390, guid: 135221be90fdaf44497c12309c70c05e, type: 3}
       propertyPath: checkpoints.Array.data[2].guideStep
-      value: 7
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 3318430921868293390, guid: 135221be90fdaf44497c12309c70c05e, type: 3}
       propertyPath: checkpoints.Array.data[3].guideStep
