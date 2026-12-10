@@ -80,6 +80,7 @@ public class HandInput : MonoBehaviour
     public bool requestHighBodyFidelity = true;
 
     [Header("偵錯面板(頭盔上確認數值用)")]
+    [Tooltip("頭前方的手部數值面板。場景1/實驗室目前開著(測試用),正式版取消勾選。執行中切換也有效")]
     public bool showDebugPanel = false;
     public TMP_FontAsset debugFont;
     [Tooltip("面板在頭部座標的位置(真實公尺):x 左右、y 上下、z 前方")]
