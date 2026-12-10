@@ -6782,6 +6782,10 @@ PrefabInstance:
       propertyPath: locomotion
       value: 
       objectReference: {fileID: 1823779645}
+    - target: {fileID: 4052602351669955263, guid: 3f06f7c1dc62d8047b00feb8d9f06adc, type: 3}
+      propertyPath: holdSeconds
+      value: 0.8
+      objectReference: {fileID: 0}
     - target: {fileID: 4122378344095335602, guid: 3f06f7c1dc62d8047b00feb8d9f06adc, type: 3}
       propertyPath: m_Name
       value: "\u820C\u982D\u62C9\u52D5"
@@ -9239,9 +9243,9 @@ MonoBehaviour:
   shootSource: {fileID: 1483055284}
   shootButton: 1
   shootController: 2
-  triggerToggleButton: 1
+  triggerToggleButton: 0
   triggerToggleController: 1
-  triggerEnabledAtStart: 1
+  triggerEnabledAtStart: 0
   editorHoldShoot: 0
   showLabel: 0
   labelOffset: {x: 0.17, y: -0.14, z: 0.6}
@@ -9264,7 +9268,7 @@ MonoBehaviour:
   mic: {fileID: 1783850463}
   mode: {fileID: 1483055283}
   blowSwitch: {fileID: 1965543804}
-  triggerAlsoWorks: 1
+  triggerAlsoWorks: 0
   triggerThreshold: 0.2
   expansion: {fileID: 1446580909}
 --- !u!114 &1483055285
@@ -9320,7 +9324,7 @@ MonoBehaviour:
   emitRate: 15
   spreadAngle: 6
   minPower: 0.05
-  tongueMaxLength: 4
+  tongueMaxLength: 8
   tongueSmoothing: 12
   retractSeconds: 0.12
   depthProbe: {fileID: 0}
@@ -11776,7 +11780,7 @@ MonoBehaviour:
   surfaceMask:
     serializedVersion: 2
     m_Bits: 27
-  pullGain: 1
+  pullGain: 1.5
   climbPullGain: 1
   maxHandSpeed: 6
   allowBackwardOnGround: 0
@@ -11788,14 +11792,14 @@ MonoBehaviour:
   palmDownMaxAngle: 60
   palmDownHysteresis: 10
   leftPalmLocalNormal: {x: 1, y: 0, z: 0}
-  enableJump: 1
+  enableJump: 0
   jumpPushSpeed: 0.8
   jumpFullPushSpeed: 2
   jumpUpSpeed: {x: 1.6, y: 2.6}
   jumpForwardSpeed: {x: 1.2, y: 3}
   jumpGroundMemory: 0.2
   jumpCooldown: 0.4
-  jumpBySlidingBack: 1
+  jumpBySlidingBack: 0
   jumpSlideSpeed: 1
   jumpFullSlideSpeed: 2.2
   seated: 1
@@ -12740,6 +12744,7 @@ GameObject:
   - component: {fileID: 1939691129}
   - component: {fileID: 1939691128}
   - component: {fileID: 1939691132}
+  - component: {fileID: 1939691133}
   m_Layer: 0
   m_Name: GuideRelays
   m_TagString: Untagged
@@ -12840,6 +12845,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuideDisableDebugInputInBuild
   alsoDisableDebugInputInEditor: 1
+--- !u!114 &1939691133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1939691127}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eebad9f2e6c8d9341b1a6bc955dbeceb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ExpansionMeasureLogger
+  runner: {fileID: 0}
+  expansion: {fileID: 0}
+  relay: {fileID: 0}
+  onlyStep: 7
+  interval: 0.5
 --- !u!1 &1939994464
 GameObject:
   m_ObjectHideFlags: 0
@@ -12948,13 +12970,13 @@ MonoBehaviour:
   tip: {fileID: 1098193887}
   depthInput: {fileID: 0}
   useDepth: 1
-  triggerAlsoWorks: 1
+  triggerAlsoWorks: 0
   expansion: {fileID: 1446580909}
   lengthSource: 0
   micInput: {fileID: 1783850463}
   micRetractPerSecond: 5
   assistMaxDropPerSecond: 2
-  maxLength: 4
+  maxLength: 8
   catchDistance: 0.2
   smoothing: 12
   catchAbove: 0.5
@@ -15487,7 +15509,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7152295109970176833, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
       propertyPath: logEvents
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7152295109970176833, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
       propertyPath: startDelay

@@ -38,7 +38,7 @@ public class MicBlowSource : BlowSource
             if (expansion == null) expansion = FindAnyObjectByType<ExpansionInput>();
         }
         bool calibrating = expansion != null && expansion.IsCalibrating;
-        TriggerValue = triggerAlsoWorks && !calibrating && OVRManager.instance != null
+        TriggerValue = (triggerAlsoWorks || !BlowAllowed) && !calibrating && OVRManager.instance != null
             ? OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, OVRInput.Controller.RTouch)
             : 0f;
         base.Update();
@@ -48,7 +48,7 @@ public class MicBlowSource : BlowSource
     bool BlowAllowed => blowSwitch == null || blowSwitch.useDepth;
     bool MicOn => BlowAllowed && (DebugInput.Active ? DebugInput.Blow01 > 0.05f : mic != null && mic.IsBlowing);
     float MicLevel => DebugInput.Active ? DebugInput.Blow01 : mic.BlowLevel01;
-    bool TriggerOn => triggerAlsoWorks && TriggerValue > triggerThreshold;
+    bool TriggerOn => (triggerAlsoWorks || !BlowAllowed) && TriggerValue > triggerThreshold;   // BLOW OFF 時一定用扳機
 
     protected override bool ReadRaw() => Gate && (MicOn || TriggerOn);
 

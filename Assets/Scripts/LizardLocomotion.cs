@@ -652,7 +652,9 @@ public class LizardLocomotion : MonoBehaviour
         // 沼澤裡手抓不住地面(泥巴),只能揮手;旁邊的岩壁(Climbable)還是可以抓著爬出去
         if (InSwamp) touchingGround = false;
 
-        // 掌心沒朝下(手側著、手背朝下)碰到地面不算:不會拖地前進,也不算跳躍的「兩手碰著地面」
+        bool touchingGroundAnyPalm = touchingGround;   // 掌心過濾前:跳躍用
+
+        // 掌心沒朝下(手側著、手背朝下)碰到地面不算:不會拖地前進(跳躍不看掌心,用上面的 touchingGroundAnyPalm)
         if (touchingGround && !IsPalmDown(hand, hand.isGrabbing && !hand.onClimbable)) touchingGround = false;
 
         // 不用 Grip:手碰到牆就抓住、離開就放開(放開的距離用 releaseRadius,比抓住的距離大一點,不會一直閃)
@@ -669,7 +671,7 @@ public class LizardLocomotion : MonoBehaviour
 
         hand.isGrabbing = isGrabbing;
         hand.onClimbable = onClimbable;
-        if (touchingGround || touchingClimbable) hand.lastGroundTime = Time.time;
+        if (touchingGroundAnyPalm || touchingClimbable) hand.lastGroundTime = Time.time;   // 跳躍不看掌心朝向
     }
 
     // 頭(攝影機)到手的線有穿過 Climbable 表面 = 手在牆裡面

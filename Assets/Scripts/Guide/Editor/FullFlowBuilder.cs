@@ -14,8 +14,8 @@ public static class FullFlowBuilder
         "Assets/NOVA/實驗室/實驗室.unity",
         "Assets/NOVA/太空/Scenes/場景1.0.unity",
     };
-    const string PackageName = "com.yourname.lizardbase.full";
-    const string ProductName = "LizardFull";
+    const string PackageName = "com.nova7.lizard.project.full2";
+    const string ProductName = "Project Nova7 B";
     const string ApkPath = "Temp/FullFlowBuild/LizardFull.apk";
 
     [MenuItem("Tools/完整流程/打包並安裝到頭盔")]

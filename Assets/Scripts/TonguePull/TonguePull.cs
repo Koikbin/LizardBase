@@ -8,6 +8,7 @@ using UnityEngine.InputSystem;
 // 流程:
 //   1. 吹龍 → 舌頭照常由 TongueTrigger 伸出。
 //   2. 舌頭碰到有 TongueGrabSurface 的碰撞體(而且麥克風真的在吹)→ 舌尖黏在碰到的點,接手舌頭(SetOverride)。
+//      2026-12-09:BLOW ON 時改成「同時按住左右扳機」才黏、按住累積到抓穩(Both Triggers To Stick);BLOW OFF 照舊。
 //      之後不用對準(TonguePivot 每幀轉向抓點),只要一直吹。抓點上顯示進度圈,兩手把輕微震動。
 //      吹氣中斷 ≤ 容許中斷秒數:進度暫停不歸零;超過:放開、進度歸零。
 //   3. 持續滿「抓穩秒數」→ 抓穩:「喀」音效、兩手把明顯震一下。舌頭固定,停止吹氣也不縮回;爬行暫停(掛在舌頭上)。
@@ -46,6 +47,8 @@ public class TonguePull : MonoBehaviour
     public bool grabAnyCollider = false;
     [Tooltip("舌頭至少伸出這麼多(0~1)才開始偵測")]
     public float minExtension = 0.03f;
+    [Tooltip("舌尖碰到表面後,再往後檢查這麼遠(公尺,真實)有沒有能吃的東西(螞蟻等);有就不黏、讓舌頭穿過去吃")]
+    public float edibleCheckBeyond = 0.3f;
 
     [Header("抓住 → 抓穩")]
     [Tooltip("持續吹多久才抓穩(秒)")]
@@ -53,6 +56,9 @@ public class TonguePull : MonoBehaviour
     [Tooltip("右手食指扳機也算吹氣(黏住、累積進度都算)。右扳機還能伸舌頭的期間打開;完成品拿掉扳機伸舌頭時關掉。\n" +
              "打開時,抓穩後要先放開扳機、再按住才會開始拉(不然一路按著,抓穩瞬間就被拉走)")]
     public bool triggerCountsAsBlow = true;
+    [Tooltip("BLOW ON(吹龍伸舌頭)時:舌尖碰到表面要同時按住左右兩個扳機才會黏住,而且要一直按住到抓穩;只吹氣(吃東西)不會黏。\n" +
+             "BLOW OFF(右扳機伸舌頭)不受影響,照上面的 Trigger Counts As Blow")]
+    public bool bothTriggersToStick = true;
     [Tooltip("吹氣中斷不超過這麼久(秒),進度暫停不歸零;超過就放開")]
     public float dropoutTolerance = 0.3f;
 
@@ -259,7 +265,7 @@ public class TonguePull : MonoBehaviour
     {
         if (tongue.IsOverridden || tongue.Caught != null) return;
         if (!locomotion.enabled || !controller.enabled) return;
-        if (!IsBlowing()) return;   // 只用扳機伸舌頭時不抓(否則黏住 0.3 秒又放開,一直閃)
+        if (!StickHeld()) return;   // BLOW ON:要同時按住兩個扳機;BLOW OFF:照原本的吹氣/右扳機
         if (tongue.Extension < minExtension) return;
 
         float s = SizeScale;
@@ -294,7 +300,7 @@ public class TonguePull : MonoBehaviour
         if (dist > tongue.maxLength * s) return;
 
         // 嘴巴到抓點之間有能吃的東西 → 先讓 TongueTrigger 吃
-        if (EdibleAlong(origin, point)) return;
+        if (EdibleAlong(origin, point + dir * edibleCheckBeyond * s)) return;   // 碰地點後面一小段有螞蟻也算
 
         StartHolding(point, bestHit.collider);
     }
@@ -357,7 +363,7 @@ public class TonguePull : MonoBehaviour
         }
         SetTongueLength(dist);
 
-        if (IsBlowing())
+        if (StickHeld())
         {
             lastBlowTime = Time.time;
             holdProgress += dt;
@@ -366,7 +372,7 @@ public class TonguePull : MonoBehaviour
         }
         else if (Time.time - lastBlowTime > dropoutTolerance)
         {
-            Release(ReleaseReason.Failed, $"吹氣中斷超過 {dropoutTolerance:F2} 秒");
+            Release(ReleaseReason.Failed, $"黏住的輸入(吹氣/扳機)中斷超過 {dropoutTolerance:F2} 秒");
             return;
         }
         // 中斷容許期間:進度、圓環都停住
@@ -548,6 +554,17 @@ public class TonguePull : MonoBehaviour
         if (DebugInput.Active) return DebugInput.Blow01 > 0.1f;
         if (tongue.useDepth && mic != null && mic.isActiveAndEnabled && mic.IsBlowing) return true;
         return triggerCountsAsBlow && RightTriggerExtendsTongue()
+            && OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, OVRInput.Controller.RTouch) >= triggerThreshold;
+    }
+
+    // 黏住、累積抓穩用的輸入。
+    // BLOW ON(右扳機不會伸舌頭)而且 Both Triggers To Stick:左右扳機都按住才算;只吹氣不算,吃螞蟻時不會黏到地面。
+    // BLOW OFF、鍵盤測試、或關掉 Both Triggers To Stick:照原本的 IsBlowing(吹氣或右扳機)。
+    bool StickHeld()
+    {
+        if (DebugInput.Active || !bothTriggersToStick || RightTriggerExtendsTongue()) return IsBlowing();
+        if (expansion != null && expansion.IsCalibrating) return false;
+        return OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, OVRInput.Controller.LTouch) >= triggerThreshold
             && OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, OVRInput.Controller.RTouch) >= triggerThreshold;
     }
 
