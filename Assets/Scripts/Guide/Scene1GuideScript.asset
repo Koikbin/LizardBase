@@ -48,10 +48,26 @@ MonoBehaviour:
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-  - note: "\u7B2C\u4E00\u95DC:\u5403\u6EFF 5 \u96BB\u879E\u87FB(\u7B49 ant_goal_done)"
+  - note: "\u7B2C\u4E00\u95DC:\u5403\u6EFF 5 \u96BB\u879E\u87FB(\u7B49 ant_goal_reached)"
     speaker: 
     hideSpeaker: 0
     line: "\u5148\u88DC\u5145\u9AD4\u529B\n\u7528\u820C\u982D\u5403\u6389 5 \u96BB\u879E\u87FB"
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: ant_goal_reached
+    allowContinue: 0
+    acceptEarly: 1
+    autoAdvanceSeconds: 0
+    completeLine: 
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "\u5403\u6EFF:\u8D70\u9032\u50B3\u9001\u9EDE\u6216\u5730\u6D1E(\u7B49 ant_goal_done)"
+    speaker: 
+    hideSpeaker: 0
+    line: "\u9AD4\u529B\u88DC\u5145\u5B8C\u6210\uFF01\n\u50B3\u9001\u9EDE\u5DF2\u7D93\u958B\u555F\n\u8D70\u9032\u50B3\u9001\u9EDE\u6216\u5730\u6D1E\u524D\u5F80\u5BE6\u9A57\u5BA4"
     instruction: 
     image: {fileID: 0}
     completeEvent: ant_goal_done

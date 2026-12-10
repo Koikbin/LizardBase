@@ -1,14 +1,18 @@
 using System.Collections;
 using UnityEngine;
 
-// 場景1 第一關:吃滿 Goal Count 隻螞蟻 → 淡出 → 傳送到下一關起點 → 淡入 → 發出 Complete Event 給主引導。
+// 場景1 第一關:吃滿 Goal Count 隻螞蟻 → (走進傳送點)→ 淡出 → 傳送到下一關起點 → 淡入 → 發出 Complete Event 給主引導。
 //
 // 計數:AntWander.EatenCount 是靜態計數,換場景、重新載入都不會歸零,
 //   所以在 OnEnable 記下當時的值當起點,之後增加的才算(重新載入場景 = 新的物件 = 重新從 0 算)。
-//   場景裡任何 AntWander 螞蟻(原本的 Ants、LabAntConveyor 的練習螞蟻)被吃掉都算。
-// 觸發時機:吃滿而且主引導已經走到第 Wait For Step 步(那一步的台詞至少顯示 Min Line Seconds 秒),
-//   開場台詞還沒講完就吃滿 → 等講到那一步才換關(不會在開場台詞中途把人傳走)。
-//   暫停選單開著、正在換場景時也先等。
+//   場景裡任何 AntWander 螞蟻被吃掉都算。
+// 吃滿時:顯示 Show When Ready 的物件(傳送點外觀),發出 Reached Event 給主引導(暫停中先等)。
+// 傳送點模式(Portal Zones 有東西):吃滿、主引導走到第 Wait For Step 步(台詞至少顯示 Min Line Seconds 秒)之後,
+//   玩家(腳底)在任何一個範圍裡就換關;沒吃滿走進去 = 什麼都不會發生。
+//   (吃到第 5 隻時已經站在範圍裡 → 等「傳送點已經開啟」那句顯示完才傳)
+//   範圍用 GameZone.Contains 判斷,範圍物件停用也照樣算,所以「沒吃滿不傳送」靠的是這裡的判斷,不是物件開關。
+// 沒有傳送點:吃滿而且主引導走到第 Wait For Step 步(台詞至少顯示 Min Line Seconds 秒)就自動換關。
+// 暫停選單開著、正在換場景時都先等。
 // 不啟動:這次從「下一關起點」或更後面的起點開始(LevelCheckpoints 目前起點不是第一個)= 已經過了這一關。
 // 傳送照 SwampVitality.Respawn 的做法:關 CharacterController → 設位置 → SyncTransforms → ResetMotion,
 //   全暗時等頭部追蹤正常再 ResetView,然後才淡入。淡出/淡入用頭上的 OVRScreenFade。
@@ -18,10 +22,18 @@ public class AntGoalTransition : MonoBehaviour
     [Tooltip("吃滿幾隻螞蟻就換關")]
     [Min(1)] public int goalCount = 5;
 
+    [Header("傳送點(留空 = 吃滿自動換關)")]
+    [Tooltip("吃滿之後,玩家走進任何一個範圍就換關(例如另外的傳送點、地洞)")]
+    public GameZone[] portalZones;
+    [Tooltip("沒吃滿時隱藏,吃滿才顯示(傳送點外觀)")]
+    public GameObject[] showWhenReady;
+    [Tooltip("吃滿時發出的引導事件(主引導「吃螞蟻」那一步的完成事件)")]
+    public string reachedEvent = "ant_goal_reached";
+
     [Header("主引導")]
     [Tooltip("留空 = 用 LevelCheckpoints 的 Runner")]
     public GuideRunner runner;
-    [Tooltip("主引導走到第幾步(從 1 算)才換關。0 = 不等引導")]
+    [Tooltip("主引導走到第幾步(從 1 算)才可以換關。0 = 不等引導")]
     [Min(0)] public int waitForStep = 3;
     [Tooltip("那一步的台詞至少顯示幾秒才換關(秒)")]
     [Min(0f)] public float minLineSeconds = 2f;
@@ -60,15 +72,22 @@ public class AntGoalTransition : MonoBehaviour
     public bool logEvents = true;
 
     public int Eaten => Mathf.Max(0, AntWander.EatenCount - baseline);
+    public bool Reached => reached;
     public bool Done => done;
+    bool UsePortals => portalZones != null && System.Array.Exists(portalZones, z => z != null);
 
     int baseline;
-    bool done, transitioning, active;
+    bool reached, reachedEventSent, done, transitioning, active;
     CharacterController controller;
 
     void OnEnable()
     {
         baseline = AntWander.EatenCount;
+    }
+
+    void Awake()
+    {
+        SetShown(false);
     }
 
     void Start()
@@ -95,14 +114,17 @@ public class AntGoalTransition : MonoBehaviour
         if (checkpoints == null || checkpoints.Find(nextCheckpoint)?.spawn == null)
             Debug.LogError($"[AntGoal] LevelCheckpoints 裡找不到起點「{nextCheckpoint}」或它沒有 Spawn,不會換關。", this);
         active = true;
-        Log($"開始計數:吃滿 {goalCount} 隻換到「{nextCheckpoint}」(起始計數 {baseline})");
+        Log($"開始計數:吃滿 {goalCount} 隻" + (UsePortals ? "後走進傳送點" : "") + $"換到「{nextCheckpoint}」(起始計數 {baseline})");
     }
 
-    // 外部重來(不重新載入場景的傳送)時呼叫:計數從現在重新算
+    // 外部重來(不重新載入場景的傳送)時呼叫:計數從現在重新算、傳送點重新隱藏
     public void ResetCount()
     {
         baseline = AntWander.EatenCount;
         lastLogged = 0;
+        reached = false;
+        reachedEventSent = false;
+        SetShown(false);
     }
 
     int lastLogged;
@@ -110,14 +132,43 @@ public class AntGoalTransition : MonoBehaviour
     void Update()
     {
         if (!active || done || transitioning) return;
-        int eaten = Eaten;
-        if (eaten != lastLogged) { lastLogged = eaten; Log($"吃掉螞蟻 {Mathf.Min(eaten, goalCount)}/{goalCount}"); }
-        if (eaten < goalCount) return;
-        if (!GuideReady()) return;
+
+        if (!reached)
+        {
+            int eaten = Eaten;
+            if (eaten != lastLogged) { lastLogged = eaten; Log($"吃掉螞蟻 {Mathf.Min(eaten, goalCount)}/{goalCount}"); }
+            if (eaten < goalCount) return;
+            reached = true;
+            SetShown(true);
+            Log(UsePortals ? $"吃滿 {goalCount} 隻,傳送點開啟" : $"吃滿 {goalCount} 隻");
+        }
+        // 暫停中 GuideRunner 會忽略事件,等回到遊戲再發
+        if (!reachedEventSent && !GamePauseMenu.IsPaused)
+        {
+            reachedEventSent = true;
+            if (!string.IsNullOrEmpty(reachedEvent)) { Log($"發出引導事件 {reachedEvent}"); GuideEvents.Raise(reachedEvent); }
+        }
+
         if (GamePauseMenu.IsPaused || GuideSceneTransition.IsTransitioning) return;
+        if (!GuideReady()) return;
+        if (UsePortals && !InPortal()) return;
         var cp = checkpoints != null ? checkpoints.Find(nextCheckpoint) : null;
         if (cp == null || cp.spawn == null) return;
         StartCoroutine(TransitionRoutine(cp.spawn));
+    }
+
+    bool InPortal()
+    {
+        Vector3 pos = player.position;
+        foreach (var z in portalZones)
+            if (z != null && z.Contains(pos)) { Log($"走進傳送點「{z.name}」"); return true; }
+        return false;
+    }
+
+    void SetShown(bool shown)
+    {
+        if (showWhenReady == null) return;
+        foreach (var go in showWhenReady) if (go != null) go.SetActive(shown);
     }
 
     bool GuideReady()
@@ -165,6 +216,7 @@ public class AntGoalTransition : MonoBehaviour
         if (checkpoints != null) checkpoints.SetCurrent(nextCheckpoint);
         else GameProgress.CurrentCheckpoint = nextCheckpoint;
         SetDisabledObjects();
+        SetShown(false);
         Log($"傳送到 {p}");
 
         if (locomotion != null) { locomotion.enabled = true; locomotion.ResetMotion(); }
