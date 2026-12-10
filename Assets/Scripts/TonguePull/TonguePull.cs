@@ -12,6 +12,8 @@ using UnityEngine.InputSystem;
 //      之後不用對準(TonguePivot 每幀轉向抓點),只要一直吹。抓點上顯示進度圈,兩手把輕微震動。
 //      吹氣中斷 ≤ 容許中斷秒數:進度暫停不歸零;超過:放開、進度歸零。
 //   3. 持續滿「抓穩秒數」→ 抓穩:「喀」音效、兩手把明顯震一下。舌頭固定,停止吹氣也不縮回;爬行暫停(掛在舌頭上)。
+//   4'. 用手(手部追蹤,HandInput.UsingHands):雙手同時往後拉 → 身體沿舌頭往抓點移動,速度跟拉的速度成正比(有上限、平滑),
+//       手停就停、仍然黏著;Hand Idle Release Seconds 秒沒拉 → 放開。爬行暫停中(ExternalPause),所以不會觸發跳躍、爬行。
 //   4. 按住左或右食指扳機 → 身體沿舌頭往抓點移動(CharacterController.Move,會被牆擋住);放開 → 停在原地,仍然抓著。
 //      Pull To End On Press 打勾(預設):按一下扳機就一路拉到抓點,中途放開扳機也不會停(撞牆卡住照樣放開)。
 //   5. 到達抓點附近 / 抓穩後連續「自動放開秒數」沒按扳機 / 按著扳機但卡住 → 舌頭放開並收回,恢復爬行。
@@ -76,9 +78,21 @@ public class TonguePull : MonoBehaviour
     [Tooltip("嘴巴離抓點、或抓點離身體(碰撞膠囊表面)這麼近(公尺,真實)= 到達;已經在這個範圍內的點不會黏住")]
     public float arriveDistance = 0.15f;
 
+    [Header("用手拉動(手部追蹤):黏穩後雙手同時往後拉")]
+    [Tooltip("兩手往後速度(比較慢的那隻,真實公尺/秒)超過這個值才算在拉")]
+    public float handPullMinSpeed = 0.15f;
+    [Tooltip("身體速度 = 往後拉的速度 × 這個倍數(真實公尺/秒)")]
+    public float handPullGain = 2.5f;
+    [Tooltip("身體速度上限(真實公尺/秒)")]
+    public float handPullMaxSpeed = 3f;
+    [Tooltip("速度平滑時間(秒):越大越滑順、反應越慢")]
+    public float handPullSmoothing = 0.1f;
+
     [Header("自動放開")]
     [Tooltip("抓穩後連續這麼久(秒)沒按扳機 → 放開")]
     public float idleReleaseSeconds = 5f;
+    [Tooltip("用手時:抓穩後連續這麼久(秒)沒有雙手往後拉 → 放開(第一次玩的人需要時間反應)")]
+    public float handIdleReleaseSeconds = 8f;
     [Tooltip("按著扳機,但這麼久(秒)內幾乎沒前進 → 判定卡牆,放開")]
     public float stuckSeconds = 1.5f;
     [Tooltip("「幾乎沒前進」的門檻:這段時間內離抓點縮短不到這個距離(公尺,真實)")]
@@ -155,6 +169,7 @@ public class TonguePull : MonoBehaviour
     float lockHapticUntil = -1f;
     bool pullArmed;         // 抓穩後扳機放開過一次了(才能開始拉)
     bool pullCommitted;     // Pull To End On Press:已經按下扳機,一路拉到底
+    bool wasHandPulling;    // 用手:上一幀是否在雙手往後拉(只用來印 log)
     bool hapticOn;
     TonguePullRing ring;
     AudioSource audioSource;
@@ -419,23 +434,40 @@ public class TonguePull : MonoBehaviour
         if (anchorCollider == null || !anchorCollider.enabled) { Release(ReleaseReason.Failed, "抓點消失"); return; }
 
         float s = SizeScale;
-        bool held = TriggerHeld();
-        if (!pullArmed)
+        bool hands = UsingHands();
+        bool held;
+        if (hands)
         {
-            if (!held) { pullArmed = true; Log("扳機放開過,可以開始拉"); }
-            held = false;   // 還沒放開過:按著也不拉(自動放開的 5 秒照算)
+            // 用手:雙手同時往後拉,身體速度跟拉的速度成正比(有上限、平滑);手停就停,仍然黏著
+            float handSpeed = HandInput.Instance.PullSpeed;   // 兩手中比較慢的那隻,真實公尺/秒
+            held = handSpeed > handPullMinSpeed;
+            float target = held ? Mathf.Min(handSpeed * handPullGain, handPullMaxSpeed) * s : 0f;
+            float k = handPullSmoothing > 0f ? 1f - Mathf.Exp(-dt / handPullSmoothing) : 1f;
+            speed = Mathf.Lerp(speed, target, k);
+            if (!held && speed < 0.01f * s) speed = 0f;
+            if (held && !wasHandPulling) Log($"雙手往後拉 {handSpeed:F2} m/s");
+            wasHandPulling = held;
         }
-        if (pullToEndOnPress)
+        else
         {
-            if (held && !pullCommitted) { pullCommitted = true; Log("按下扳機,一路拉到抓點"); }
-            held |= pullCommitted;
+            held = TriggerHeld();
+            if (!pullArmed)
+            {
+                if (!held) { pullArmed = true; Log("扳機放開過,可以開始拉"); }
+                held = false;   // 還沒放開過:按著也不拉(自動放開的 5 秒照算)
+            }
+            if (pullToEndOnPress)
+            {
+                if (held && !pullCommitted) { pullCommitted = true; Log("按下扳機,一路拉到抓點"); }
+                held |= pullCommitted;
+            }
+
+            float full = pullSpeed * s;
+            float target = held ? full : 0f;
+            float rampSeconds = target > speed ? accelSeconds : decelSeconds;
+            speed = rampSeconds > 0f ? Mathf.MoveTowards(speed, target, full / rampSeconds * dt) : target;
         }
         if (held) lastTriggerTime = Time.time;
-
-        float full = pullSpeed * s;
-        float target = held ? full : 0f;
-        float rampSeconds = target > speed ? accelSeconds : decelSeconds;
-        speed = rampSeconds > 0f ? Mathf.MoveTowards(speed, target, full / rampSeconds * dt) : target;
 
         Vector3 toAnchor = anchor - Mouth;
         float dist = toAnchor.magnitude;
@@ -462,8 +494,9 @@ public class TonguePull : MonoBehaviour
         }
         else stuckRefDistance = -1f;
 
-        if (!held && Time.time - lastTriggerTime >= idleReleaseSeconds)
-            Release(ReleaseReason.Idle, $"{idleReleaseSeconds:F1} 秒沒按扳機");
+        float idle = hands ? handIdleReleaseSeconds : idleReleaseSeconds;
+        if (!held && Time.time - lastTriggerTime >= idle)
+            Release(ReleaseReason.Idle, $"{idle:F1} 秒沒{(hands ? "雙手往後拉" : "按扳機")}");
     }
 
     // ---------- 放開 / 收回 ----------
