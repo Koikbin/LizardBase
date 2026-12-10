@@ -33,6 +33,13 @@ public class HandSurfaceStop : MonoBehaviour
         root = loco != null ? loco.transform : transform.root;
     }
 
+    // 用手(手部追蹤)時,LizardHandPose 每幀把手模型該在的位置交給這裡(取代「跟著手把錨點」),穿牆時一樣停在牆面
+    bool hasOverride;
+    Vector3 overridePos;
+    Quaternion overrideRot;
+    public void SetPoseOverride(Vector3 worldPos, Quaternion worldRot) { hasOverride = true; overridePos = worldPos; overrideRot = worldRot; }
+    public void ClearPoseOverride() { hasOverride = false; }
+
     void OnDisable()
     {
         transform.localPosition = restLocalPos;
@@ -50,7 +57,7 @@ public class HandSurfaceStop : MonoBehaviour
         }
 
         Transform anchor = transform.parent;
-        Vector3 target = anchor != null ? anchor.TransformPoint(restLocalPos) : transform.position;
+        Vector3 target = hasOverride ? overridePos : anchor != null ? anchor.TransformPoint(restLocalPos) : transform.position;
         float rigScale = from.parent != null ? from.parent.lossyScale.x : 1f;   // TrackingSpace 縮放 = 玩家大小(含膨脹)
 
         Vector3 origin = from.position;
@@ -75,6 +82,7 @@ public class HandSurfaceStop : MonoBehaviour
         if (!started) { shownPos = target; velocity = Vector3.zero; started = true; }
         shownPos = smoothTime > 0f ? Vector3.SmoothDamp(shownPos, target, ref velocity, smoothTime) : target;
         transform.position = shownPos;
-        if (anchor != null) transform.rotation = anchor.rotation * restLocalRot;
+        if (hasOverride) transform.rotation = overrideRot;
+        else if (anchor != null) transform.rotation = anchor.rotation * restLocalRot;
     }
 }
