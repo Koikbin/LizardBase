@@ -6,7 +6,7 @@ public class GuideGroundReminder : MonoBehaviour
 {
     [Tooltip("留空 = 找場景裡第一個 GuideRunner")]
     public GuideRunner runner;
-    public string reminder = "雙手放在地上，按右手 B 校準地面";
+    public string reminder = "一隻手放在要爬行的高度，另一隻手碰「校準地面」";
 
     bool showing;
 

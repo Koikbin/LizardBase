@@ -54,6 +54,8 @@ public class GuidePokeButton : MonoBehaviour
     public float touchRadiusMeters = 0.07f;
     [Tooltip("手把錨點往手把前方偏移多少當作「指尖」(錨點在握把附近)")]
     public float tipForwardMeters = 0.05f;
+    [Tooltip("打勾 = 用手(手部追蹤)時改用 HandInput 的食指指尖判斷;拿手把時照舊用錨點")]
+    public bool useHandTrackingFingertip = true;
     [Tooltip("碰到後停留幾秒才算按下")]
     [Min(0f)] public float dwellSeconds = 0.2f;
     [Tooltip("左手能按。按鈕掛在左手臂上(GuideAttachToArm)時要關掉")]
@@ -266,8 +268,8 @@ public class GuidePokeButton : MonoBehaviour
         var lh = GuideRigUtil.ResolveHand(leftHand, rig, true);
         var rh = GuideRigUtil.ResolveHand(rightHand, rig, false);
 
-        bool lIn = acceptLeftHand && HandInside(lh, space);
-        bool rIn = acceptRightHand && HandInside(rh, space);
+        bool lIn = acceptLeftHand && HandInside(lh, space, true);
+        bool rIn = acceptRightHand && HandInside(rh, space, false);
         hovering = lIn || rIn;
 
         if (!armed)
@@ -285,11 +287,23 @@ public class GuidePokeButton : MonoBehaviour
         else if (rightDwell >= dwellSeconds) Press(OVRInput.Controller.RTouch);
     }
 
-    bool HandInside(Transform hand, Transform space)
+    bool HandInside(Transform hand, Transform space, bool isLeft)
     {
-        if (hand == null || !hand.gameObject.activeInHierarchy) return false;
+        Vector3 tipWorld;
+        var hi = useHandTrackingFingertip ? HandInput.Instance : null;
+        if (hi != null && hi.UsingHands)
+        {
+            var d = isLeft ? hi.left : hi.right;
+            if (!d.valid) return false;
+            tipWorld = d.indexTip;
+        }
+        else
+        {
+            if (hand == null || !hand.gameObject.activeInHierarchy) return false;
+            tipWorld = hand.position + hand.forward * (tipForwardMeters * Scale(space));
+        }
         // 都換到 TrackingSpace 本地(實際公尺)比較
-        Vector3 tip = GuideRigUtil.ToLocal(space, hand.position + hand.forward * (tipForwardMeters * Scale(space)));
+        Vector3 tip = GuideRigUtil.ToLocal(space, tipWorld);
         Vector3 center = GuideRigUtil.ToLocal(space, transform.position);
         return (tip - center).magnitude <= touchRadiusMeters;
     }
