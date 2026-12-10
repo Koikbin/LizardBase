@@ -106,6 +106,13 @@ public class TonguePull : MonoBehaviour
     public AudioClip lockSound;
     [Range(0f, 1f)] public float lockVolume = 1f;
 
+    [Header("用手(手部追蹤)時:沒有手把震動,改用音效與圓圈閃光")]
+    [Tooltip("用手時 Lock Sound 是空的 → 用程式產生的「喀」一聲(專案裡沒有音效檔)")]
+    public bool generateLockClickForHands = true;
+    [Range(0f, 1f)] public float handLockClickVolume = 0.8f;
+    [Tooltip("用手時抓穩那一下圓圈閃光的秒數(手把模式用下面的 Ring Flash Seconds)")]
+    public float handLockFlashSeconds = 0.6f;
+
     [Header("進度圈")]
     [Tooltip("LineRenderer 用的材質(支援頂點顏色的透明材質)。留空用 Sprites/Default")]
     public Material ringMaterial;
@@ -386,8 +393,14 @@ public class TonguePull : MonoBehaviour
         speed = 0f;
         pulledDistance = 0f;
         stuckRefDistance = -1f;
-        if (ring != null) ring.Flash();
+        bool hands = UsingHands();
+        if (ring != null)
+        {
+            ring.flashSeconds = hands ? handLockFlashSeconds : ringFlashSeconds;
+            ring.Flash();
+        }
         if (lockSound != null) audioSource.PlayOneShot(lockSound, lockVolume);
+        else if (hands && generateLockClickForHands) audioSource.PlayOneShot(LockClick(), handLockClickVolume);
         SetHaptics(lockHapticFrequency, lockHapticAmplitude);
         lockHapticUntil = Time.time + lockHapticSeconds;
         // 抓穩那一刻扳機還按著(用扳機伸舌頭、累積)→ 要先放開一次才開始拉
@@ -640,6 +653,33 @@ public class TonguePull : MonoBehaviour
         OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.LTouch);
         OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.RTouch);
         hapticOn = false;
+    }
+
+    static bool UsingHands()
+    {
+        var hi = HandInput.Instance;
+        return hi != null && hi.UsingHands;
+    }
+
+    // 程式產生的「喀」:短促的噪音 + 高音,60 毫秒內衰減完
+    static AudioClip lockClick;
+    static AudioClip LockClick()
+    {
+        if (lockClick != null) return lockClick;
+        const int rate = 44100;
+        int n = rate * 60 / 1000;
+        var data = new float[n];
+        var rng = new System.Random(7);
+        for (int i = 0; i < n; i++)
+        {
+            float t = (float)i / rate;
+            float env = Mathf.Exp(-t * 90f);
+            float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+            data[i] = env * (0.55f * noise + 0.45f * Mathf.Sin(2f * Mathf.PI * 1800f * t));
+        }
+        lockClick = AudioClip.Create("TongueLockClick", n, 1, rate, false);
+        lockClick.SetData(data, 0);
+        return lockClick;
     }
 
     static string Describe(Collider c)
