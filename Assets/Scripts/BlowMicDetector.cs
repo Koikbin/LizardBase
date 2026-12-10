@@ -101,9 +101,19 @@ public class BlowMicDetector : MonoBehaviour
     [Tooltip("測試標記：按住右手 B = BLOW（正在吹）、按住右手 A = TILT（含著吹龍不吹），寫進 blowlog 的 mark 欄。只讀按鍵不攔截；注意 FullTest 裡 B = 地面校準、A = 遊戲結束後重新開始")]
     public bool logMarkers = true;
 
+    [Header("Editor 測試（Link）")]
+    [Tooltip("只在 Unity Editor 有效：按住空白鍵 = 在吹（IsBlowing、BlowLevel01 跟著變）。用 Link 測舌頭黏住、雙手往後拉時用；打包到頭盔不會有作用")]
+    public bool editorSpaceKeyBlow = true;
+
     // ───── 輸出 ─────
-    public bool IsBlowing { get; private set; }
-    public float BlowLevel01 { get; private set; }
+    // 麥克風閘門本身（不含 Editor 空白鍵模擬）
+    public bool GateOpen { get; private set; }
+    float _micLevel01;
+    float _keyLevel01;
+    bool _keyHeld, _keyLogged;
+    // 對外：麥克風閘門，或 Editor 裡按住空白鍵
+    public bool IsBlowing => GateOpen || _keyHeld;
+    public float BlowLevel01 => Mathf.Max(_micLevel01, _keyLevel01);
     public float HiDb { get; private set; } = -120f;
     public float LoDb { get; private set; } = -120f;
     // 這次分析的尖銳度，以及最近 tonalWindowSeconds 內的最大值（判斷用的是後者）
@@ -346,14 +356,36 @@ public class BlowMicDetector : MonoBehaviour
                 Analyze(hops * _hopSamples / (float)_sampleRate);
             }
         }
-        else if (IsBlowing)
+        else if (GateOpen)
         {
             SetGate(false);
         }
 
+        UpdateEditorKeyBlow();
         UpdateDepthEvents();
         WriteLogRow();
         RefreshHud();
+    }
+
+    // Editor 專用：按住空白鍵模擬吹氣（不經過麥克風閘門，不寫閘門事件）
+    void UpdateEditorKeyBlow()
+    {
+        bool held = false;
+#if UNITY_EDITOR && ENABLE_INPUT_SYSTEM
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        held = editorSpaceKeyBlow && kb != null && kb.spaceKey.isPressed;
+#endif
+        _keyHeld = held;
+        float target = held ? 1f : 0f;
+        float tau = target > _keyLevel01 ? levelAttackSeconds : levelReleaseSeconds;
+        float k = tau <= 0f ? 1f : 1f - Mathf.Exp(-Time.deltaTime / tau);
+        _keyLevel01 = Mathf.Lerp(_keyLevel01, target, k);
+        if (!held && _keyLevel01 < 0.01f) _keyLevel01 = 0f;
+        if (held && !_keyLogged)
+        {
+            _keyLogged = true;
+            Debug.Log("[BlowMic] Editor：空白鍵模擬吹氣（editorSpaceKeyBlow，打包後無效）");
+        }
     }
 
     void Analyze(float dt)
@@ -379,11 +411,11 @@ public class BlowMicDetector : MonoBehaviour
         TonalRecentMaxDb = tmax;
 
         // 底噪：閘門關閉時才更新
-        if (!IsBlowing) PushNoise(HiDb, dt);
+        if (!GateOpen) PushNoise(HiDb, dt);
         ThresholdDb = Mathf.Max(absThresholdDb, NoiseFloorDb + marginDb);
 
         // 開門要過 ThresholdDb；已經開著只要過 HoldThresholdDb
-        bool cond = HiDb > (IsBlowing ? HoldThresholdDb : ThresholdDb) && (HiDb - LoDb) > ratioDb
+        bool cond = HiDb > (GateOpen ? HoldThresholdDb : ThresholdDb) && (HiDb - LoDb) > ratioDb
                     && (tonalThresholdDb <= 0f || TonalRecentMaxDb > tonalThresholdDb);
         if (Rearming)
         {
@@ -404,28 +436,28 @@ public class BlowMicDetector : MonoBehaviour
         {
             _condTime += dt;
             _releaseTime = 0f;
-            if (!IsBlowing && _condTime > onsetSeconds) SetGate(true);
+            if (!GateOpen && _condTime > onsetSeconds) SetGate(true);
         }
         else
         {
             _condTime = 0f;
-            if (IsBlowing)
+            if (GateOpen)
             {
                 _releaseTime += dt;
                 if (_releaseTime > releaseSeconds) SetGate(false);
             }
         }
 
-        if (IsBlowing)
+        if (GateOpen)
         {
             _openTime += dt;
             if (maxOpenSeconds > 0f && _openTime > maxOpenSeconds) ForceClose();
         }
 
-        float target = IsBlowing ? Mathf.Clamp01((HiDb - HoldThresholdDb) / Mathf.Max(0.01f, levelRangeDb)) : 0f;
-        float tau = target > BlowLevel01 ? levelAttackSeconds : levelReleaseSeconds;
+        float target = GateOpen ? Mathf.Clamp01((HiDb - HoldThresholdDb) / Mathf.Max(0.01f, levelRangeDb)) : 0f;
+        float tau = target > _micLevel01 ? levelAttackSeconds : levelReleaseSeconds;
         float k = tau <= 0f ? 1f : 1f - Mathf.Exp(-dt / tau);
-        BlowLevel01 = Mathf.Lerp(BlowLevel01, target, k);
+        _micLevel01 = Mathf.Lerp(_micLevel01, target, k);
     }
 
     // 尖銳度（dB）：頻帶裡最強那一格的能量 / 中位數。純音很高，嘶聲很低
@@ -510,7 +542,7 @@ public class BlowMicDetector : MonoBehaviour
 
     void SetGate(bool open)
     {
-        IsBlowing = open;
+        GateOpen = open;
         _releaseTime = 0f;
         _openTime = 0f;
         float t = Time.time;
@@ -546,7 +578,7 @@ public class BlowMicDetector : MonoBehaviour
         {
             _stripRiseTime = Time.time;
             AddEvent("depth_strip_on");
-            if (IsBlowing && _depthFirstInGate < 0f)
+            if (GateOpen && _depthFirstInGate < 0f)
             {
                 _depthFirstInGate = Time.time;
                 LastDepthFirstStripTime = Time.time;
@@ -714,7 +746,7 @@ public class BlowMicDetector : MonoBehaviour
 
     void CloseLogs()
     {
-        if (IsBlowing) WriteGateEvent(_gateOpenAt, Time.time, _depthFirstInGate, "end");   // 結束時閘門還開著
+        if (GateOpen) WriteGateEvent(_gateOpenAt, Time.time, _depthFirstInGate, "end");   // 結束時閘門還開著
         _log?.Flush(); _log?.Dispose(); _log = null;
         _events?.Flush(); _events?.Dispose(); _events = null;
         CloseWav();
