@@ -33,6 +33,17 @@ public class ExpansionInput : MonoBehaviour
     public float gripLeft, gripRight;   // 目前兩隻手中指按鈕的深度 0~1
     public bool gripsHeld;              // 兩隻手都按著
 
+    // ---- 手部追蹤(用手時;拿手把時完全照上面原本的設定)----
+    [Tooltip("用手時:雙手都握拳,原本的手勢(雙手距離 + 手肘)才算數;放開拳頭 = 膨脹 0。" +
+             "上面的 Require Grip Buttons 打勾時,用手一律改成握拳(不用另外勾這個)。預設關 = 用手時只要張開手臂")]
+    public bool requireFistWithHands = false;
+    public bool fistsHeld;              // 用手時兩手都握拳(給 Inspector 看)
+
+    // 目前是用手(不是手把)
+    public static bool UsingHands => HandInput.Instance != null && HandInput.Instance.UsingHands;
+    // 這一幀膨脹要不要「兩手都按著/握著」才算數
+    bool NeedHold => UsingHands ? (requireGripButtons || requireFistWithHands) : requireGripButtons;
+
     [Tooltip("左手 X 重新校準。取消勾選 = 一律用預設值(或開場時的校準),左手 X 留給別的功能(場景 1:扳機開關)")]
     public bool allowRecalibrate = true;
 
@@ -313,9 +324,12 @@ public class ExpansionInput : MonoBehaviour
             }
         }
 
-        bool trigger = OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.RTouch);
-        // 按住 BlowMicDetector 的修飾鍵(左手食指扳機)時,X 是偵錯鍵,不重新校準;中指按鈕模式不校準
-        bool recal = allowRecalibrate && !requireGripButtons && OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.LTouch) && !BlowMicDetector.ModifierHeld;
+        bool hands = UsingHands;
+        // 用手時沒有確認鍵:量測只靠 GuideExpansionRelay 的「手靜止 2 秒自動確認」
+        bool trigger = !hands && OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.RTouch);
+        // 按住 BlowMicDetector 的修飾鍵(左手食指扳機)時,X 是偵錯鍵,不重新校準;中指按鈕模式不校準;
+        // 用手時不提供(由引導流程重新量測)
+        bool recal = !hands && allowRecalibrate && !requireGripButtons && OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.LTouch) && !BlowMicDetector.ModifierHeld;
         if (recal) calibration.Restart();
 
         if (!ExpansionCalibration.IsDone)
@@ -337,7 +351,15 @@ public class ExpansionInput : MonoBehaviour
         gestureT = Combine(distanceT);
 
         // 中指按鈕模式:兩隻手都按著中指按鈕,手勢才算數;放開 = 0(衰退也會把它當成收手)
-        if (requireGripButtons)
+        if (hands)
+        {
+            // 用手:握拳取代中指按鈕(HandInput 的握拳判定,有遲滯)
+            var hi = HandInput.Instance;
+            fistsHeld = hi.left.valid && hi.right.valid && hi.left.isFist && hi.right.isFist;
+            gripsHeld = fistsHeld;
+            if (NeedHold && !fistsHeld) gestureT = 0f;
+        }
+        else if (requireGripButtons)
         {
             gripLeft = OVRInput.Get(OVRInput.Axis1D.PrimaryHandTrigger, OVRInput.Controller.LTouch);
             gripRight = OVRInput.Get(OVRInput.Axis1D.PrimaryHandTrigger, OVRInput.Controller.RTouch);
@@ -386,10 +408,10 @@ public class ExpansionInput : MonoBehaviour
 
         ApplyRigScale(scale);
 
-        Show((requireGripButtons ? (gripsHeld ? "GRIP ON" : "GRIP off") + "\n" : "")
+        Show((NeedHold ? (hands ? (fistsHeld ? "FIST ON" : "FIST off") : (gripsHeld ? "GRIP ON" : "GRIP off")) + "\n" : "")
             + "d " + distance.ToString("F2")
             + "\nx" + scale.ToString("F2")
-            + (requireGripButtons ? "  " + charge + (isStill ? "" : " MOVING") : "\neyes " + RenderedSeparation().ToString("F3"))
+            + (NeedHold ? "  " + charge + (isStill ? "" : " MOVING") : "\neyes " + RenderedSeparation().ToString("F3"))
             + ElbowStatus());
     }
 

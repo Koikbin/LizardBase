@@ -85,7 +85,8 @@ public class ExpansionCalibration : MonoBehaviour
         hint = "";
     }
 
-    public string Prompt => (step == 0 ? "Hands together" : "Hands apart") + "\nright trigger";
+    // 用手時沒有扳機,提示改成靜止確認(GuideExpansionRelay 自動確認)
+    public string Prompt => (step == 0 ? "Hands together" : "Hands apart") + (ExpansionInput.UsingHands ? "\nhold still" : "\nright trigger");
     public string Hint => hint;
 
     // 由 ExpansionInput 每幀呼叫(只有還沒校準完時)
