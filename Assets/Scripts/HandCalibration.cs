@@ -15,6 +15,8 @@ public class HandCalibration : MonoBehaviour
     public bool loadSaved = true;
     [Tooltip("校正時暫停這些元件(例如右搖桿轉向),避免搖桿同時做兩件事")]
     public Behaviour[] disableWhileCalibrating;
+    [Tooltip("打勾 = 用手(手部追蹤)時不理會 ≡。手部追蹤下左手系統手勢也會回報成 ≡,是暫停選單在用;這個校正只給手把用")]
+    public bool ignoreWhenUsingHands = true;
 
     const string Key = "HandCalib_";
     bool calibrating;
@@ -27,7 +29,9 @@ public class HandCalibration : MonoBehaviour
 
     void Update()
     {
-        if (OVRInput.GetDown(OVRInput.Button.Start))
+        bool usingHands = ignoreWhenUsingHands
+            && (OVRInput.GetActiveController() & (OVRInput.Controller.LTouch | OVRInput.Controller.RTouch)) == 0;
+        if (OVRInput.GetDown(OVRInput.Button.Start) && (!usingHands || calibrating))
         {
             calibrating = !calibrating;
             foreach (var b in disableWhileCalibrating) if (b != null) b.enabled = !calibrating;
