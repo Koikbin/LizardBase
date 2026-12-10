@@ -67043,7 +67043,8 @@ MonoBehaviour:
   fadeSeconds: 0.6
   holdDarkSeconds: 0.5
   maxWaitHeadTrackedSeconds: 3
-  disableOnTransition: []
+  disableOnTransition:
+  - {fileID: 1714048415}
   logEvents: 1
 --- !u!4 &1468633562
 Transform:
@@ -77220,6 +77221,84 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 7631610785301586130, guid: 5d6530e8e7c1a1742a7f04ffe87de166, type: 2}
+--- !u!1001 &1714048414
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: runner
+      value: 
+      objectReference: {fileID: 616079930399701973}
+    - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: useHologram
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: appearAtStep
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: relocateWhenMoving
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4541507850729997348, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_Name
+      value: "\u7B2C\u4E00\u95DC\u879E\u87FB(LabAntConveyor)"
+      objectReference: {fileID: 0}
+    - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+--- !u!1 &1714048415 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4541507850729997348, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+  m_PrefabInstance: {fileID: 1714048414}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1715274136
 GameObject:
   m_ObjectHideFlags: 0
@@ -492758,6 +492837,7 @@ SceneRoots:
   - {fileID: 1706882919}
   - {fileID: 1820013461}
   - {fileID: 1468633562}
+  - {fileID: 1714048414}
   - {fileID: 667216511}
   - {fileID: 1802829883}
   - {fileID: 5511852698862263100}
