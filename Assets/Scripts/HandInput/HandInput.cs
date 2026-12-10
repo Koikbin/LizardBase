@@ -67,6 +67,11 @@ public class HandInput : MonoBehaviour
     public float pullSpeedThreshold = 0.4f;
     [Tooltip("算一次之後,兩手速度都要降到門檻的這個比例以下才能再算下一次")]
     [Range(0f, 1f)] public float pullRearmRatio = 0.5f;
+    [Tooltip("打勾 = 有手抓著地面或牆(爬行中)時不算往後拉;放開後要等 Crawl Block Seconds 才會算")]
+    public bool blockPullWhileCrawling = true;
+    [Min(0f)] public float crawlBlockSeconds = 0.3f;
+    [Tooltip("留空 = 找場景裡第一個 LizardLocomotion")]
+    public LizardLocomotion locomotion;
     [Tooltip("速度平滑(秒)")]
     [Min(0f)] public float velocitySmoothSeconds = 0.05f;
 
@@ -91,6 +96,7 @@ public class HandInput : MonoBehaviour
         public Vector3 wrist, palm, indexTip;                   // 世界座標
         public Vector3 wristLocal, palmLocal, indexTipLocal;    // TrackingSpace(真實公尺)
         public Vector3 palmNormal;                              // 世界座標,掌心朝外的方向
+        public Quaternion palmRotation = Quaternion.identity;   // 手掌座標系(世界):前 = 手掌→中指根部,上 = 手背(和 ControllerHandProbe 量第一人稱手時的定義一樣)
         public float pinchStrength;
         public bool pinching;
         public bool pinchDown, pinchUp;                         // 這一幀開始 / 結束捏合
@@ -163,6 +169,7 @@ public class HandInput : MonoBehaviour
         if (rig == null) rig = FindFirstObjectByType<OVRCameraRig>();
         if (manager == null) manager = FindFirstObjectByType<OVRManager>();
         if (elbowTracker == null) elbowTracker = FindFirstObjectByType<ElbowTracker>();
+        if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
         if (rig != null && (leftHand == null || rightHand == null))
         {
             // 只要有 OVRSkeleton 的(Interaction SDK 的 OVRHandDataSource 沒有骨架,不能用)
@@ -221,6 +228,9 @@ public class HandInput : MonoBehaviour
         Transform tip = Bone(sk, OVRSkeleton.BoneId.XRHand_IndexTip);
         Transform indexProx = Bone(sk, OVRSkeleton.BoneId.XRHand_IndexProximal);
         Transform littleProx = Bone(sk, OVRSkeleton.BoneId.XRHand_LittleProximal);
+        Transform middleProx = Bone(sk, OVRSkeleton.BoneId.XRHand_MiddleProximal);
+        Transform indexMeta = Bone(sk, OVRSkeleton.BoneId.XRHand_IndexMetacarpal);
+        Transform littleMeta = Bone(sk, OVRSkeleton.BoneId.XRHand_LittleMetacarpal);
         d.valid = d.tracked && wrist != null && palm != null && tip != null;
 
         if (!d.valid)
@@ -247,6 +257,12 @@ public class HandInput : MonoBehaviour
             Vector3 n = Vector3.Cross(indexProx.position - d.wrist, littleProx.position - d.wrist);
             if (d.side == Side.Right) n = -n;
             if (n.sqrMagnitude > 1e-10f) d.palmNormal = n.normalized;
+        }
+        if (middleProx != null && indexMeta != null && littleMeta != null)
+        {
+            Vector3 fwd = middleProx.position - d.palm;
+            Vector3 up = Vector3.Cross(fwd, indexMeta.position - littleMeta.position) * (d.side == Side.Left ? 1f : -1f);
+            if (fwd.sqrMagnitude > 1e-10f && up.sqrMagnitude > 1e-10f) d.palmRotation = Quaternion.LookRotation(fwd, up);
         }
 
         // 往後速度(TrackingSpace 座標 = 真實公尺,身體被拉動不算)
@@ -325,12 +341,22 @@ public class HandInput : MonoBehaviour
 
     // ---------- 雙手往後拉 ----------
 
+    float lastCrawlTime = -10f;
+    public bool PullBlockedByCrawl { get; private set; }
+
     void UpdatePull()
     {
         bool both = left.valid && right.valid;
         PullSpeed = both ? Mathf.Min(left.backSpeed, right.backSpeed) : 0f;
         float maxSpeed = both ? Mathf.Max(left.backSpeed, right.backSpeed) : 0f;
-        if (PullArmed)
+        // 爬行中(手抓著地面或牆)不算:爬行一手一手拖,偶爾兩手同時往後也不能觸發舌頭拉動
+        if (locomotion != null && locomotion.isActiveAndEnabled && (locomotion.IsLeftGrabbing || locomotion.IsRightGrabbing)) lastCrawlTime = Time.time;
+        PullBlockedByCrawl = blockPullWhileCrawling && Time.time - lastCrawlTime < crawlBlockSeconds;
+        if (PullBlockedByCrawl)
+        {
+            if (both && PullSpeed > pullSpeedThreshold) PullArmed = false;   // 爬行中已經在拉的這一下不算,放慢後才重新算
+        }
+        else if (PullArmed)
         {
             if (both && PullSpeed > pullSpeedThreshold)
             {
@@ -412,7 +438,10 @@ public class HandInput : MonoBehaviour
         AppendHand("左", left);
         AppendHand("右", right);
         sb.Append("拉 ").Append(PullSpeed.ToString("F2")).Append(" m/s  次數 ").Append(PullCount)
-          .Append(PullArmed ? "" : " (等放慢)");
+          .Append(PullBlockedByCrawl ? " (爬行中不算)" : PullArmed ? "" : " (等放慢)");
+        if (locomotion != null)
+            sb.Append("\n抓地 ").Append(locomotion.IsLeftGrabbing ? "左" : "－").Append(locomotion.IsRightGrabbing ? "右" : "－")
+              .Append(locomotion.IsClimbing ? " 爬牆" : "").Append("  地面高 ").Append(locomotion.GroundHeight.ToString("F2"));
         debugText.text = sb.ToString();
     }
 
