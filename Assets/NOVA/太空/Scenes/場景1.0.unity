@@ -66998,6 +66998,68 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 6662737636846554519, guid: 5d6530e8e7c1a1742a7f04ffe87de166, type: 2}
+--- !u!1 &1468633560
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1468633562}
+  - component: {fileID: 1468633561}
+  m_Layer: 0
+  m_Name: "\u7B2C\u4E00\u95DC\u63DB\u95DC(\u5403\u6EFF\u879E\u87FB)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1468633561
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1468633560}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e16422aa18c9d9e4686415db8e1b1ce7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AntGoalTransition
+  goalCount: 5
+  runner: {fileID: 616079930399701973}
+  waitForStep: 3
+  minLineSeconds: 2
+  completeEvent: ant_goal_done
+  checkpoints: {fileID: 1802829885}
+  nextCheckpoint: "\u7B2C\u4E09\u95DC\u8D77\u9EDE"
+  spawnLift: 0.02
+  player: {fileID: 0}
+  locomotion: {fileID: 0}
+  tongue: {fileID: 0}
+  tonguePulls: []
+  stickTurn: {fileID: 0}
+  fadeSeconds: 0.6
+  holdDarkSeconds: 0.5
+  maxWaitHeadTrackedSeconds: 3
+  disableOnTransition: []
+  logEvents: 1
+--- !u!4 &1468633562
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1468633560}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1469302728
 GameObject:
   m_ObjectHideFlags: 0
@@ -80636,6 +80698,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2051269282863346564, guid: 135221be90fdaf44497c12309c70c05e, type: 3}
   m_PrefabInstance: {fileID: 1802829883}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1802829885 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3318430921868293390, guid: 135221be90fdaf44497c12309c70c05e, type: 3}
+  m_PrefabInstance: {fileID: 1802829883}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de793c1dddcd9274f9d5247cd5349058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LevelCheckpoints
 --- !u!1 &1804374081
 GameObject:
   m_ObjectHideFlags: 0
@@ -492684,6 +492757,7 @@ SceneRoots:
   - {fileID: 762823260}
   - {fileID: 1706882919}
   - {fileID: 1820013461}
+  - {fileID: 1468633562}
   - {fileID: 667216511}
   - {fileID: 1802829883}
   - {fileID: 5511852698862263100}

@@ -29,6 +29,20 @@ public class LevelCheckpoints : MonoBehaviour
 
     int currentIndex = -1;
     public string CurrentName => currentIndex >= 0 && currentIndex < checkpoints.Count ? checkpoints[currentIndex].name : null;
+    public int CurrentIndex => currentIndex;
+
+    public Checkpoint Find(string checkpointName) => checkpoints.Find(c => c != null && c.name == checkpointName);
+
+    // 由外部(例如吃滿螞蟻換關)把「目前這一關」設成某個起點,之後「回到這一關開頭」會回到那裡
+    public bool SetCurrent(string checkpointName)
+    {
+        int i = checkpoints.FindIndex(c => c != null && c.name == checkpointName);
+        if (i < 0) { Debug.LogWarning($"[Guide] 找不到關卡起點「{checkpointName}」", this); return false; }
+        currentIndex = i;
+        GameProgress.CurrentCheckpoint = CurrentName;
+        Debug.Log($"[Guide] 目前這一關設為「{CurrentName}」");
+        return true;
+    }
 
     void Awake()
     {
