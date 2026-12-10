@@ -113,6 +113,65 @@ public static class HandProbeBuilder
         hud.font = font;
         hud.markers = markers;
 
+        // 吹氣延遲:麥克風偵測(偵測數值和場景1 / 實驗室一樣)+ 舌頭(TongueTrigger,MicOnly)+ 閃光方塊
+        var mic = new GameObject("BlowMicDetector").AddComponent<BlowMicDetector>();
+        mic.requestedSampleRate = 48000;
+        mic.absThresholdDb = -55f;
+        mic.marginDb = 15f;
+        mic.tonalThresholdDb = 28f;
+        mic.tonalWindowSeconds = 0.15f;
+        mic.onsetSeconds = 0.1f;
+        mic.levelAttackSeconds = 0.05f;
+        mic.showHud = false;
+        mic.writeLog = false;
+        mic.saveWav = false;
+
+        var pivot = new GameObject("TonguePivot").transform;
+        pivot.SetParent(rig.centerEyeAnchor, false);
+        pivot.localPosition = new Vector3(0f, -0.06f, 0.06f);
+        var tongueCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        tongueCube.name = "Tongue";
+        Object.DestroyImmediate(tongueCube.GetComponent<Collider>());
+        tongueCube.transform.SetParent(pivot, false);
+        tongueCube.transform.localScale = new Vector3(0.015f, 0.006f, 0.001f);
+        var tm = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = new Color(0.9f, 0.35f, 0.45f) };
+        AssetDatabase.CreateAsset(tm, "Assets/HandProbe/HandProbeTongue.mat");
+        tongueCube.GetComponent<Renderer>().sharedMaterial = tm;
+        var tip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        tip.name = "Tip";
+        Object.DestroyImmediate(tip.GetComponent<Collider>());
+        tip.transform.SetParent(pivot, false);
+        tip.transform.localScale = Vector3.one * 0.02f;
+        tip.GetComponent<Renderer>().sharedMaterial = tm;
+        var tongue = pivot.gameObject.AddComponent<TongueTrigger>();
+        tongue.tongue = tongueCube.transform;
+        tongue.tip = tip.transform;
+        tongue.useDepth = true;                       // useDepth 打開才看麥克風
+        tongue.lengthSource = TongueTrigger.LengthSource.MicOnly;
+        tongue.micInput = mic;
+        tongue.triggerAlsoWorks = false;              // 只量吹氣
+        tongue.allowDepthToggle = false;
+        tongue.showDepthState = false;
+        tongue.maxLength = 0.35f;                     // 公尺(TonguePivot 在頭底下,縮放 1)
+        tongue.smoothing = 12f;                       // 和遊戲一樣
+
+        // 閃光方塊:舌頭到 10% 的那一幀亮起(慢動作影片對時用),放在視野右下
+        var flash = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        flash.name = "延遲閃光";
+        Object.DestroyImmediate(flash.GetComponent<Collider>());
+        flash.transform.SetParent(rig.centerEyeAnchor, false);
+        flash.transform.localPosition = new Vector3(0.12f, -0.1f, 0.5f);
+        flash.transform.localScale = Vector3.one * 0.08f;
+        var fm = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.white };
+        AssetDatabase.CreateAsset(fm, "Assets/HandProbe/HandProbeFlash.mat");
+        flash.GetComponent<Renderer>().sharedMaterial = fm;
+
+        var latency = probeGo.AddComponent<BlowLatencyProbe>();
+        latency.mic = mic;
+        latency.tongue = tongue;
+        latency.flash = flash.GetComponent<Renderer>();
+        hud.latency = latency;
+
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("[HandProbe] 場景建立完成 " + ScenePath);

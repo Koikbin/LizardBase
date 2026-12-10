@@ -5,10 +5,11 @@ using UnityEngine;
 
 // HandTrackingProbe 的面板:數據文字 + 用食指戳的按鈕(手部追蹤時沒有手把,所以用戳的)。
 // 面板固定在世界座標(戳的時候才不會跟著頭晃),開始時和按「重設面板」時擺到頭前方。
-// Editor 測試用鍵盤:W = Wide Motion Mode、R = 錄製、1~6 = 標記 a~f、0 = 清除標記、P = 往後拉次數歸零、C = 重設面板。
+// Editor 測試用鍵盤:W = Wide Motion Mode、R = 錄製、1~6 = 標記 a~f、0 = 清除標記、P = 往後拉次數歸零、C = 重設面板、L = 吹氣延遲量測開關。
 public class HandProbeHud : MonoBehaviour
 {
     public HandProbe probe;
+    public BlowLatencyProbe latency;
     public TMP_FontAsset font;
 
     [Header("擺放(公尺)")]
@@ -50,6 +51,7 @@ public class HandProbeHud : MonoBehaviour
     void Start()
     {
         if (probe == null) probe = FindFirstObjectByType<HandProbe>();
+        if (latency == null) latency = FindFirstObjectByType<BlowLatencyProbe>();
         BuildPanel();
     }
 
@@ -75,7 +77,7 @@ public class HandProbeHud : MonoBehaviour
         if (font != null) text.font = font;
 
         btnMat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-        string[] row1 = { "wmm", "rec", "pull0", "thr-", "thr+", "place" };
+        string[] row1 = { "wmm", "rec", "pull0", "thr-", "thr+", "lat", "place" };
         string[] row2 = { "a", "b", "c", "d", "e", "f", "-" };
         for (int i = 0; i < row1.Length; i++) AddButton(row1[i], new Vector3(-0.255f + i * 0.085f, -0.03f, 0f));
         for (int i = 0; i < row2.Length; i++) AddButton(row2[i], new Vector3(-0.255f + i * 0.085f, -0.105f, 0f));
@@ -149,6 +151,7 @@ public class HandProbeHud : MonoBehaviour
         if (kb.rKey.wasPressedThisFrame) Press("rec");
         if (kb.pKey.wasPressedThisFrame) Press("pull0");
         if (kb.cKey.wasPressedThisFrame) Press("place");
+        if (kb.lKey.wasPressedThisFrame) Press("lat");
         if (kb.digit0Key.wasPressedThisFrame) Press("-");
         if (kb.digit1Key.wasPressedThisFrame) Press("a");
         if (kb.digit2Key.wasPressedThisFrame) Press("b");
@@ -194,6 +197,7 @@ public class HandProbeHud : MonoBehaviour
             case "thr-": probe.pullSpeedThreshold = Mathf.Max(0.05f, probe.pullSpeedThreshold - 0.05f); break;
             case "thr+": probe.pullSpeedThreshold += 0.05f; break;
             case "place": Place(); break;
+            case "lat": if (latency != null) latency.measure = !latency.measure; break;
             case "-": probe.marker = ""; break;
             default: probe.marker = id; probe.ResetPullCount(); Debug.Log("[HandProbe] 標記 " + id); break;
         }
@@ -212,6 +216,7 @@ public class HandProbeHud : MonoBehaviour
                 case "pull0": label = "次數歸零"; break;
                 case "thr-": label = "門檻-"; break;
                 case "thr+": label = "門檻+"; break;
+                case "lat": label = latency != null && latency.measure ? "延遲 開" : "延遲 關"; if (latency != null && latency.measure) c = On; break;
                 case "place": label = "重設面板"; break;
                 case "-": label = "清標記"; break;
                 default: label = b.id; if (probe.marker == b.id) c = On; break;
@@ -233,6 +238,7 @@ public class HandProbeHud : MonoBehaviour
         Hand("右", probe.right);
         sb.Append($"上半身 權限{(probe.BodyPermission ? "有" : "無")} {(probe.BodyRunning ? "運作中" : "沒在跑")} 信心 {probe.BodyConfidence:F2} {probe.BodyCalibration}");
         sb.Append($"  High 精度{(probe.FidelityRequestOk ? "OK" : "?")}\n");
+        if (latency != null && latency.measure) sb.Append(latency.Summary);
         text.text = sb.ToString();
     }
 
