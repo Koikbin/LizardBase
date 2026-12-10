@@ -84,7 +84,7 @@ public class TonguePull : MonoBehaviour
     [Tooltip("身體速度 = 往後拉的速度 × 這個倍數(真實公尺/秒)")]
     public float handPullGain = 2.5f;
     [Tooltip("身體速度上限(真實公尺/秒)")]
-    public float handPullMaxSpeed = 3f;
+    public float handPullMaxSpeed = 1.5f;
     [Tooltip("速度平滑時間(秒):越大越滑順、反應越慢")]
     public float handPullSmoothing = 0.1f;
 
