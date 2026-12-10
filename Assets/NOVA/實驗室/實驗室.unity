@@ -6784,7 +6784,7 @@ PrefabInstance:
       objectReference: {fileID: 1823779645}
     - target: {fileID: 4052602351669955263, guid: 3f06f7c1dc62d8047b00feb8d9f06adc, type: 3}
       propertyPath: holdSeconds
-      value: 0.8
+      value: 0.75
       objectReference: {fileID: 0}
     - target: {fileID: 4122378344095335602, guid: 3f06f7c1dc62d8047b00feb8d9f06adc, type: 3}
       propertyPath: m_Name
