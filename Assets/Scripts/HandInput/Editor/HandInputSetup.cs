@@ -76,6 +76,70 @@ public static class HandInputSetup
         return sb.ToString();
     }
 
+    // ---------- 階段 1:蜥蜴手對到手掌、地面校準按鈕 ----------
+
+    [MenuItem("Tools/手部輸入/設定目前場景:蜥蜴手與地面校準按鈕(階段 1)")]
+    public static void SetupStage1Menu()
+    {
+        var report = SetupStage1();
+        Debug.Log(report);
+        EditorUtility.DisplayDialog("手部輸入", report, "好");
+    }
+
+    // calibrationShowMode:實驗室 = 引導在等 ground_calibrated 的那一步;場景 1 = 還沒校準過就顯示
+    public static string SetupStage1()
+    {
+        var scene = EditorSceneManager.GetActiveScene();
+        var sb = new System.Text.StringBuilder($"[HandInputSetup 階段 1] {scene.name}\n");
+        var rig = Object.FindFirstObjectByType<OVRCameraRig>(FindObjectsInactive.Include);
+        if (rig == null) return sb.Append("找不到 OVRCameraRig").ToString();
+
+        foreach (var pair in new[] { (rig.leftHandAnchor, "FP_Hand_L", HandInput.Side.Left), (rig.rightHandAnchor, "FP_Hand_R", HandInput.Side.Right) })
+        {
+            var t = pair.Item1 != null ? pair.Item1.Find(pair.Item2) : null;
+            if (t == null) { sb.Append($"找不到 {pair.Item2}\n"); continue; }
+            var pose = t.GetComponent<LizardHandPose>();
+            if (pose == null) pose = Undo.AddComponent<LizardHandPose>(t.gameObject);
+            Undo.RecordObject(pose, "手部輸入設定");
+            pose.side = pair.Item3;
+            EditorUtility.SetDirty(pose);
+            sb.Append($"{Path(t)}:LizardHandPose({pair.Item3}){(t.GetComponent<HandSurfaceStop>() != null ? ",配合 HandSurfaceStop" : "")}\n");
+        }
+
+        var btn = Object.FindFirstObjectByType<GroundCalibrationButton>(FindObjectsInactive.Include);
+        if (btn == null)
+        {
+            // 主要的引導(有台詞資料、啟用中的那個;場景 1 還有天敵、沼澤的 GuideRunner)
+            GuideRunner runner = null;
+            var reminder = Object.FindFirstObjectByType<GuideGroundReminder>(FindObjectsInactive.Include);
+            if (reminder != null) runner = reminder.runner;
+            if (runner == null)
+                foreach (var r in Object.FindObjectsByType<GuideRunner>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                    if (r.script != null && (runner == null || r.name.StartsWith("AIGuide"))) runner = r;
+            var go = new GameObject("地面校準按鈕(伸手碰)");
+            Undo.RegisterCreatedObjectUndo(go, "手部輸入設定");
+            if (runner != null) go.transform.SetParent(runner.transform, false);
+            btn = go.AddComponent<GroundCalibrationButton>();
+            btn.runner = runner;
+            bool isLab = scene.path.Contains("實驗室");
+            btn.showMode = isLab ? GroundCalibrationButton.ShowMode.DuringCalibrationStep : GroundCalibrationButton.ShowMode.UntilCalibrated;
+            if (!isLab) { btn.sideMeters = -0.25f; btn.belowEyeMeters = 0.35f; }   // 場景 1:放左前方,不擋正前方
+            sb.Append($"新增 地面校準按鈕({btn.showMode}){(runner != null ? $" 在 {Path(runner.transform)} 底下" : "")}\n");
+        }
+        else sb.Append($"已經有地面校準按鈕:{Path(btn.transform)}\n");
+
+        foreach (var r in Object.FindObjectsByType<GuideGroundReminder>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            Undo.RecordObject(r, "手部輸入設定");
+            r.reminder = "一隻手放在要爬行的高度，另一隻手碰「校準地面」";
+            EditorUtility.SetDirty(r);
+            sb.Append($"{Path(r.transform)}:提醒文字改成「{r.reminder}」\n");
+        }
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        return sb.ToString();
+    }
+
     static OVRHand FindHand(OVRCameraRig rig, OVRPlugin.Hand side)
     {
         foreach (var h in rig.GetComponentsInChildren<OVRHand>(true))

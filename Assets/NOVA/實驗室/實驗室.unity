@@ -916,6 +916,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 187946349}
+  - component: {fileID: 187946350}
   m_Layer: 2
   m_Name: FP_Hand_L
   m_TagString: Untagged
@@ -939,6 +940,22 @@ Transform:
   - {fileID: 1336968306}
   m_Father: {fileID: 1911769347}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &187946350
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 187946348}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f132b6820c805d49b579b5139c938a0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LizardHandPose
+  side: 0
+  handModeOffset: {x: 0, y: 0, z: 0}
+  handModeEuler: {x: 0, y: 0, z: 0}
+  hideWhenNotTracked: 1
 --- !u!1 &194628650
 GameObject:
   m_ObjectHideFlags: 0
@@ -2375,6 +2392,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400630507}
+  - component: {fileID: 400630508}
   m_Layer: 2
   m_Name: FP_Hand_R
   m_TagString: Untagged
@@ -2398,6 +2416,22 @@ Transform:
   - {fileID: 1523539175}
   m_Father: {fileID: 1911769345}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &400630508
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 400630506}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f132b6820c805d49b579b5139c938a0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LizardHandPose
+  side: 1
+  handModeOffset: {x: 0, y: 0, z: 0}
+  handModeEuler: {x: 0, y: 0, z: 0}
+  hideWhenNotTracked: 1
 --- !u!1 &408966911
 GameObject:
   m_ObjectHideFlags: 0
@@ -6035,6 +6069,9 @@ MonoBehaviour:
   pinchOffThreshold: 0.5
   pullSpeedThreshold: 0.4
   pullRearmRatio: 0.5
+  blockPullWhileCrawling: 1
+  crawlBlockSeconds: 0.3
+  locomotion: {fileID: 0}
   velocitySmoothSeconds: 0.05
   requestHighBodyFidelity: 1
   showDebugPanel: 1
@@ -10898,6 +10935,61 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1087518057}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1682069383
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1682069384}
+  - component: {fileID: 1682069385}
+  m_Layer: 0
+  m_Name: "\u5730\u9762\u6821\u6E96\u6309\u9215(\u4F38\u624B\u78B0)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1682069384
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1682069383}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6955993027717456157}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1682069385
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1682069383}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1773a57e22ff9c04f9fd9069a6546202, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GroundCalibrationButton
+  locomotion: {fileID: 0}
+  runner: {fileID: 0}
+  showMode: 0
+  calibratedEvent: ground_calibrated
+  appearDelay: 1
+  label: "\u6821\u6E96\u5730\u9762"
+  pressEvent: ground_calibrate_press
+  forwardMeters: 0.4
+  belowEyeMeters: 0.3
+  sideMeters: 0
+  sizeMeters: {x: 0.16, y: 0.07}
 --- !u!1 &1689077040
 GameObject:
   m_ObjectHideFlags: 0
@@ -11855,6 +11947,16 @@ MonoBehaviour:
   dragStartDistance: 0.02
   gravity: -9.8
   climbWithoutGrip: 1
+  useHandTracking: 1
+  groundGrabMargin: 0.04
+  groundReleaseMargin: 0.07
+  requirePalmDownWithHands: 0
+  steerByHead: 1
+  glideSeconds: 0.35
+  maxGlideSpeed: 1.5
+  glideVelocitySmoothing: 0.08
+  climbGripWithFist: 1
+  lostTrackingHoldSeconds: 0.5
   requirePalmDown: 1
   palmDownMaxAngle: 60
   palmDownHysteresis: 10
@@ -15600,7 +15702,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 3838418443683715894, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1682069384}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
 --- !u!114 &6955993027717456156 stripped
@@ -15614,6 +15719,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6eec8de11cffb924187f9aab01cf9563, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuideRunner
+--- !u!4 &6955993027717456157 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3838418443683715894, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
+  m_PrefabInstance: {fileID: 6955993027717456155}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &7374525712771308749
 Transform:
   m_ObjectHideFlags: 0

@@ -25066,6 +25066,7 @@ MonoBehaviour:
   sizeMeters: {x: 0.14, y: 0.07}
   touchRadiusMeters: 0.07
   tipForwardMeters: 0.05
+  useHandTrackingFingertip: 1
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
@@ -55110,6 +55111,7 @@ MonoBehaviour:
   sizeMeters: {x: 0.14, y: 0.07}
   touchRadiusMeters: 0.07
   tipForwardMeters: 0.05
+  useHandTrackingFingertip: 1
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
@@ -59148,6 +59150,9 @@ MonoBehaviour:
   pinchOffThreshold: 0.5
   pullSpeedThreshold: 0.4
   pullRearmRatio: 0.5
+  blockPullWhileCrawling: 1
+  crawlBlockSeconds: 0.3
+  locomotion: {fileID: 0}
   velocitySmoothSeconds: 0.05
   requestHighBodyFidelity: 1
   showDebugPanel: 1
@@ -60752,6 +60757,16 @@ MonoBehaviour:
   dragStartDistance: 0.02
   gravity: -9.8
   climbWithoutGrip: 1
+  useHandTracking: 1
+  groundGrabMargin: 0.04
+  groundReleaseMargin: 0.07
+  requirePalmDownWithHands: 0
+  steerByHead: 1
+  glideSeconds: 0.35
+  maxGlideSpeed: 1.5
+  glideVelocitySmoothing: 0.08
+  climbGripWithFist: 1
+  lostTrackingHoldSeconds: 0.5
   requirePalmDown: 1
   palmDownMaxAngle: 60
   palmDownHysteresis: 10
@@ -62950,6 +62965,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1519586711}
   - component: {fileID: 1519586712}
+  - component: {fileID: 1519586713}
   m_Layer: 2
   m_Name: FP_Hand_L
   m_TagString: Untagged
@@ -62992,6 +63008,22 @@ MonoBehaviour:
     m_Bits: 4294967291
   surfaceOffset: 0.03
   smoothTime: 0.03
+--- !u!114 &1519586713
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1519586710}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f132b6820c805d49b579b5139c938a0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LizardHandPose
+  side: 0
+  handModeOffset: {x: 0, y: 0, z: 0}
+  handModeEuler: {x: 0, y: 0, z: 0}
+  hideWhenNotTracked: 1
 --- !u!1 &1520069430
 GameObject:
   m_ObjectHideFlags: 0
@@ -68609,6 +68641,61 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 8242066824462129752, guid: 5d6530e8e7c1a1742a7f04ffe87de166, type: 2}
+--- !u!1 &1677736427
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1677736428}
+  - component: {fileID: 1677736429}
+  m_Layer: 0
+  m_Name: "\u5730\u9762\u6821\u6E96\u6309\u9215(\u4F38\u624B\u78B0)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1677736428
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1677736427}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 616079930399701975}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1677736429
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1677736427}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1773a57e22ff9c04f9fd9069a6546202, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GroundCalibrationButton
+  locomotion: {fileID: 0}
+  runner: {fileID: 616079930399701973}
+  showMode: 1
+  calibratedEvent: ground_calibrated
+  appearDelay: 1
+  label: "\u6821\u6E96\u5730\u9762"
+  pressEvent: ground_calibrate_press
+  forwardMeters: 0.4
+  belowEyeMeters: 0.35
+  sideMeters: -0.25
+  sizeMeters: {x: 0.16, y: 0.07}
 --- !u!1 &1679380680
 GameObject:
   m_ObjectHideFlags: 0
@@ -73248,6 +73335,10 @@ PrefabInstance:
       propertyPath: runner
       value: 
       objectReference: {fileID: 616079930399701973}
+    - target: {fileID: 2624858160189643594, guid: 135221be90fdaf44497c12309c70c05e, type: 3}
+      propertyPath: reminder
+      value: "\u4E00\u96BB\u624B\u653E\u5728\u8981\u722C\u884C\u7684\u9AD8\u5EA6\uFF0C\u53E6\u4E00\u96BB\u624B\u78B0\u300C\u6821\u6E96\u5730\u9762\u300D"
+      objectReference: {fileID: 0}
     - target: {fileID: 3318430921868293390, guid: 135221be90fdaf44497c12309c70c05e, type: 3}
       propertyPath: player
       value: 
@@ -81027,6 +81118,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1978026835}
   - component: {fileID: 1978026836}
+  - component: {fileID: 1978026837}
   m_Layer: 2
   m_Name: FP_Hand_R
   m_TagString: Untagged
@@ -81069,6 +81161,22 @@ MonoBehaviour:
     m_Bits: 4294967291
   surfaceOffset: 0.03
   smoothTime: 0.03
+--- !u!114 &1978026837
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1978026834}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f132b6820c805d49b579b5139c938a0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LizardHandPose
+  side: 1
+  handModeOffset: {x: 0, y: 0, z: 0}
+  handModeEuler: {x: 0, y: 0, z: 0}
+  hideWhenNotTracked: 1
 --- !u!1 &1979389686
 GameObject:
   m_ObjectHideFlags: 0
@@ -116893,7 +117001,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1677736428}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
 --- !u!114 &616079930399701973 stripped
@@ -116918,6 +117029,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d4a2b140f703e042bc2a3f4ee0e061d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuideSubtitle
+--- !u!4 &616079930399701975 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 48957176222392965, guid: 647b38a2401059d4a88afe03f14e52a7, type: 3}
+  m_PrefabInstance: {fileID: 616079930399701972}
+  m_PrefabAsset: {fileID: 0}
 --- !u!23 &616453018705253987
 MeshRenderer:
   m_ObjectHideFlags: 0
