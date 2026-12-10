@@ -42,3 +42,6 @@ Recordings/
 /Assets/_Recovery.meta
 /MicClips/
 /Recordings_1110/
+
+# 手部追蹤測試從頭盔拉回的 CSV
+HandProbeLogs/
