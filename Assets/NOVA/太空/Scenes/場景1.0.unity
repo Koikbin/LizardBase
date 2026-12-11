@@ -60765,9 +60765,14 @@ MonoBehaviour:
   requirePalmDownWithHands: 0
   steerByHead: 1
   enableHandSnapTurn: 1
+  handTurnMode: 0
+  turnDegreesPerMeter: 200
   snapTurnAngle: 30
-  snapTurnSpeed: 0.6
+  snapTurnSpeed: 0.4
+  turnEndSpeed: 0.15
   snapTurnSideRatio: 2
+  turnReturnMargin: 0.05
+  turnLockTimeout: 0
   snapTurnCooldown: 0.3
   invertSnapTurn: 0
   glideSeconds: 0.35
