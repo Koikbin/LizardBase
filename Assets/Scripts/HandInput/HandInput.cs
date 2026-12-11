@@ -442,7 +442,9 @@ public class HandInput : MonoBehaviour
           .Append(PullBlockedByCrawl ? " (爬行中不算)" : PullArmed ? "" : " (等放慢)");
         if (locomotion != null)
             sb.Append("\n抓地 ").Append(locomotion.IsLeftGrabbing ? "左" : "－").Append(locomotion.IsRightGrabbing ? "右" : "－")
-              .Append(locomotion.IsClimbing ? " 爬牆" : "").Append("  地面高 ").Append(locomotion.GroundHeight.ToString("F2"));
+              .Append(locomotion.IsClimbing ? " 爬牆" : "").Append("  地面高 ").Append(locomotion.GroundHeight.ToString("F2"))
+              .Append("  轉向 ").Append(!locomotion.HandSnapTurnEnabled ? "關"
+                  : Time.time - locomotion.LastSnapTurnTime < 1f ? (locomotion.LastSnapTurnDirection < 0 ? "←" : "→") : "－");
         debugText.text = sb.ToString();
     }
 

@@ -64,6 +64,18 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private bool requirePalmDownWithHands = false;
     [Tooltip("打勾 = 地面爬行時身體只往頭的前方走(手往後拖的量),左右的手部移動不算;轉向靠真的轉身")]
     [SerializeField] private bool steerByHead = true;
+    [Tooltip("用手:手抓著地面(低於虛擬地面)時往左或右橫撥 → 一次轉 Snap Turn Angle 度。拿手把時不影響")]
+    [SerializeField] private bool enableHandSnapTurn = true;
+    [Tooltip("一次轉幾度")]
+    [SerializeField] private float snapTurnAngle = 30f;
+    [Tooltip("橫向手速超過這個值(真實公尺/秒)才轉;降回這個值以下(或手離開地面)才能轉下一次")]
+    [SerializeField] private float snapTurnSpeed = 0.6f;
+    [Tooltip("橫向速度要大於「前後速度 × 這個比例」才算橫撥(也用來判斷這一撥不算爬行)")]
+    [SerializeField] private float snapTurnSideRatio = 2f;
+    [Tooltip("兩次轉向至少間隔幾秒(兩手同時撥只轉一次)")]
+    [SerializeField] private float snapTurnCooldown = 0.3f;
+    [Tooltip("不勾 = 抓住地面拖動世界:手往右撥 → 身體往左轉。勾選 = 反過來")]
+    [SerializeField] private bool invertSnapTurn = false;
     [Tooltip("放開地面後滑行多久(秒)才停下;0 = 不滑行")]
     [SerializeField] private float glideSeconds = 0.35f;
     [Tooltip("滑行速度上限(真實公尺/秒)")]
@@ -164,6 +176,7 @@ public class LizardLocomotion : MonoBehaviour
         public bool tracked = true;      // 用手時:這隻手有追蹤到(手把模式一律 true)
         public float lostSince = -10f;   // 用手時:開始追蹤不到的時間
         public Vector3 palmNormal;       // 用手時:掌心方向(HandInput)
+        public bool snapLatched;         // 用手轉向:這一撥已經轉過,要等放開地面或橫向速度降下來
     }
 
     private readonly Collider[] overlapResults = new Collider[16];
@@ -182,6 +195,11 @@ public class LizardLocomotion : MonoBehaviour
     /// 目前的地面高度(真實公尺,從真實地板算;用手時手掌低於這個 + 餘裕 = 抓地)
     public float GroundHeight => seated ? seatedGroundHeight : 0f;
     private bool handMode;
+    /// 用手轉向:是否啟用、最近一次轉的方向(-1 = 往左、+1 = 往右)和時間(偵錯面板用)
+    public bool HandSnapTurnEnabled => enableHandSnapTurn;
+    public int LastSnapTurnDirection { get; private set; }
+    public float LastSnapTurnTime { get; private set; } = -10f;
+    private TonguePull tonguePull;
     private Vector3 glideVelocity;   // 抓地時估計的身體速度(世界,水平)
     private Vector3 glideDirection;
     private float glideSpeed, glideStartSpeed;
@@ -521,6 +539,8 @@ public class LizardLocomotion : MonoBehaviour
 
         Vector3 leftMove = CalculateBodyMove(leftHand, deltaTime);
         Vector3 rightMove = CalculateBodyMove(rightHand, deltaTime);
+        UpdateSnapTurn(leftHand);
+        UpdateSnapTurn(rightHand);
 
         // 兩手都抓住時採用移動較多的那隻，這樣放著不動的手不會讓另一隻手的拉動減半
         Vector3 bodyMove = leftMove.sqrMagnitude >= rightMove.sqrMagnitude ? leftMove : rightMove;
@@ -918,6 +938,14 @@ public class LizardLocomotion : MonoBehaviour
         }
 
         move.y = 0f;
+        // 用手轉向:正在轉向的這一撥、或這一幀主要是左右撥 → 不移動身體,也不算往前爬
+        if (handMode && enableHandSnapTurn)
+        {
+            if (hand.snapLatched) return Vector3.zero;
+            Vector3 f = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
+            Vector3 r = Vector3.Cross(Vector3.up, f);
+            if (Mathf.Abs(Vector3.Dot(horizontal, r)) > Mathf.Abs(Vector3.Dot(horizontal, f)) * snapTurnSideRatio) return Vector3.zero;
+        }
         // 用手:只往頭的前方走,走多少 = 手往後拖的量(左右的手部移動不算,轉向靠真的轉身)
         if (handMode && steerByHead)
         {
@@ -935,10 +963,58 @@ public class LizardLocomotion : MonoBehaviour
         return move;
     }
 
+    // 用手轉向:手抓著地面、這一撥以左右為主、橫向手速超過門檻 → 一次轉 snapTurnAngle 度(繞頭的位置,不平滑)。
+    // 舌頭黏住(Holding/Locked)、暫停選單、爬牆時不轉。速度用 TrackingSpace 本地(真實公尺/秒),方向用頭的水平朝向。
+    private void UpdateSnapTurn(Hand hand)
+    {
+        bool groundGrab = hand.isGrabbing && !hand.onClimbable;
+        if (!handMode || !enableHandSnapTurn || !groundGrab || !hand.tracked)
+        {
+            hand.snapLatched = false;
+            return;
+        }
+
+        Vector3 f = cameraTransform.localRotation * Vector3.forward;
+        f.y = 0f;
+        if (f.sqrMagnitude < 1e-6f) return;
+        f.Normalize();
+        Vector3 r = new Vector3(f.z, 0f, -f.x);   // 頭的右方(TrackingSpace 本地)
+        float lateral = Vector3.Dot(hand.localVelocity, r);
+        float forward = Vector3.Dot(hand.localVelocity, f);
+
+        if (hand.snapLatched)
+        {
+            if (Mathf.Abs(lateral) < snapTurnSpeed) hand.snapLatched = false;
+            return;
+        }
+        if (Mathf.Abs(lateral) < snapTurnSpeed || Mathf.Abs(lateral) <= Mathf.Abs(forward) * snapTurnSideRatio) return;
+        if (Time.time - LastSnapTurnTime < snapTurnCooldown || GamePauseMenu.IsPaused) return;
+        if (tonguePull == null) tonguePull = FindFirstObjectByType<TonguePull>();
+        if (tonguePull != null && tonguePull.isActiveAndEnabled &&
+            (tonguePull.CurrentState == TonguePull.State.Holding || tonguePull.CurrentState == TonguePull.State.Locked)) return;
+
+        // 抓住地面拖動世界:手往右(lateral > 0)→ 身體往左轉(負角度)
+        float dir = lateral > 0f ? -1f : 1f;
+        if (invertSnapTurn) dir = -dir;
+        float angle = dir * snapTurnAngle;
+        trackingSpace.RotateAround(cameraTransform.position, Vector3.up, angle);
+        Physics.SyncTransforms();
+
+        hand.snapLatched = true;
+        // 手的世界位置跟著轉了,不能算成拉動;滑行也清掉
+        leftHand.hasPreviousPosition = false;
+        rightHand.hasPreviousPosition = false;
+        ResetGlide();
+        LastSnapTurnDirection = angle < 0f ? -1 : 1;
+        LastSnapTurnTime = Time.time;
+        if (logGrabEvents) Debug.Log($"[Loco] 用手轉向 {(angle < 0f ? "←" : "→")} {Mathf.Abs(angle):F0}°({hand.name} 橫向 {lateral:F2} m/s 前後 {forward:F2})");
+    }
+
     private void ResetHand(Hand hand)
     {
         if (hand == null) return;
 
+        hand.snapLatched = false;
         hand.hasPreviousPosition = false;
         hand.isGrabbing = false;
         hand.onClimbable = false;
