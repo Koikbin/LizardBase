@@ -66,10 +66,15 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private bool steerByHead = true;
     [Tooltip("用手:手抓著地面(低於虛擬地面)時往左或右橫撥 → 轉向。拿手把時不影響")]
     [SerializeField] private bool enableHandSnapTurn = true;
-    public enum HandTurnMode { Continuous, Snap }
-    [Tooltip("Continuous = 抓著地面往旁邊拖,手移多少就轉多少(連續滑動);Snap = 一撥一次轉 Snap Turn Angle 度")]
-    [SerializeField] private HandTurnMode handTurnMode = HandTurnMode.Continuous;
-    [Tooltip("連續:手橫向移動 1 公尺(真實)轉幾度。200 = 手移 30 公分轉 60°")]
+    public enum HandTurnMode { Continuous, Snap, Fist }
+    [Tooltip("Fist = 單手握拳往旁邊拉,手移多少轉多少,放開就停(任何高度,兩手同時握拳不轉);\n" +
+             "Continuous = 抓著地面往旁邊拖(轉完要手回起點才能再轉);Snap = 抓著地面一撥一次轉 Snap Turn Angle 度")]
+    [SerializeField] private HandTurnMode handTurnMode = HandTurnMode.Fist;
+    [Tooltip("握拳:握拳後手要先往旁邊移這麼多(真實公尺)才開始轉,握拳那一下的晃動不算")]
+    [SerializeField] private float fistTurnStartDistance = 0.02f;
+    [Tooltip("握拳:打勾 = 右手只能往右拉(身體往左轉)、左手只能往左拉(身體往右轉),往內拉不轉")]
+    [SerializeField] private bool fistTurnOutwardOnly = false;
+    [Tooltip("握拳/連續:手橫向移動 1 公尺(真實)轉幾度。200 = 手移 30 公分轉 60°")]
     [SerializeField] private float turnDegreesPerMeter = 200f;
     [Tooltip("Snap:一次轉幾度")]
     [SerializeField] private float snapTurnAngle = 30f;
@@ -197,6 +202,8 @@ public class LizardLocomotion : MonoBehaviour
         public float lockedAt;
         public Vector3 turnPrevLocal;
         public bool hasTurnPrev;
+        public bool fist;                // 用手時這隻手握拳(HandInput)
+        public float turnAccum;          // 握拳轉向:握拳後還沒開始轉前累積的橫向移動(真實公尺)
     }
     private enum TurnState { Idle, Turning, Locked }
 
@@ -358,6 +365,7 @@ public class LizardLocomotion : MonoBehaviour
     // 用手:手的位置 = 手掌中心;追蹤不到時不移動身體。回傳「握拳」(爬牆的 Grip)
     private bool ReadTrackedHand(Hand hand, HandInput.Hand d)
     {
+        hand.fist = d.valid && d.isFist;
         if (!d.valid)
         {
             if (hand.tracked) hand.lostSince = Time.time;
@@ -965,6 +973,8 @@ public class LizardLocomotion : MonoBehaviour
         if (handMode && enableHandSnapTurn)
         {
             if (hand.turnState == TurnState.Turning) return Vector3.zero;
+            // 握拳模式:握著拳的手是在轉向,不拖地爬行;張開手橫撥照常不轉、也不算爬行
+            if (handTurnMode == HandTurnMode.Fist && hand.fist) return Vector3.zero;
             Vector3 f = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
             Vector3 r = Vector3.Cross(Vector3.up, f);
             if (Mathf.Abs(Vector3.Dot(horizontal, r)) > Mathf.Abs(Vector3.Dot(horizontal, f)) * snapTurnSideRatio) return Vector3.zero;
@@ -1008,7 +1018,8 @@ public class LizardLocomotion : MonoBehaviour
         if (!hand.tracked || !hand.hasPreviousPosition)
         {
             hand.hasTurnPrev = false;
-            if (hand.turnState == TurnState.Turning) LockTurn(hand, "追蹤不到");
+            if (handTurnMode == HandTurnMode.Fist) EndFistTurn(hand, "追蹤不到");
+            else if (hand.turnState == TurnState.Turning) LockTurn(hand, "追蹤不到");
             return;
         }
 
@@ -1033,6 +1044,12 @@ public class LizardLocomotion : MonoBehaviour
         float lateral = latStep / dt;
         float forward = Vector3.Dot(delta, f) / dt;
         bool groundGrab = hand.isGrabbing && !hand.onClimbable;
+
+        if (handTurnMode == HandTurnMode.Fist)
+        {
+            UpdateFistTurn(hand, latStep);
+            return;
+        }
 
         switch (hand.turnState)
         {
@@ -1084,6 +1101,46 @@ public class LizardLocomotion : MonoBehaviour
             RotateView(TurnAngle(latStep * turnDegreesPerMeter));
             if (logGrabEvents) Debug.Log($"[Loco] {hand.name} 開始轉向 {(TurnAngle(hand.turnSign) < 0f ? "←" : "→")}(橫向 {lateral:F2} m/s 前後 {forward:F2})");
         }
+    }
+
+    // 握拳轉向:單手握拳(任何高度)往旁邊拉,手移多少轉多少(拖動空間:右手往右拉 → 身體往左轉),放開拳頭就停。
+    // 兩手同時握拳不轉(留給膨脹的握拳選項);手抓著牆時不轉;舌頭黏住、暫停時不轉。不需要回起點解鎖。
+    private void UpdateFistTurn(Hand hand, float latStep)
+    {
+        Hand other = hand == leftHand ? rightHand : leftHand;
+        bool blocked = GamePauseMenu.IsPaused || hand.onClimbable || (other != null && other.fist);
+        if (!blocked)
+        {
+            if (tonguePull == null) tonguePull = FindFirstObjectByType<TonguePull>();
+            blocked = tonguePull != null && tonguePull.isActiveAndEnabled &&
+                      (tonguePull.CurrentState == TonguePull.State.Holding || tonguePull.CurrentState == TonguePull.State.Locked);
+        }
+        if (!hand.fist || blocked)
+        {
+            EndFistTurn(hand, !hand.fist ? "放開拳頭" : "暫停/舌頭/兩手握拳/爬牆");
+            return;
+        }
+        // 只能往外拉:右手往右(+)、左手往左(-)
+        if (fistTurnOutwardOnly && latStep * hand.side < 0f) latStep = 0f;
+
+        if (hand.turnState != TurnState.Turning)
+        {
+            if (other != null && other.turnState == TurnState.Turning) return;
+            hand.turnAccum += latStep;
+            if (Mathf.Abs(hand.turnAccum) < fistTurnStartDistance) return;
+            hand.turnState = TurnState.Turning;
+            if (logGrabEvents) Debug.Log($"[Loco] {hand.name} 握拳轉向開始 {(TurnAngle(hand.turnAccum) < 0f ? "←" : "→")}");
+            RotateView(TurnAngle(hand.turnAccum * turnDegreesPerMeter));
+            return;
+        }
+        RotateView(TurnAngle(latStep * turnDegreesPerMeter));
+    }
+
+    private void EndFistTurn(Hand hand, string why)
+    {
+        if (hand.turnState == TurnState.Turning && logGrabEvents) Debug.Log($"[Loco] {hand.name} 握拳轉向結束({why})");
+        hand.turnState = TurnState.Idle;
+        hand.turnAccum = 0f;
     }
 
     // 手往右(正)→ 身體往左轉(負角度);invertSnapTurn 反過來
