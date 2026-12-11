@@ -12089,7 +12089,9 @@ MonoBehaviour:
   requirePalmDownWithHands: 0
   steerByHead: 1
   enableHandSnapTurn: 1
-  handTurnMode: 0
+  handTurnMode: 2
+  fistTurnStartDistance: 0.02
+  fistTurnOutwardOnly: 0
   turnDegreesPerMeter: 200
   snapTurnAngle: 30
   snapTurnSpeed: 0.4
