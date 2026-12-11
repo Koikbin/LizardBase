@@ -49,6 +49,16 @@ public class GuideExpansionRelay : MonoBehaviour
     [Tooltip("用手時:單一幀手速超過這個值(實際公尺/秒)當成追蹤跳動,不算進速度")]
     [Min(0.1f)] public float handsGlitchSpeedMeters = 2f;
 
+    [Header("雙手併攏但手肘沒併攏(calib_elbows_open)")]
+    [Tooltip("併攏階段:雙手距離已經夠近、手肘角度卻超過上限,持續一下就發 calib_elbows_open(字幕「手肘也要併攏」)")]
+    public bool elbowOnlyHint = true;
+    [Tooltip("併攏階段開始後幾秒才提示(讓玩家先看字擺姿勢)")]
+    [Min(0f)] public float elbowOnlyHintAfterSeconds = 2f;
+    [Tooltip("雙手併攏、手肘張著要持續幾秒才提示")]
+    [Min(0f)] public float elbowOnlyHintHoldSeconds = 0.8f;
+    [Tooltip("還沒改正時,每隔幾秒再提示一次")]
+    [Min(1f)] public float elbowOnlyHintRepeat = 5f;
+
     [Header("提示時機")]
     [Tooltip("每個階段(併攏 / 張開)開始後幾秒內不發 calib_moving / calib_not_posed,讓玩家有時間看字和擺姿勢")]
     [Min(0f)] public float graceSeconds = 4f;
@@ -99,6 +109,7 @@ public class GuideExpansionRelay : MonoBehaviour
     bool showingHold;
     float nextStateLogAt;
     float notPosedTime, movingTime;   // 用手:姿勢跑掉 / 手在動 持續了多久
+    float elbowOnlyTime, nextElbowOnlyHintAt;
 
     static bool UsingHands => HandInput.Instance != null && HandInput.Instance.UsingHands;
 
@@ -195,6 +206,7 @@ public class GuideExpansionRelay : MonoBehaviour
         phaseStartAt = Time.time;
         nextNotPosedAt = Time.time + graceSeconds;
         nextMovingAt = Mathf.Max(nextMovingAt, Time.time + graceSeconds);
+        elbowOnlyTime = 0f;
         ShowHold(false, 0f);
     }
 
@@ -222,6 +234,16 @@ public class GuideExpansionRelay : MonoBehaviour
             bool elbowsOk = !expansion.ElbowReady || expansion.elbow.Angle <= maxElbow;
             posed = handsOk && elbowsOk;
             notPosedEvent = !handsOk ? "calib_hands_apart" : "calib_elbows_open";
+
+            // 雙手已經併攏、手肘還張著 → 直接提示「手肘也要併攏」(不等 Grace / Not Posed Repeat;原本的提示被手動、追蹤跳動一直往後延)
+            elbowOnlyTime = handsOk && !elbowsOk ? elbowOnlyTime + Time.deltaTime : 0f;
+            if (elbowOnlyHint && Time.time - phaseStartAt >= elbowOnlyHintAfterSeconds &&
+                elbowOnlyTime >= elbowOnlyHintHoldSeconds && Time.time >= nextElbowOnlyHintAt)
+            {
+                nextElbowOnlyHintAt = Time.time + elbowOnlyHintRepeat;
+                Debug.Log($"[Guide] 量測:雙手併攏了但手肘張著(手肘 {expansion.elbow.Angle:F0}° 上限 {maxElbow:F0}°)");
+                GuideEvents.Raise("calib_elbows_open");
+            }
         }
         else
         {
