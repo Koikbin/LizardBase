@@ -15304,6 +15304,8 @@ MonoBehaviour:
   gripLeft: 0
   gripRight: 0
   gripsHeld: 0
+  requireFistWithHands: 0
+  fistsHeld: 0
   allowRecalibrate: 0
   useElbow: 1
   requireElbow: 1
@@ -60762,6 +60764,12 @@ MonoBehaviour:
   groundReleaseMargin: 0.07
   requirePalmDownWithHands: 0
   steerByHead: 1
+  enableHandSnapTurn: 1
+  snapTurnAngle: 30
+  snapTurnSpeed: 0.6
+  snapTurnSideRatio: 2
+  snapTurnCooldown: 0.3
+  invertSnapTurn: 0
   glideSeconds: 0.35
   maxGlideSpeed: 1.5
   glideVelocitySmoothing: 0.08
@@ -82544,6 +82552,7 @@ MonoBehaviour:
   flushInterval: 2
   saveWav: 1
   logMarkers: 0
+  editorSpaceKeyBlow: 1
 --- !u!4 &2010783760
 Transform:
   m_ObjectHideFlags: 0
