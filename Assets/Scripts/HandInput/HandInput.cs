@@ -119,6 +119,8 @@ public class HandInput : MonoBehaviour
 
     public bool UsingControllers { get; private set; }
     public bool UsingHands { get; private set; }
+    bool stickyHands, wasNone;
+    int noneCount;   // 用手模式中兩手同時追蹤不到的次數(偵錯面板)
     public bool WideMotionMode => manager != null && manager.wideMotionModeHandPosesEnabled;
     public bool BodyRunning => elbowTracker != null && elbowTracker.started;
     public bool BodyFidelityRequested { get; private set; }
@@ -190,7 +192,14 @@ public class HandInput : MonoBehaviour
     {
         var active = OVRInput.GetActiveController();
         UsingControllers = (active & (OVRInput.Controller.LTouch | OVRInput.Controller.RTouch)) != 0;
-        UsingHands = !UsingControllers && (active & (OVRInput.Controller.LHand | OVRInput.Controller.RHand)) != 0;
+        // 兩隻手都追蹤不到時 active 會短暫變成 None(手放低、出視野、Link 上很常見):
+        // 不要因此跳出用手模式(爬行、轉向的狀態會全部重設),一直維持到真的拿起手把
+        bool handsNow = (active & (OVRInput.Controller.LHand | OVRInput.Controller.RHand)) != 0;
+        if (UsingControllers) stickyHands = false;
+        else if (handsNow) stickyHands = true;
+        UsingHands = !UsingControllers && (handsNow || stickyHands);
+        if (!handsNow && UsingHands && !wasNone) noneCount++;
+        wasNone = !handsNow && UsingHands;
         if (logEvents)
         {
             string a = active.ToString();
@@ -433,6 +442,7 @@ public class HandInput : MonoBehaviour
 
         sb.Clear();
         sb.Append("<b>HandInput</b>  ").Append(UsingControllers ? "手把" : UsingHands ? "手" : "-")
+          .Append(UsingHands ? "  兩手都丟 " + noneCount + "次" + (wasNone ? "(現在)" : "") : "")
           .Append("  WMM ").Append(WideMotionMode ? "開" : "關")
           .Append("  身體 ").Append(BodyRunning ? "跑" : "停")
           .Append(BodyFidelityRequested ? (BodyFidelityRequestOk ? " High" : " High失敗") : "").Append('\n');
