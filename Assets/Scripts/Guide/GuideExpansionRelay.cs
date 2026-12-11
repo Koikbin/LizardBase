@@ -39,6 +39,16 @@ public class GuideExpansionRelay : MonoBehaviour
     [Tooltip("併攏時手肘角度(上臂和身體的夾角)要小於這個值才算夾緊;手肘追蹤無效時不檢查")]
     public float closedMaxElbowAngle = 25f;
 
+    [Header("用手時(手部追蹤比手把抖;拿手把時照上面的值)")]
+    [Tooltip("用手時:兩隻手低於這個速度(實際公尺/秒)才算靜止")]
+    [Min(0.001f)] public float stillSpeedMetersHands = 0.12f;
+    [Tooltip("用手時:併攏的手肘角度上限(兩手較小的那個)。2026-12-12 Link 實測雙手併攏時常在 30~43°")]
+    public float closedMaxElbowAngleHands = 30f;
+    [Tooltip("用手時:姿勢跑掉或手在動要持續超過這麼久(秒)才重新計時;雙手碰在一起時追蹤偶爾跳一下不算")]
+    [Min(0f)] public float handsGlitchTolerance = 0.25f;
+    [Tooltip("用手時:單一幀手速超過這個值(實際公尺/秒)當成追蹤跳動,不算進速度")]
+    [Min(0.1f)] public float handsGlitchSpeedMeters = 2f;
+
     [Header("提示時機")]
     [Tooltip("每個階段(併攏 / 張開)開始後幾秒內不發 calib_moving / calib_not_posed,讓玩家有時間看字和擺姿勢")]
     [Min(0f)] public float graceSeconds = 4f;
@@ -88,6 +98,9 @@ public class GuideExpansionRelay : MonoBehaviour
     float phaseStartAt, nextNotPosedAt;
     bool showingHold;
     float nextStateLogAt;
+    float notPosedTime, movingTime;   // 用手:姿勢跑掉 / 手在動 持續了多久
+
+    static bool UsingHands => HandInput.Instance != null && HandInput.Instance.UsingHands;
 
     void Awake()
     {
@@ -170,7 +183,9 @@ public class GuideExpansionRelay : MonoBehaviour
         if (hasPrev && dt > 0f)
         {
             float v = Mathf.Max((l - prevLeft).magnitude, (r - prevRight).magnitude) / dt;
-            handSpeed = Mathf.Lerp(handSpeed, v, 1f - Mathf.Exp(-15f * dt));
+            // 用手:單幀跳很遠是追蹤跳動(雙手碰在一起時常見),不算
+            if (!(UsingHands && v > handsGlitchSpeedMeters))
+                handSpeed = Mathf.Lerp(handSpeed, v, 1f - Mathf.Exp(-15f * dt));
         }
         prevLeft = l; prevRight = r; hasPrev = true;
     }
@@ -196,13 +211,15 @@ public class GuideExpansionRelay : MonoBehaviour
         if (calibration == null) return;
 
         // 這一階段要的姿勢擺好了沒
+        bool hands = UsingHands;
         float d = expansion.distance;
         bool posed;
         string notPosedEvent = "calib_not_posed";
         if (!closedRecorded)
         {
             bool handsOk = d <= closedMaxDistanceMeters;
-            bool elbowsOk = !expansion.ElbowReady || expansion.elbow.Angle <= closedMaxElbowAngle;
+            float maxElbow = hands ? closedMaxElbowAngleHands : closedMaxElbowAngle;
+            bool elbowsOk = !expansion.ElbowReady || expansion.elbow.Angle <= maxElbow;
             posed = handsOk && elbowsOk;
             notPosedEvent = !handsOk ? "calib_hands_apart" : "calib_elbows_open";
         }
@@ -215,6 +232,16 @@ public class GuideExpansionRelay : MonoBehaviour
                 posed = false;
                 if (!inGrace) RaiseElbowNotOpen("量測:手張開但手肘角度不夠");
             }
+        }
+
+        // 用手:姿勢跑掉、手在動要持續 handsGlitchTolerance 秒才算(追蹤跳一下不重新計時)
+        float stillLimit = hands ? stillSpeedMetersHands : stillSpeedMeters;
+        bool rawPosed = posed;
+        if (hands)
+        {
+            notPosedTime = posed ? 0f : notPosedTime + Time.deltaTime;
+            movingTime = handSpeed < stillLimit ? 0f : movingTime + Time.deltaTime;
+            if (!posed && stillTimer > 0f && notPosedTime < handsGlitchTolerance) posed = true;
         }
 
         if (!posed)
@@ -231,10 +258,12 @@ public class GuideExpansionRelay : MonoBehaviour
 
         // 姿勢對了:靜止才累積,動了就從頭算
         nextNotPosedAt = Time.time + notPosedRepeat;
-        stillTimer = handSpeed < stillSpeedMeters ? stillTimer + Time.deltaTime : 0f;
+        bool still = hands ? movingTime < handsGlitchTolerance : handSpeed < stillLimit;
+        stillTimer = still ? stillTimer + Time.deltaTime : 0f;
         ShowHold(true, stillTimer / stillSeconds);
 
         if (!autoConfirm || stillTimer < stillSeconds) return;
+        if (!rawPosed) return;   // 用手:時間到了但這一幀剛好追蹤跳動,等下一幀正常的值再確認(不要存到跳掉的距離)
         stillTimer = 0f;
         ShowHold(false, 0f);
         calibration.Tick(d, true);
