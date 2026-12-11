@@ -74,6 +74,11 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private float fistTurnStartDistance = 0.02f;
     [Tooltip("握拳:打勾 = 右手只能往右拉(身體往左轉)、左手只能往左拉(身體往右轉),往內拉不轉")]
     [SerializeField] private bool fistTurnOutwardOnly = false;
+    [Tooltip("握拳:轉向中手指一開始張開、握拳程度(0~1)低於這個值就馬上停止轉向,不等 HandInput 的放開判定(0.3 + 0.15 秒)。" +
+             "停止後要真的張開手再握一次才能再轉")]
+    [Range(0.3f, 0.95f)] [SerializeField] private float fistTurnReleaseAt = 0.65f;
+    [Tooltip("握拳:打勾 = 一次握拳只往開始拉的那個方向轉,往回拉不轉(放開拳頭時順勢往回不會轉回去)")]
+    [SerializeField] private bool fistTurnOneWay = true;
     [Tooltip("握拳/連續:手橫向移動 1 公尺(真實)轉幾度。200 = 手移 30 公分轉 60°")]
     [SerializeField] private float turnDegreesPerMeter = 200f;
     [Tooltip("Snap:一次轉幾度")]
@@ -204,6 +209,8 @@ public class LizardLocomotion : MonoBehaviour
         public bool hasTurnPrev;
         public bool fist;                // 用手時這隻手握拳(HandInput)
         public float turnAccum;          // 握拳轉向:握拳後還沒開始轉前累積的橫向移動(真實公尺)
+        public float fist01;             // 握拳程度 0~1(HandInput,沒有遲滯)
+        public bool fistTurnSpent;       // 這次握拳已經因為手指張開而停止,要真的放開再握才能再轉
     }
     private enum TurnState { Idle, Turning, Locked }
 
@@ -366,6 +373,7 @@ public class LizardLocomotion : MonoBehaviour
     private bool ReadTrackedHand(Hand hand, HandInput.Hand d)
     {
         hand.fist = d.valid && d.isFist;
+        hand.fist01 = d.valid ? d.fist01 : 0f;
         if (!d.valid)
         {
             if (hand.tracked) hand.lostSince = Time.time;
@@ -1115,13 +1123,29 @@ public class LizardLocomotion : MonoBehaviour
             blocked = tonguePull != null && tonguePull.isActiveAndEnabled &&
                       (tonguePull.CurrentState == TonguePull.State.Holding || tonguePull.CurrentState == TonguePull.State.Locked);
         }
-        if (!hand.fist || blocked)
+        if (!hand.fist)
         {
-            EndFistTurn(hand, !hand.fist ? "放開拳頭" : "暫停/舌頭/兩手握拳/爬牆");
+            hand.fistTurnSpent = false;   // 真的放開了,下次握拳可以再轉
+            EndFistTurn(hand, "放開拳頭");
+            return;
+        }
+        if (blocked)
+        {
+            EndFistTurn(hand, "暫停/舌頭/兩手握拳/爬牆");
+            return;
+        }
+        if (hand.fistTurnSpent) return;
+        // 手指一開始張開就停(HandInput 的放開判定比較慢),這次握拳不能再轉
+        if (hand.fist01 < fistTurnReleaseAt)
+        {
+            if (hand.turnState == TurnState.Turning || hand.turnAccum != 0f) hand.fistTurnSpent = true;
+            EndFistTurn(hand, $"手指張開(握拳 {hand.fist01:F2})");
             return;
         }
         // 只能往外拉:右手往右(+)、左手往左(-)
         if (fistTurnOutwardOnly && latStep * hand.side < 0f) latStep = 0f;
+        // 一次握拳只往開始的方向轉,往回拉不算
+        if (fistTurnOneWay && hand.turnState == TurnState.Turning && latStep * hand.turnSign < 0f) latStep = 0f;
 
         if (hand.turnState != TurnState.Turning)
         {
@@ -1129,6 +1153,7 @@ public class LizardLocomotion : MonoBehaviour
             hand.turnAccum += latStep;
             if (Mathf.Abs(hand.turnAccum) < fistTurnStartDistance) return;
             hand.turnState = TurnState.Turning;
+            hand.turnSign = Mathf.Sign(hand.turnAccum);
             if (logGrabEvents) Debug.Log($"[Loco] {hand.name} 握拳轉向開始 {(TurnAngle(hand.turnAccum) < 0f ? "←" : "→")}");
             RotateView(TurnAngle(hand.turnAccum * turnDegreesPerMeter));
             return;
