@@ -454,7 +454,8 @@ public class HandInput : MonoBehaviour
             sb.Append("\n抓地 ").Append(locomotion.IsLeftGrabbing ? "左" : "－").Append(locomotion.IsRightGrabbing ? "右" : "－")
               .Append(locomotion.IsClimbing ? " 爬牆" : "").Append("  地面高 ").Append(locomotion.GroundHeight.ToString("F2"))
               .Append("  轉向 ").Append(!locomotion.HandSnapTurnEnabled ? "關"
-                  : Time.time - locomotion.LastSnapTurnTime < 1f ? (locomotion.LastSnapTurnDirection < 0 ? "←" : "→") : "－");
+                  : Time.time - locomotion.LastSnapTurnTime < 1f ? (locomotion.LastSnapTurnDirection < 0 ? "←" : "→") : "－")
+              .Append(locomotion.HandTurning ? " 轉中" : locomotion.HandTurnLocked ? " 鎖(手回起點解鎖)" : "");
         debugText.text = sb.ToString();
     }
 
