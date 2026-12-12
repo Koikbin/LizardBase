@@ -122,6 +122,7 @@ public class HeronLevel : MonoBehaviour
     float phaseEndTime;
     int targetRounds;          // 已經開始過幾次標靶(第一次用 firstTargetSeconds)
     bool biteSlow;             // B 段這一口正在慢動作
+    bool escapeArmed;          // B 段天敵已經追進逃開距離內(之後拉開才算逃開)
     bool shootButtonWasActive;
     bool savedShootState;
     readonly List<GuideScript> createdScripts = new List<GuideScript>();
@@ -248,6 +249,17 @@ public class HeronLevel : MonoBehaviour
 
             case Phase.BChase:
                 float d = FlatDistance();
+                // 先等天敵追進逃開距離內(追上了),之後再拉開才算逃開。
+                // 否則 A 段最近停在 aMinDistance(4 m)> 逃開距離(3.6 m)時,B 段一開始就算逃開,天敵永遠不會攻擊
+                if (!escapeArmed)
+                {
+                    if (d <= EscapeDistance)
+                    {
+                        escapeArmed = true;
+                        Log($"天敵追上來(距離 {d:F2} ≤ {EscapeDistance:F2}),之後拉開到 > {EscapeDistance:F2} 才算逃開");
+                    }
+                    break;
+                }
                 if (d > EscapeDistance)
                 {
                     Log($"逃開(距離 {d:F2} > {EscapeDistance:F2})");
@@ -324,6 +336,7 @@ public class HeronLevel : MonoBehaviour
     void EnterB()
     {
         SetPhase(Phase.BChase);
+        escapeArmed = false;
         SetShoot(false);
         heron.heronTimeScale = 1f;
         heron.approachOnly = false;
