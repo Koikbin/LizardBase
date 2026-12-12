@@ -667,6 +667,14 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private float pushOffMinHoldSeconds = 0.3f;
     [Tooltip("手要連續往牆推這麼遠(真實公尺)才算;追蹤跳一下(一兩幀)不會觸發")]
     [SerializeField] private float pushOffMinDistance = 0.06f;
+    [Tooltip("打勾 = 正面看著近處的 Climbable 牆面時,往牆推不會彈開(面對牆不會把自己推下去);往下俯瞰、轉頭看別處時照常可以彈開")]
+    [SerializeField] private bool pushOffBlockWhenFacingWall = true;
+    [Tooltip("視線範圍:以頭的正前方為中心往外張開幾度(錐形的半角)")]
+    [SerializeField] private float pushOffGazeConeAngle = 20f;
+    [Tooltip("視線範圍:多遠以內(真實公尺)的牆才算")]
+    [SerializeField] private float pushOffGazeDistance = 0.4f;
+    [Tooltip("視線和牆面的垂直方向相差這麼多度以內才算「正面看著牆」;往下俯瞰時視線貼著牆面往下,角度很斜,不算")]
+    [SerializeField] private float pushOffGazeFacingAngle = 45f;
     private bool wasSupported;          // 上一幀有抓著牆或掛在牆上(印「從牆上放開」用)
     private string lastClimbRelease = "";
     private float noClimbUntil = -10f;
@@ -728,6 +736,12 @@ public class LizardLocomotion : MonoBehaviour
         hand.pushAccum += speed * Time.deltaTime;
         if (hand.pushAccum < pushOffMinDistance) return false;
         hand.pushAccum = 0f;
+        // 正面看著近處的牆:不彈開
+        if (pushOffBlockWhenFacingWall && FacingClimbableWall(out string seen))
+        {
+            Debug.Log($"[Loco] {hand.name} 往牆推 {speed:F2} m/s,但正面看著牆 {seen},不彈開");
+            return false;
+        }
 
         Vector3 away = -dir;
         float pushSpeed = Mathf.Min(speed * pushOffGain, pushOffMaxSpeed) * s;
@@ -757,6 +771,46 @@ public class LizardLocomotion : MonoBehaviour
         ResetGlide();
         Debug.Log($"[Loco] 掛在牆上等手接手:{(wall != null ? (wall.transform.parent != null ? wall.transform.parent.name + "/" : "") + wall.name : "-")}");
         return true;
+    }
+
+    // 頭的正前方錐形範圍(半角 pushOffGazeConeAngle、距離 pushOffGazeDistance)內,有沒有正面看著的 Climbable 牆面
+    private bool FacingClimbableWall(out string what)
+    {
+        what = null;
+        if (cameraTransform == null) return false;
+        float s = SizeScale;
+        Vector3 origin = cameraTransform.position;
+        Vector3 f = cameraTransform.forward;
+        Vector3 up = cameraTransform.up, right = cameraTransform.right;
+        float dist = pushOffGazeDistance * s;
+        for (int ring = 0; ring <= 2; ring++)   // 正中央 1 條 + 半角一半 8 條 + 半角 8 條
+        {
+            int n = ring == 0 ? 1 : 8;
+            float angle = pushOffGazeConeAngle * ring * 0.5f;
+            for (int i = 0; i < n; i++)
+            {
+                float phi = i * Mathf.PI * 2f / n;
+                Vector3 tilt = right * Mathf.Cos(phi) + up * Mathf.Sin(phi);
+                Vector3 d = ring == 0 ? f : Quaternion.AngleAxis(angle, Vector3.Cross(f, tilt)) * f;
+                int count = Physics.RaycastNonAlloc(origin, d, rayResults, dist, surfaceMask, QueryTriggerInteraction.Ignore);
+                float nearest = float.MaxValue;
+                RaycastHit best = default;
+                bool found = false;
+                for (int k = 0; k < count; k++)
+                {
+                    Collider c = rayResults[k].collider;
+                    if (c == null || c.transform.IsChildOf(transform) || rayResults[k].distance >= nearest) continue;
+                    nearest = rayResults[k].distance;
+                    best = rayResults[k];
+                    found = true;
+                }
+                if (!found || !best.collider.CompareTag(ClimbableTag)) continue;
+                if (Vector3.Angle(d, -best.normal) > pushOffGazeFacingAngle) continue;   // 斜斜貼著牆看(往下俯瞰)不算
+                what = (best.collider.transform.parent != null ? best.collider.transform.parent.name + "/" : "") + best.collider.name;
+                return true;
+            }
+        }
+        return false;
     }
 
     private void UpdateWallHold()
