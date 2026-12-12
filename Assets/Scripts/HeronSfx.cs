@@ -1,0 +1,225 @@
+using UnityEngine;
+
+// 天敵關音效(先用程式產生的簡單聲音頂著;每個欄位放音檔就改用音檔)。
+// 2D 播放(不分方向,方向感交給紅暈心跳聲和方向箭頭)。
+//   天敵出現   :兩聲往下的警告音
+//   準備咬     :往上滑的警告音(放進天敵 HeronThreat.windupClip,從天敵身上播)
+//   擋下       :金屬「鏘」(放進天敵 HeronThreat.blockedClip)
+//   打中標靶   :短「叮」(一次噴很多隻時,間隔太近的會略過)
+//   標靶填滿   :往上三個音
+//   扣血       :低沉「咚」+ 雜音
+//   過關       :明亮和弦
+//   死亡       :往下三個音
+public class HeronSfx : MonoBehaviour
+{
+    [Header("連結(留空 = 自動找)")]
+    public HeronLevel level;
+
+    [Header("音檔(留空 = 用程式產生的)")]
+    public AudioClip appearClip;
+    public AudioClip windupClip;
+    public AudioClip blockedClip;
+    public AudioClip targetHitClip;
+    public AudioClip targetFullClip;
+    public AudioClip hpLostClip;
+    public AudioClip passClip;
+    public AudioClip deadClip;
+
+    [Header("音量")]
+    [Range(0f, 1f)] public float volume = 0.7f;
+    [Range(0f, 1f)] public float targetHitVolume = 0.35f;
+    [Tooltip("打中標靶的「叮」最短間隔(秒)")]
+    [Min(0f)] public float targetHitMinInterval = 0.08f;
+    [Tooltip("勾選 = 天敵的準備咬/擋下音效欄位是空的時,自動填入這裡的聲音")]
+    public bool fillHeronClips = true;
+
+    AudioSource source;
+    HeronLevel.Phase lastPhase;
+    int lastHits, lastHp;
+    float lastHitSound = -10f;
+    bool started;
+
+    void Awake()
+    {
+        if (level == null) level = FindFirstObjectByType<HeronLevel>();
+        source = gameObject.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.spatialBlend = 0f;
+        source.dopplerLevel = 0f;
+
+        if (appearClip == null) appearClip = Tones("天敵出現", new[] { 523f, 392f }, 0.22f, 0.05f, Wave.Square, 0.5f);
+        if (windupClip == null) windupClip = Sweep("準備咬", 300f, 900f, 0.6f);
+        if (blockedClip == null) blockedClip = Clang("擋下");
+        if (targetHitClip == null) targetHitClip = Tones("打中標靶", new[] { 1568f }, 0.12f, 0f, Wave.Sine, 1f);
+        if (targetFullClip == null) targetFullClip = Tones("標靶填滿", new[] { 784f, 988f, 1175f }, 0.12f, 0.02f, Wave.Triangle, 1f);
+        if (hpLostClip == null) hpLostClip = Thud("扣血");
+        if (passClip == null) passClip = Chord("過關", new[] { 523f, 659f, 784f, 1047f }, 1.2f);
+        if (deadClip == null) deadClip = Tones("死亡", new[] { 392f, 330f, 262f }, 0.3f, 0.05f, Wave.Triangle, 1f);
+
+    }
+
+    // 天敵的準備咬/擋下欄位是空的 → 填入這裡的聲音(每幀檢查,天敵晚一點才出現也填得到)
+    void FillHeronClips()
+    {
+        if (!fillHeronClips || level == null || level.heron == null) return;
+        var h = level.heron;
+        if (h.windupClip == null) h.windupClip = windupClip;
+        if (h.blockedClip == null) h.blockedClip = blockedClip;
+        if (h.audioSource == null)
+        {
+            var s = h.gameObject.AddComponent<AudioSource>();
+            s.playOnAwake = false;
+            h.audioSource = s;
+        }
+    }
+
+    void Update()
+    {
+        if (level == null) return;
+        FillHeronClips();
+        var phase = level.CurrentPhase;
+        if (!started) { lastPhase = phase; lastHits = level.Hits; lastHp = level.Hp; started = true; return; }
+
+        if (phase != lastPhase)
+        {
+            if (lastPhase == HeronLevel.Phase.Idle && phase != HeronLevel.Phase.Idle) Play(appearClip, volume);
+            if (phase == HeronLevel.Phase.Passed) Play(passClip, volume);
+            if (phase == HeronLevel.Phase.Dead) Play(deadClip, volume);
+            if (lastPhase == HeronLevel.Phase.ATarget && level.Hits >= level.HitsToFill) Play(targetFullClip, volume);
+        }
+
+        int hits = level.Hits;
+        if (hits > lastHits && phase == HeronLevel.Phase.ATarget && Time.unscaledTime - lastHitSound >= targetHitMinInterval)
+        {
+            Play(targetHitClip, targetHitVolume);
+            lastHitSound = Time.unscaledTime;
+        }
+        int hp = level.Hp;
+        if (hp < lastHp && (level.InLevel || phase == HeronLevel.Phase.Dead)) Play(hpLostClip, volume);
+
+        lastPhase = phase;
+        lastHits = hits;
+        lastHp = hp;
+    }
+
+    void Play(AudioClip clip, float vol)
+    {
+        if (clip != null && source != null) source.PlayOneShot(clip, vol);
+    }
+
+    // ---------------- 產生聲音 ----------------
+    const int Rate = 44100;
+    enum Wave { Sine, Square, Triangle }
+
+    static float Osc(Wave w, float phase)
+    {
+        float p = phase - Mathf.Floor(phase);
+        switch (w)
+        {
+            case Wave.Square: return p < 0.5f ? 0.6f : -0.6f;
+            case Wave.Triangle: return 4f * Mathf.Abs(p - 0.5f) - 1f;
+            default: return Mathf.Sin(p * Mathf.PI * 2f);
+        }
+    }
+
+    static AudioClip Make(string name, float[] data)
+    {
+        var clip = AudioClip.Create("HeronSfx_" + name, data.Length, 1, Rate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    // 一個接一個的音;sustain = 每個音後段保持的比例(1 = 慢慢衰減)
+    static AudioClip Tones(string name, float[] freqs, float noteSeconds, float gapSeconds, Wave w, float sustain)
+    {
+        int note = (int)(noteSeconds * Rate), gap = (int)(gapSeconds * Rate);
+        var d = new float[(note + gap) * freqs.Length];
+        for (int k = 0; k < freqs.Length; k++)
+        {
+            int off = k * (note + gap);
+            for (int i = 0; i < note; i++)
+            {
+                float t = i / (float)Rate;
+                float u = i / (float)note;
+                float env = Mathf.Min(1f, i / (0.005f * Rate)) * Mathf.Pow(1f - u, sustain < 1f ? 0.5f : 1.5f);
+                d[off + i] = 0.5f * env * Osc(w, freqs[k] * t);
+            }
+        }
+        return Make(name, d);
+    }
+
+    static AudioClip Sweep(string name, float f0, float f1, float seconds)
+    {
+        int n = (int)(seconds * Rate);
+        var d = new float[n];
+        float phase = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float u = i / (float)n;
+            float f = Mathf.Lerp(f0, f1, u * u);
+            phase += f / Rate;
+            float env = Mathf.Min(1f, i / (0.02f * Rate)) * (u < 0.85f ? 1f : (1f - u) / 0.15f);
+            // 加一點顫音,比較像警告
+            float trem = 0.75f + 0.25f * Mathf.Sin(u * seconds * 18f * Mathf.PI * 2f);
+            d[i] = 0.4f * env * trem * (Osc(Wave.Square, phase) * 0.5f + Osc(Wave.Sine, phase) * 0.5f);
+        }
+        return Make(name, d);
+    }
+
+    static AudioClip Clang(string name)
+    {
+        float seconds = 0.5f;
+        int n = (int)(seconds * Rate);
+        var d = new float[n];
+        var rnd = new System.Random(7);
+        float[] partials = { 880f, 1320f, 2093f, 2790f };
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)Rate;
+            float s = 0f;
+            for (int k = 0; k < partials.Length; k++) s += Mathf.Sin(partials[k] * t * Mathf.PI * 2f) * Mathf.Exp(-t * (6f + k * 4f)) / (k + 1);
+            float noise = (float)(rnd.NextDouble() * 2 - 1) * Mathf.Exp(-t * 60f);
+            d[i] = 0.45f * (s + 0.6f * noise);
+        }
+        return Make(name, d);
+    }
+
+    static AudioClip Thud(string name)
+    {
+        float seconds = 0.35f;
+        int n = (int)(seconds * Rate);
+        var d = new float[n];
+        var rnd = new System.Random(3);
+        float phase = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)Rate;
+            float f = Mathf.Lerp(140f, 50f, t / seconds);
+            phase += f / Rate;
+            float body = Mathf.Sin(phase * Mathf.PI * 2f) * Mathf.Exp(-t * 9f);
+            float noise = (float)(rnd.NextDouble() * 2 - 1) * Mathf.Exp(-t * 25f);
+            d[i] = 0.7f * body + 0.25f * noise;
+        }
+        return Make(name, d);
+    }
+
+    static AudioClip Chord(string name, float[] freqs, float seconds)
+    {
+        int n = (int)(seconds * Rate);
+        var d = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)Rate;
+            float s = 0f;
+            for (int k = 0; k < freqs.Length; k++)
+            {
+                float start = k * 0.06f;
+                if (t < start) continue;
+                float tt = t - start;
+                s += Mathf.Sin(freqs[k] * tt * Mathf.PI * 2f) * Mathf.Min(1f, tt / 0.01f) * Mathf.Exp(-tt * 2.5f);
+            }
+            d[i] = 0.25f * s;
+        }
+        return Make(name, d);
+    }
+}
