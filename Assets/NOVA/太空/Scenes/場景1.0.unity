@@ -49681,6 +49681,7 @@ Transform:
   - {fileID: 56172464}
   - {fileID: 285039420}
   - {fileID: 695375531}
+  - {fileID: 2014317755}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1158615300
@@ -83989,6 +83990,82 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2014317754
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2014317755}
+  - component: {fileID: 2014317756}
+  m_Layer: 0
+  m_Name: "\u5DE6\u624B\u81C2\u9762\u677F"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2014317755
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2014317754}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1157132677}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2014317756
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2014317754}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67310041580ee3840b6cbd7bb4c04c5f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HeronWristPanel
+  level: {fileID: 1157132676}
+  hands: {fileID: 0}
+  head: {fileID: 0}
+  font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
+  wristOffsetMeters: {x: 0, y: 0.04, z: -0.07}
+  controllerOffsetMeters: {x: 0, y: 0.035, z: -0.09}
+  lostHandHideSeconds: 0.5
+  followSmoothing: 20
+  sizeMeters: {x: 0.09, y: 0.055}
+  backgroundColor: {r: 0, g: 0, b: 0, a: 0.55}
+  targetFormat: "\u6A19\u9776 {0}"
+  windowFormat: "\u5230\u7A97\u6236 {0}"
+  chaseText: "\u5FEB\u9003\uFF01"
+  approachText: "\u5929\u6575\u9760\u8FD1"
+  deadText: "\u88AB\u5403\u6389\u4E86"
+  textColor: {r: 1, g: 1, b: 1, a: 1}
+  chaseTextColor: {r: 1, g: 0.35, b: 0.25, a: 1}
+  textHeightRatio: 0.42
+  barHeightMeters: 0.005
+  barMarginMeters: 0.004
+  barWarnSeconds: 10
+  barDangerSeconds: 5
+  barNormalColor: {r: 1, g: 1, b: 1, a: 1}
+  barWarnColor: {r: 1, g: 0.85, b: 0.1, a: 1}
+  barDangerColor: {r: 1, g: 0.2, b: 0.15, a: 1}
+  barBackColor: {r: 1, g: 1, b: 1, a: 0.15}
+  hpHeightMeters: 0.012
+  hpGapMeters: 0.003
+  hpFullColor: {r: 1, g: 0.25, b: 0.25, a: 1}
+  hpEmptyColor: {r: 1, g: 1, b: 1, a: 0.15}
+  hpLostBlinkSeconds: 1.2
+  hpBlinkPerSecond: 4
 --- !u!1 &2015174051
 GameObject:
   m_ObjectHideFlags: 0
