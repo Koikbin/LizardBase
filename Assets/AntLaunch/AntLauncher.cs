@@ -49,6 +49,22 @@ public class AntLauncher : MonoBehaviour
     [Tooltip("舌頭從最長縮回到 0 要幾秒")]
     public float retractSeconds = 0.12f;
 
+    [Header("噴射模式的舌頭外觀(場景 1、實驗室:Drive Tongue 不勾時)")]
+    [Tooltip("噴射模式舌頭長度倍率(1 = 原本)。離開噴射模式(吃模式)恢復。\n螞蟻從看得到的舌尖噴出;Compensate Short Tongue 打勾時發射速度會補,同樣力道落點跟 1 倍長時一樣遠")]
+    [Min(0.05f)] public float shootTongueLengthMul = 0.6f;
+    [Tooltip("噴射模式舌頭粗細倍率(1 = 原本),離開噴射模式恢復")]
+    [Min(0.05f)] public float shootTongueThicknessMul = 1.2f;
+    [Tooltip("打勾 = 舌頭倍率不是 1 時補發射速度,讓落點跟舌頭 1 倍長時一樣(射程不變)")]
+    public bool compensateShortTongue = true;
+    [Tooltip("補速度時算落點用的地面:從舌尖往下找多深(公尺)")]
+    public float compensateGroundProbe = 5f;
+    [Tooltip("補速度時算落點用的地面:哪些 Layer 算地面")]
+    public LayerMask compensateGroundMask = 1;
+    [Tooltip("往下找不到地面時,假設地面在舌尖下方幾公尺")]
+    public float compensateFallbackDrop = 0.2f;
+    [Tooltip("補速度最多是原本速度的幾倍。往下噴時落點很近,舌尖往後縮要補很多速度,看起來會像突然噴很快;超過就用上限(落點會稍微近一點)")]
+    [Min(1f)] public float compensateMaxSpeedMul = 1.5f;
+
     [Header("舌頭長度跟吹龍(深度)")]
     [Tooltip("吹龍深度偵測。指定後,吹的時候深度看得到吹龍就用吹龍長度(Length01),看不到就用力道。只影響舌頭長度,不影響噴不噴")]
     public BlowoutDepthProbe depthProbe;
@@ -148,13 +164,16 @@ public class AntLauncher : MonoBehaviour
         if (shootMode && !overriding)
         {
             overriding = true;
-            length = tongueOwner.CurrentLength;
+            // length 是「1 倍長」的長度,看得到的舌頭 = length × 倍率;從現在看得到的長度接手,不跳
+            length = Mathf.Min(tongueMaxLength, tongueOwner.CurrentLength / Mathf.Max(0.05f, shootTongueLengthMul));
             smoothedTongue01 = tongueMaxLength > 0f ? Mathf.Clamp01(length / tongueMaxLength) : 0f;
+            SetShootThickness(true);
         }
         else if (!shootMode && overriding)
         {
             overriding = false;
             tongueOwner.ReleaseOverride(this);
+            SetShootThickness(false);
             length = 0f;
             smoothedTongue01 = 0f;
         }
@@ -163,7 +182,75 @@ public class AntLauncher : MonoBehaviour
     void OnDisable_ReleaseTongue()
     {
         if (overriding && tongueOwner != null) tongueOwner.ReleaseOverride(this);
+        SetShootThickness(false);
         overriding = false;
+    }
+
+    // 噴射模式舌頭變粗:記下原本的 X/Y 縮放,離開噴射模式還原
+    Transform thickTongue;
+    Vector2 savedThickness;
+    void SetShootThickness(bool on)
+    {
+        if (on)
+        {
+            if (thickTongue != null || tongueOwner == null || tongueOwner.tongue == null) return;
+            thickTongue = tongueOwner.tongue;
+            var s = thickTongue.localScale;
+            savedThickness = new Vector2(s.x, s.y);
+            s.x *= shootTongueThicknessMul; s.y *= shootTongueThicknessMul;
+            thickTongue.localScale = s;
+        }
+        else if (thickTongue != null)
+        {
+            var s = thickTongue.localScale;
+            s.x = savedThickness.x; s.y = savedThickness.y;
+            thickTongue.localScale = s;
+            thickTongue = null;
+        }
+    }
+
+    // 看得到的舌尖比 1 倍長的舌尖短了多少(世界公尺,沿舌頭方向);變長時是負的
+    float LostTipDistanceWorld()
+    {
+        if (!overriding || tongueOwner == null || tip == null) return 0f;
+        float maxL = tongueOwner.maxLength;
+        float full = Mathf.Min(length, maxL);
+        float shown = Mathf.Min(length * shootTongueLengthMul, maxL);
+        Transform pivot = tip.parent != null ? tip.parent : tip;
+        return (full - shown) * pivot.lossyScale.z;
+    }
+
+    // 補發射速度:先算「舌尖在 1 倍長的位置、原本速度」會落在哪(高度 = 舌尖下方的地面),
+    // 再算從看得到的舌尖、同一個仰角,要多快才落在同一點。算不出來就用原本速度
+    float CompensatedSpeed(float v, float elevDeg, Vector3 flat)
+    {
+        float lost = LostTipDistanceWorld();
+        if (Mathf.Abs(lost) < 1e-4f || v <= 0f) return v;
+        Transform pivot = tip.parent != null ? tip.parent : tip;
+        Vector3 p1 = tip.position;
+        Vector3 p0 = p1 + pivot.forward * lost;
+
+        float yRef = Mathf.Min(p0.y, p1.y) - compensateFallbackDrop;
+        var hits = Physics.RaycastAll(p1, Vector3.down, compensateGroundProbe, compensateGroundMask, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        Transform me = aimHead != null ? aimHead.root : null;
+        foreach (var h in hits)
+        {
+            if (me != null && h.collider.transform.IsChildOf(me)) continue;
+            if (h.distance < best) { best = h.distance; yRef = h.point.y; }
+        }
+
+        float th = elevDeg * Mathf.Deg2Rad;
+        float c = Mathf.Cos(th), s = Mathf.Sin(th);
+        if (c < 1e-3f) return v;
+        float g = gravity;
+        float h0 = Mathf.Max(0.01f, p0.y - yRef);
+        float t0 = (v * s + Mathf.Sqrt(v * v * s * s + 2f * g * h0)) / g;   // 原本的落地時間
+        float d = v * c * t0 + Vector3.Dot(p0 - p1, flat);                     // 從看得到的舌尖算起的水平距離
+        float h1 = p1.y - yRef;
+        float denom = 2f * c * c * (d * Mathf.Tan(th) + h1);
+        if (d <= 0f || denom <= 1e-4f) return v;
+        return Mathf.Min(Mathf.Sqrt(g * d * d / denom), v * compensateMaxSpeedMul);
     }
 
     void OnApplicationQuit()
@@ -204,7 +291,7 @@ public class AntLauncher : MonoBehaviour
             if (!driveTongue && tongueMaxLength > 0f) smoothedTongue01 = length / tongueMaxLength;
         }
         if (driveTongue) ApplyTongue();
-        else if (overriding) tongueOwner.SetOverride(this, length, false);   // 噴的時候舌頭不黏東西
+        else if (overriding) tongueOwner.SetOverride(this, length * shootTongueLengthMul, false);   // 噴的時候舌頭不黏東西;看得到的長度 = 1 倍長 × 倍率
 
         // 力道統計:真的在吹的每一幀都取樣
         if (current != null && raw)
@@ -263,6 +350,7 @@ public class AntLauncher : MonoBehaviour
         float headPitch = Mathf.Atan2(f.y, flat.magnitude) * Mathf.Rad2Deg;
         float elev = Mathf.Clamp(headPitch + extraElevationDeg, minElevationDeg, maxElevationDeg);
         flat.Normalize();
+        if (compensateShortTongue) speed = CompensatedSpeed(speed, elev, flat);
         Vector3 dir = flat * Mathf.Cos(elev * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(elev * Mathf.Deg2Rad);
         dir = RandomInCone(dir, spreadAngle);
 
