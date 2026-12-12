@@ -112,6 +112,13 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private bool climbGripWithFist = false;
     [Tooltip("抓著牆時手的追蹤中斷,這麼久(秒)內維持抓住,不會突然掉下去")]
     [SerializeField] private float lostTrackingHoldSeconds = 0.5f;
+    [Tooltip("用手爬牆時,身體移動的平滑時間(秒)。手部追蹤的位置一直有小幅跳動,爬牆時手的移動 1:1 變成視角移動,畫面會抖;" +
+             "平滑後比較順,但身體會比手慢一點點跟上。0 = 不平滑(舊的行為)。拿手把時不影響")]
+    [SerializeField] private float handClimbSmoothing = 0.08f;
+    [Tooltip("用手爬牆時,平滑後的身體速度低於這個值(真實公尺/秒)就當作手沒在動,身體不動(濾掉手停在牆上時的跳動)。0 = 不過濾")]
+    [SerializeField] private float handClimbStillSpeed = 0.03f;
+    [Tooltip("用手爬牆時,手速超過這個值(真實公尺/秒)當作追蹤跳動,該幀不移動(比 Max Hand Speed 嚴;正常往下拉很少超過 2)")]
+    [SerializeField] private float handClimbMaxSpeed = 2.5f;
 
     [Header("掌心朝下才算摸地(拖地前進、兩手往下推跳躍都要)")]
     [Tooltip("打勾 = 掌心朝下時手才算碰到地面;手側著、手背朝下碰到地面不會前進也不會跳。抓牆不受影響")]
@@ -587,6 +594,7 @@ public class LizardLocomotion : MonoBehaviour
 
         // 兩手都抓住時採用移動較多的那隻，這樣放著不動的手不會讓另一隻手的拉動減半
         Vector3 bodyMove = leftMove.sqrMagnitude >= rightMove.sqrMagnitude ? leftMove : rightMove;
+        bodyMove = SmoothClimb(bodyMove, deltaTime);
 
         bodyMove += Glide(bodyMove, deltaTime);
         bodyMove += Swamp(deltaTime);
@@ -627,6 +635,21 @@ public class LizardLocomotion : MonoBehaviour
         TryJump();
 
         characterController.Move(bodyMove + Vector3.up * (verticalVelocity * deltaTime));
+    }
+
+    // 用手爬牆:身體速度做指數平滑,停著時的小跳動不動身體。不是爬牆、拿手把時直接回傳原本的移動
+    private Vector3 climbVelocity;
+    private Vector3 SmoothClimb(Vector3 move, float deltaTime)
+    {
+        if (!handMode || !IsClimbing || (handClimbSmoothing <= 0f && handClimbStillSpeed <= 0f))
+        {
+            climbVelocity = Vector3.zero;
+            return move;
+        }
+        float k = handClimbSmoothing <= 0f ? 1f : 1f - Mathf.Exp(-deltaTime / handClimbSmoothing);
+        climbVelocity = Vector3.Lerp(climbVelocity, move / deltaTime, k);
+        if (climbVelocity.magnitude < handClimbStillSpeed * SizeScale) return Vector3.zero;
+        return climbVelocity * deltaTime;
     }
 
     // 用手時:放開地面後照放手前的速度再滑一小段,速度在 Glide Seconds 內線性減到 0
@@ -966,7 +989,11 @@ public class LizardLocomotion : MonoBehaviour
         if (handDelta.magnitude / deltaTime > maxHandSpeed * SizeScale) return Vector3.zero;
 
         Vector3 move = -handDelta * pullGain;
-        if (hand.onClimbable) return -handDelta * climbPullGain;
+        if (hand.onClimbable)
+        {
+            if (handMode && handClimbMaxSpeed > 0f && handDelta.magnitude / deltaTime > handClimbMaxSpeed * SizeScale) return Vector3.zero;
+            return -handDelta * climbPullGain;
+        }
 
         // 地面:手主要在上下動(抬手、放手的弧線)時不算拖地
         Vector3 horizontal = new Vector3(handDelta.x, 0f, handDelta.z);
