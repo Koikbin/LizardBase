@@ -14,6 +14,7 @@ using UnityEngine.InputSystem;
 //   3. 持續滿「抓穩秒數」→ 抓穩:「喀」音效、兩手把明顯震一下。舌頭固定,停止吹氣也不縮回;爬行暫停(掛在舌頭上)。
 //   4'. 用手(手部追蹤,HandInput.UsingHands):雙手同時往後拉 → 身體沿舌頭往抓點移動,速度跟拉的速度成正比(有上限、平滑),
 //       手停就停、仍然黏著;Hand Idle Release Seconds 秒沒拉 → 放開。爬行暫停中(ExternalPause),所以不會觸發跳躍、爬行。
+//       2026-12-12:Hand Pull To End 打勾(預設)= 拉一下就一路拉到抓點(像扳機的 Pull To End On Press),不會停在半空中。
 //   4. 按住左或右食指扳機 → 身體沿舌頭往抓點移動(CharacterController.Move,會被牆擋住);放開 → 停在原地,仍然抓著。
 //      Pull To End On Press 打勾(預設):按一下扳機就一路拉到抓點,中途放開扳機也不會停(撞牆卡住照樣放開)。
 //   5. 到達抓點附近 / 抓穩後連續「自動放開秒數」沒按扳機 / 按著扳機但卡住 → 舌頭放開並收回,恢復爬行。
@@ -87,6 +88,11 @@ public class TonguePull : MonoBehaviour
     public float handPullMaxSpeed = 1.5f;
     [Tooltip("速度平滑時間(秒):越大越滑順、反應越慢")]
     public float handPullSmoothing = 0.1f;
+    [Tooltip("打勾 = 雙手往後拉一下就一路拉到抓點,中途手停也不會停在半空中(撞牆卡住照樣放開)。" +
+             "不勾 = 舊的行為:手停身體就停、仍然黏著")]
+    public bool handPullToEnd = true;
+    [Tooltip("Hand Pull To End:一路拉到抓點的速度(真實公尺/秒)。拉的當下手更快就照手的速度(不超過 Hand Pull Max Speed)")]
+    public float handPullToEndSpeed = 1.5f;
 
     [Header("自動放開")]
     [Tooltip("抓穩後連續這麼久(秒)沒按扳機 → 放開")]
@@ -440,13 +446,18 @@ public class TonguePull : MonoBehaviour
         {
             // 用手:雙手同時往後拉,身體速度跟拉的速度成正比(有上限、平滑);手停就停,仍然黏著
             float handSpeed = HandInput.Instance.PullSpeed;   // 兩手中比較慢的那隻,真實公尺/秒
-            held = handSpeed > handPullMinSpeed;
-            float target = held ? Mathf.Min(handSpeed * handPullGain, handPullMaxSpeed) * s : 0f;
+            bool pulling = handSpeed > handPullMinSpeed;
+            float handTarget = pulling ? Mathf.Min(handSpeed * handPullGain, handPullMaxSpeed) : 0f;
+            // Hand Pull To End:拉一下就一路拉到抓點(手停也不停在半空中)
+            if (handPullToEnd && pulling && !pullCommitted) { pullCommitted = true; Log($"雙手往後拉 {handSpeed:F2} m/s,一路拉到抓點"); }
+            bool committed = handPullToEnd && pullCommitted;
+            held = pulling || committed;
+            float target = (committed ? Mathf.Max(handPullToEndSpeed, handTarget) : handTarget) * s;
             float k = handPullSmoothing > 0f ? 1f - Mathf.Exp(-dt / handPullSmoothing) : 1f;
             speed = Mathf.Lerp(speed, target, k);
             if (!held && speed < 0.01f * s) speed = 0f;
-            if (held && !wasHandPulling) Log($"雙手往後拉 {handSpeed:F2} m/s");
-            wasHandPulling = held;
+            if (pulling && !wasHandPulling && !committed) Log($"雙手往後拉 {handSpeed:F2} m/s");
+            wasHandPulling = pulling;
         }
         else
         {
