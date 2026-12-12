@@ -62264,6 +62264,7 @@ MonoBehaviour:
   maxWaitHeadTrackedSeconds: 3
   disableOnTransition: []
   logEvents: 1
+  testSkipAntGoal: 1
 --- !u!4 &1468633562
 Transform:
   m_ObjectHideFlags: 0

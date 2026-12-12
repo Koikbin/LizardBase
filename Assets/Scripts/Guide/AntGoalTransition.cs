@@ -70,6 +70,10 @@ public class AntGoalTransition : MonoBehaviour
 
     [Header("除錯")]
     public bool logEvents = true;
+    [Tooltip("測試用:不用吃螞蟻,一開始就當作吃滿(傳送點直接出現,走進去就傳到下一關)。\n" +
+             "吃滿的引導事件等主引導走到「等這個事件」的那一步才發(太早發主引導會忽略、卡住);傳送一樣要等主引導走到第 Wait For Step 步。\n" +
+             "打包正式版前記得取消勾選")]
+    public bool testSkipAntGoal = false;
 
     public int Eaten => Mathf.Max(0, AntWander.EatenCount - baseline);
     public bool Reached => reached;
@@ -135,15 +139,16 @@ public class AntGoalTransition : MonoBehaviour
 
         if (!reached)
         {
-            int eaten = Eaten;
+            int eaten = testSkipAntGoal ? goalCount : Eaten;
             if (eaten != lastLogged) { lastLogged = eaten; Log($"吃掉螞蟻 {Mathf.Min(eaten, goalCount)}/{goalCount}"); }
             if (eaten < goalCount) return;
             reached = true;
             SetShown(true);
-            Log(UsePortals ? $"吃滿 {goalCount} 隻,傳送點開啟" : $"吃滿 {goalCount} 隻");
+            Log((testSkipAntGoal ? "測試:跳過吃螞蟻," : "") + (UsePortals ? $"吃滿 {goalCount} 隻,傳送點開啟" : $"吃滿 {goalCount} 隻"));
         }
         // 暫停中 GuideRunner 會忽略事件,等回到遊戲再發
-        if (!reachedEventSent && !GamePauseMenu.IsPaused)
+        // 測試跳過吃螞蟻:一開始就吃滿,要等主引導走到「吃螞蟻」那一步才發,不然會被忽略
+        if (!reachedEventSent && !GamePauseMenu.IsPaused && (!testSkipAntGoal || RunnerWantsReached()))
         {
             reachedEventSent = true;
             if (!string.IsNullOrEmpty(reachedEvent)) { Log($"發出引導事件 {reachedEvent}"); GuideEvents.Raise(reachedEvent); }
@@ -179,6 +184,16 @@ public class AntGoalTransition : MonoBehaviour
         int step = runner.StepIndex + 1;
         if (step > waitForStep) return true;
         return step == waitForStep && runner.TimeInStep >= minLineSeconds;
+    }
+
+    // 測試跳過吃螞蟻:主引導現在這一步(最後一頁)在等吃滿事件,或已經走過去了,才發
+    bool RunnerWantsReached()
+    {
+        if (runner == null || runner.IsFinished || string.IsNullOrEmpty(reachedEvent)) return true;
+        if (!runner.IsRunning) return false;
+        if (waitForStep > 0 && runner.StepIndex + 1 >= waitForStep) return true;
+        var step = runner.CurrentStep;
+        return step != null && runner.IsLastPage && step.IsCompleteEvent(reachedEvent);
     }
 
     IEnumerator TransitionRoutine(Transform spawn)
