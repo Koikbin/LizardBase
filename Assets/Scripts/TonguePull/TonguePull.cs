@@ -94,6 +94,12 @@ public class TonguePull : MonoBehaviour
     [Tooltip("Hand Pull To End:一路拉到抓點的速度(真實公尺/秒)。拉的當下手更快就照手的速度(不超過 Hand Pull Max Speed)")]
     public float handPullToEndSpeed = 1.5f;
 
+    [Header("拉到牆面:接成爬牆")]
+    [Tooltip("打勾 = 到達抓點或卡住而放開時,身體旁邊有 Climbable 牆面就掛在牆上(不往下掉),手碰到牆就接成爬牆。不勾 = 舊的行為:放開就恢復重力")]
+    public bool holdWallOnRelease = true;
+    [Tooltip("身體(碰撞膠囊)表面離 Climbable 牆面多近(公尺,真實)算在牆邊")]
+    public float holdWallReach = 0.2f;
+
     [Header("自動放開")]
     [Tooltip("抓穩後連續這麼久(秒)沒按扳機 → 放開")]
     public float idleReleaseSeconds = 5f;
@@ -526,7 +532,11 @@ public class TonguePull : MonoBehaviour
         state = State.Retracting;
 
         bool raise = wasLocked && (reason == ReleaseReason.Arrived ? pulledDistance > 0f : pulledReal >= minPullDistance);
-        Log($"放開:{why},拉了 {pulledReal:F2} m(真實){(raise ? $",發出 {pulledEvent}" : "")}");
+        // 拉到可以爬的牆面:掛在牆上,手碰到牆接成爬牆(EndPullSideEffects 已經恢復爬行)
+        bool held = wasLocked && holdWallOnRelease && locomotion != null
+                    && (reason == ReleaseReason.Arrived || reason == ReleaseReason.Stuck)
+                    && locomotion.TryHoldOnNearbyWall(holdWallReach);
+        Log($"放開:{why},拉了 {pulledReal:F2} m(真實){(raise ? $",發出 {pulledEvent}" : "")}{(held ? ",掛在牆上等手接手" : "")}");
         if (raise) GuideEvents.Raise(pulledEvent);
     }
 

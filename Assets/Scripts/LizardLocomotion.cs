@@ -367,7 +367,7 @@ public class LizardLocomotion : MonoBehaviour
                 rightGrip = OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, OVRInput.Controller.RTouch);
             }
         }
-        if (ExternalPause) { ResetHand(leftHand); ResetHand(rightHand); verticalVelocity = 0f; airborne = false; airVelocity = Vector3.zero; ResetGlide(); }
+        if (ExternalPause) { ResetHand(leftHand); ResetHand(rightHand); verticalVelocity = 0f; airborne = false; airVelocity = Vector3.zero; ResetGlide(); wallHold = false; }
         else Tick(Time.deltaTime, leftGrip, rightGrip);
         UpdateHaptics(leftHand, OVRInput.Controller.LTouch);
         UpdateHaptics(rightHand, OVRInput.Controller.RTouch);
@@ -599,7 +599,9 @@ public class LizardLocomotion : MonoBehaviour
         bodyMove += Glide(bodyMove, deltaTime);
         bodyMove += Swamp(deltaTime);
 
-        if (IsClimbing)
+        UpdateWallHold();
+
+        if (IsClimbing || wallHold)
         {
             verticalVelocity = 0f;
             airborne = false;               // 跳到一半抓住石頭側面 → 停住,改成攀爬
@@ -635,6 +637,55 @@ public class LizardLocomotion : MonoBehaviour
         TryJump();
 
         characterController.Move(bodyMove + Vector3.up * (verticalVelocity * deltaTime));
+    }
+
+    // 掛在牆上(舌頭拉到 Climbable 牆面放開時,TonguePull 呼叫 TryHoldOnNearbyWall):
+    // 不受重力、停在原地,等手碰到牆接成一般的爬牆。手抓住牆、手貼地站在地上、重設動作 → 結束。
+    // wallHoldMaxSeconds > 0:超過這麼久手還沒碰到牆就放開(會往下掉)。
+    [Header("舌頭拉到牆面:掛在牆上等手接手")]
+    [Tooltip("掛在牆上最多幾秒,手還沒碰到牆就放開(往下掉)。0 = 一直掛著,直到手碰到牆")]
+    [SerializeField] private float wallHoldMaxSeconds = 0f;
+    private bool wallHold;
+    private float wallHoldStart;
+    public bool IsWallHolding => wallHold;
+
+    /// 身體(碰撞膠囊)附近 extraReal(真實公尺)內有 Climbable 表面 → 掛在牆上,回傳 true。
+    public bool TryHoldOnNearbyWall(float extraReal)
+    {
+        if (characterController == null) return false;
+        float s = SizeScale;
+        Vector3 scale = transform.lossyScale;
+        float radius = characterController.radius * Mathf.Max(scale.x, scale.z) + extraReal * s;
+        float half = Mathf.Max(0f, characterController.height * scale.y * 0.5f - characterController.radius * Mathf.Max(scale.x, scale.z));
+        Vector3 center = transform.TransformPoint(characterController.center);
+        int count = Physics.OverlapCapsuleNonAlloc(center + Vector3.up * half, center - Vector3.up * half, radius, overlapResults, surfaceMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            Collider c = overlapResults[i];
+            if (c == null || c.transform.IsChildOf(transform) || !c.CompareTag(ClimbableTag)) continue;
+            if (SlipperySlope.Instance != null && SlipperySlope.Instance.IsSlippery(c, center)) continue;
+            wallHold = true;
+            wallHoldStart = Time.time;
+            verticalVelocity = 0f;
+            airborne = false;
+            airVelocity = Vector3.zero;
+            ResetGlide();
+            if (logGrabEvents) Debug.Log($"[Loco] 舌頭拉到牆面 {(c.transform.parent != null ? c.transform.parent.name : "")}/{c.name},掛在牆上等手接手");
+            return true;
+        }
+        return false;
+    }
+
+    private void UpdateWallHold()
+    {
+        if (!wallHold) return;
+        string end = null;
+        if (IsClimbing) end = "手抓住牆,接成爬牆";
+        else if (characterController.isGrounded && ((leftHand.isGrabbing && !leftHand.onClimbable) || (rightHand.isGrabbing && !rightHand.onClimbable))) end = "站在地上";
+        else if (wallHoldMaxSeconds > 0f && Time.time - wallHoldStart >= wallHoldMaxSeconds) end = $"{wallHoldMaxSeconds:F1} 秒手沒碰到牆,放開";
+        if (end == null) return;
+        wallHold = false;
+        if (logGrabEvents) Debug.Log($"[Loco] 結束掛在牆上:{end}");
     }
 
     // 用手爬牆:身體速度做指數平滑,停著時的小跳動不動身體。不是爬牆、拿手把時直接回傳原本的移動
@@ -693,6 +744,7 @@ public class LizardLocomotion : MonoBehaviour
         verticalVelocity = 0f;
         airborne = false;
         airVelocity = Vector3.zero;
+        wallHold = false;
         slideSpeed = 0f;
         IsSliding = false;
         bounceRemaining = 0f;
