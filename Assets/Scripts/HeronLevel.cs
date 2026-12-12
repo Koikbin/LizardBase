@@ -103,6 +103,8 @@ public class HeronLevel : MonoBehaviour
     [Min(0f)] public float faceTurnSeconds = 0.4f;
     [Tooltip("已經差不到這麼多度就不轉")]
     [Range(0f, 90f)] public float faceMinAngle = 20f;
+    [Tooltip("勾選 = 天敵關一開始(天敵出現、緩衝「小心,天敵來了!」)時,玩家的視角也轉向天敵")]
+    public bool faceHeronOnAppear = true;
     [Tooltip("戳完之後天敵原地吃痛甩頭幾秒(戳完時已恢復正常速度,所以等於真實秒數)")]
     public float painSeconds = 3f;
     [Tooltip("逃開:玩家和天敵的距離 > 「天敵要花這麼多秒才追得上」的距離(= 追人速度 × 這個秒數)")]
@@ -356,6 +358,7 @@ public class HeronLevel : MonoBehaviour
         if (heron.CurrentState != HeronThreat.State.Approach) heron.BeginApproach();
         phaseEndTime = Time.time + bufferSeconds;
         Say(warningLine);
+        if (faceHeronOnAppear) FaceHeronAlways("天敵出現");
         Log($"緩衝:天敵停在原地盯著玩家 {bufferSeconds:F1} 秒(距離 {FlatDistance():F2} m)");
     }
 
@@ -587,7 +590,13 @@ public class HeronLevel : MonoBehaviour
 
     void FaceHeron(string why)
     {
-        if (!faceHeronWhenStopped || loco == null) return;
+        if (!faceHeronWhenStopped) return;
+        FaceHeronAlways(why);
+    }
+
+    void FaceHeronAlways(string why)
+    {
+        if (loco == null) return;
         if (loco.TurnToFace(heron.transform.position, faceTurnSeconds, faceMinAngle))
             Log($"{why}:玩家轉向天敵({faceTurnSeconds:F1} 秒)");
     }
