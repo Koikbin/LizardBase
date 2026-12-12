@@ -47,6 +47,8 @@ public class ExpansionInput : MonoBehaviour
     // ---- 關卡暫時不允許膨脹(天敵關:只有天敵要戳的時候才放開)----
     [Tooltip("打勾 = 暫時不允許膨脹,張開手臂膨脹一律是 0(校準、衰退的收手判定照常)。由天敵關控制器在關卡進行時打開,平常不勾")]
     public bool expansionBlocked = false;
+    [Tooltip("擋住膨脹時,身體從最大(Max Scale)縮回原本大小要幾秒(等速縮回)。0 = 照平常的平滑速度(約 0.2~0.3 秒,幾乎瞬間)")]
+    [Min(0f)] public float blockedShrinkSeconds = 1.5f;
 
     [Tooltip("左手 X 重新校準。取消勾選 = 一律用預設值(或開場時的校準),左手 X 留給別的功能(場景 1:扳機開關)")]
     public bool allowRecalibrate = true;
@@ -409,7 +411,14 @@ public class ExpansionInput : MonoBehaviour
         }
 
         float targetScale = Mathf.Lerp(1f, maxScale, t);
-        scale = Mathf.SmoothDamp(scale, targetScale, ref velocity, smoothTime);
+        if (expansionBlocked && blockedShrinkSeconds > 0f && scale > targetScale)
+        {
+            // 擋住膨脹:等速慢慢縮回,不要瞬間歸零
+            float rate = Mathf.Max(0.0001f, maxScale - 1f) / blockedShrinkSeconds;
+            scale = Mathf.MoveTowards(scale, targetScale, rate * Time.deltaTime);
+            velocity = 0f;
+        }
+        else scale = Mathf.SmoothDamp(scale, targetScale, ref velocity, smoothTime);
 
         ApplyRigScale(scale);
 
