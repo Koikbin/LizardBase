@@ -15466,7 +15466,7 @@ MonoBehaviour:
   gripLeft: 0
   gripRight: 0
   gripsHeld: 0
-  requireFistWithHands: 0
+  requireFistWithHands: 1
   fistsHeld: 0
   allowRecalibrate: 0
   useElbow: 1
