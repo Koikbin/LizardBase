@@ -555,10 +555,19 @@ public class TonguePull : MonoBehaviour
 
         bool raise = wasLocked && (reason == ReleaseReason.Arrived ? pulledDistance > 0f : pulledReal >= minPullDistance);
         // 拉到可以爬的牆面:掛在牆上,手碰到牆接成爬牆(EndPullSideEffects 已經恢復爬行)
-        bool held = wasLocked && holdWallOnRelease && locomotion != null
-                    && (reason == ReleaseReason.Arrived || reason == ReleaseReason.Stuck)
-                    && locomotion.TryHoldOnNearbyWall(holdWallReach);
-        Log($"放開:{why},拉了 {pulledReal:F2} m(真實){(raise ? $",發出 {pulledEvent}" : "")}{(held ? ",掛在牆上等手接手" : "")}");
+        // 抓點本身是 Climbable 牆面、而且到達 → 一定掛住(嘴巴到了,身體膠囊可能還差一點);其他情況看身體旁邊有沒有牆
+        bool held = false;
+        if (wasLocked && holdWallOnRelease && locomotion != null && (reason == ReleaseReason.Arrived || reason == ReleaseReason.Stuck))
+        {
+            if (reason == ReleaseReason.Arrived && anchorCollider != null && anchorCollider.CompareTag("Climbable"))
+                held = locomotion.HoldOnWall(anchorCollider);
+            else
+                held = locomotion.TryHoldOnNearbyWall(holdWallReach);
+        }
+        // 一定印出來(不看 Log Events):查「拉上去之後掉下來」用
+        Debug.Log($"[TonguePull] 放開:{why},拉了 {pulledReal:F2} m(真實){(raise ? $",發出 {pulledEvent}" : "")}" +
+                  $"{(held ? ",掛在牆上等手接手" : (wasLocked && (reason == ReleaseReason.Arrived || reason == ReleaseReason.Stuck) ? ",旁邊沒有可以爬的牆,恢復重力" : ""))}" +
+                  $" 抓點 {(anchorCollider != null ? (anchorCollider.transform.parent != null ? anchorCollider.transform.parent.name + "/" : "") + anchorCollider.name + "(" + anchorCollider.tag + ")" : "-")}", this);
         if (raise) GuideEvents.Raise(pulledEvent);
     }
 
