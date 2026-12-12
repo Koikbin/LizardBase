@@ -49895,6 +49895,7 @@ Transform:
   - {fileID: 848483899}
   - {fileID: 731776}
   - {fileID: 861007213}
+  - {fileID: 1634950393}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1158615300
@@ -68400,6 +68401,74 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 8557234990889318830, guid: 5d6530e8e7c1a1742a7f04ffe87de166, type: 2}
+--- !u!1 &1634950392
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1634950393}
+  - component: {fileID: 1634950394}
+  m_Layer: 0
+  m_Name: "\u7784\u6E96\u63D0\u793A(\u534A\u900F\u660E\u820C\u982D)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1634950393
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1634950392}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1157132677}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1634950394
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1634950392}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7fd950347b859040863dbd72db32c62, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HeronAimHint
+  level: {fileID: 0}
+  launcher: {fileID: 0}
+  targetPie: {fileID: 0}
+  hintAfterSeconds: 3
+  hideOnHit: 1
+  averageSeconds: 1
+  fallbackPower: 0.5
+  alignedDegrees: 5
+  pitchSearchRange: {x: -60, y: 60}
+  ghostColor: {r: 1, g: 0.55, b: 0.6, a: 0.35}
+  alignedColor: {r: 0.35, g: 1, b: 0.45, a: 0.5}
+  pulsePerSecond: 1.2
+  minLengthRatio: 0.5
+  smoothing: 10
+  fadeSeconds: 0.25
+  hintLine: "\u79FB\u52D5\u5230\u6B63\u78BA\u89D2\u5EA6\u624D\u6253\u5F97\u5230"
+  weakLine: "\u5439\u5927\u529B\u4E00\u9EDE"
+  logEvents: 1
+  missSeconds: 0
+  avgPower: 0
+  showing: 0
+  reachable: 0
+  hintPitchDeg: 0
+  errorDeg: 0
 --- !u!1 &1637136935
 GameObject:
   m_ObjectHideFlags: 0

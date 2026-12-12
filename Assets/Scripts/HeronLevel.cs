@@ -677,6 +677,13 @@ public class HeronLevel : MonoBehaviour
 
     void Say(string line) => Say(line, lineSeconds);
 
+    // 給瞄準提示等其他元件用:顯示一句台詞(主引導的位置,天敵關進行中才顯示)
+    public void SayLine(string line, float seconds)
+    {
+        if (!InLevel) return;
+        Say(line, seconds);
+    }
+
     void Say(string line, float seconds)
     {
         if (lineRunner == null || string.IsNullOrWhiteSpace(line)) return;

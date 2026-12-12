@@ -229,7 +229,12 @@ public class AntLauncher : MonoBehaviour
         Transform pivot = tip.parent != null ? tip.parent : tip;
         Vector3 p1 = tip.position;
         Vector3 p0 = p1 + pivot.forward * lost;
+        return CompensatedSpeedFrom(v, elevDeg, flat, p0, p1);
+    }
 
+    // p0 = 1 倍長的舌尖、p1 = 看得到的舌尖(世界)
+    float CompensatedSpeedFrom(float v, float elevDeg, Vector3 flat, Vector3 p0, Vector3 p1)
+    {
         float yRef = Mathf.Min(p0.y, p1.y) - compensateFallbackDrop;
         var hits = Physics.RaycastAll(p1, Vector3.down, compensateGroundProbe, compensateGroundMask, QueryTriggerInteraction.Ignore);
         float best = float.MaxValue;
@@ -252,6 +257,60 @@ public class AntLauncher : MonoBehaviour
         if (d <= 0f || denom <= 1e-4f) return v;
         return Mathf.Min(Mathf.Sqrt(g * d * d / denom), v * compensateMaxSpeedMul);
     }
+
+    // ================= 預測(天敵關的瞄準提示用) =================
+    // 跟 EmitOne 同一套算法(不含散布):頭朝 headForward、力道 power 吹得夠久(舌頭長度 = power × 最長)時,
+    // 螞蟻從哪裡噴出、仰角、初速。舌頭跟著頭轉(Mouth 和頭的相對位置不變)。
+    public float Power01Now => source != null ? source.Power01 : 0f;
+    // 這一幀有沒有在噴(噴射模式、真的在吹、力道夠)
+    public bool EmittingNow => (mode == null || mode.ShootMode) && source != null && source.IsRawBlowing && source.Power01 >= minPower;
+
+    public bool PredictLaunch(Vector3 headForward, float power, out Vector3 origin, out Vector3 velocity, out Vector3 mouthPos, out Quaternion mouthRot, out float shownLengthLocal)
+    {
+        origin = velocity = mouthPos = Vector3.zero;
+        mouthRot = Quaternion.identity;
+        shownLengthLocal = 0f;
+        if (aimHead == null || tip == null || headForward.sqrMagnitude < 1e-8f) return false;
+        Transform pivot = tip.parent != null ? tip.parent : tip;
+
+        // 頭轉到 headForward(保持頭頂朝上)時,Mouth 的位置與方向
+        Quaternion headNow = aimHead.rotation;
+        Quaternion headNew = Quaternion.LookRotation(headForward.normalized, Vector3.up);
+        Quaternion rel = Quaternion.Inverse(headNow) * pivot.rotation;
+        Vector3 offset = Quaternion.Inverse(headNow) * (pivot.position - aimHead.position);
+        mouthRot = headNew * rel;
+        mouthPos = aimHead.position + headNew * offset;
+        Vector3 tongueDir = mouthRot * Vector3.forward;
+
+        // 舌頭長度:吹穩時 length = power × 最長;看得到的 = length × 倍率(都不超過 TongueTrigger 的最長)
+        float len = Mathf.Clamp01(power) * tongueMaxLength;
+        float maxL = !driveTongue && tongueOwner != null ? tongueOwner.maxLength : float.MaxValue;
+        float shown = driveTongue ? len : Mathf.Min(len * shootTongueLengthMul, maxL);
+        float full = driveTongue ? len : Mathf.Min(len, maxL);
+        float sz = pivot.lossyScale.z;
+        Vector3 p1 = mouthPos + tongueDir * shown * sz;
+        Vector3 p0 = mouthPos + tongueDir * full * sz;
+        shownLengthLocal = shown;
+
+        // 方向與速度(同 EmitOne)
+        float range = Mathf.Lerp(minRange, maxRange, Mathf.Clamp01(power));
+        float speed = Mathf.Sqrt(Mathf.Max(0f, range) * gravity);
+        Vector3 f = headForward.normalized;
+        Vector3 flat = new Vector3(f.x, 0f, f.z);
+        if (flat.sqrMagnitude < 1e-6f) return false;
+        float headPitch = Mathf.Atan2(f.y, flat.magnitude) * Mathf.Rad2Deg;
+        float elev = Mathf.Clamp(headPitch + extraElevationDeg, minElevationDeg, maxElevationDeg);
+        flat.Normalize();
+        if (compensateShortTongue && !driveTongue && overridingOrShoot && Mathf.Abs(full - shown) * sz > 1e-4f)
+            speed = CompensatedSpeedFrom(speed, elev, flat, p0, p1);
+        Vector3 dir = flat * Mathf.Cos(elev * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(elev * Mathf.Deg2Rad);
+        origin = p1;
+        velocity = dir * speed;
+        return true;
+    }
+
+    // 預測時是否套用補速度:噴射模式中(接手舌頭)才會補,跟 LostTipDistanceWorld 一致
+    bool overridingOrShoot => overriding || (mode != null && mode.ShootMode);
 
     void OnApplicationQuit()
     {
