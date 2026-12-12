@@ -21,7 +21,8 @@ using UnityEngine;
 // 每換一個狀態在 Console 印一行「[HeronLevel] 天敵關:…」。
 public class HeronLevel : MonoBehaviour
 {
-    public enum Phase { Idle, AApproach, ATarget, AWindow, BChase, Passed, Dead }
+    // ABuffer = 觸發後天敵停在原地盯著玩家(緩衝)
+    public enum Phase { Idle, ABuffer, AApproach, ATarget, AWindow, BChase, Passed, Dead }
 
     [Header("連結(留空 = 自動找)")]
     public HeronThreat heron;
@@ -48,6 +49,12 @@ public class HeronLevel : MonoBehaviour
     public Vector3 nearTriggerPoint = new Vector3(-28.39f, 17.12f, -12.155f);
     [Tooltip("公尺(世界,水平)。0 = 不用這個保險")]
     [Min(0f)] public float nearTriggerRadius = 3.5f;
+
+    [Header("天敵起始位置與緩衝")]
+    [Tooltip("天敵一開始站的位置和方向(場景裡可以拖的物件)。留空 = HeronRoot 在場景裡的位置")]
+    public Transform heronStart;
+    [Tooltip("觸發後天敵先停在原地、轉頭盯著玩家幾秒,再用追人速度走過來(只有第一次觸發)")]
+    [Min(0f)] public float bufferSeconds = 3f;
 
     [Header("A 遠距干擾")]
     [Tooltip("天敵走到離玩家這個距離(公尺,世界,水平)才進慢動作、出現標靶、開始倒數")]
@@ -90,6 +97,7 @@ public class HeronLevel : MonoBehaviour
     public float restartDelay = 2f;
 
     [Header("台詞")]
+    [TextArea(1, 3)] public string warningLine = "小心，天敵來了！";
     [TextArea(1, 3)] public string targetLine = "把螞蟻殘骸吹到天敵頭上的標靶！";
     [TextArea(1, 3)] public string filledLine = "天敵被干擾了！快從窗戶爬進實驗室！";
     [TextArea(1, 3)] public string windupLine = "雙手握拳，張開雙臂，讓身體膨脹！";
@@ -192,7 +200,8 @@ public class HeronLevel : MonoBehaviour
         if (heron == null) { Debug.LogError("[HeronLevel] 找不到 HeronThreat,天敵關不會開始。", this); enabled = false; return; }
         if (triggerZone == null && nearTriggerRadius <= 0f) Debug.LogWarning("[HeronLevel] 沒有觸發範圍,也沒有靠近實驗室的保險,天敵關不會開始。", this);
         if (windowZones == null || windowZones.Length == 0) Debug.LogWarning("[HeronLevel] 沒有指定窗戶範圍,永遠不會過關。", this);
-        if (font != null) font.TryAddCharacters(speaker + targetLine + filledLine + windupLine + blockedLine, out _);
+        if (heronStart != null) heron.SetHome(heronStart.position, heronStart.rotation);
+        if (font != null) font.TryAddCharacters(speaker + warningLine + targetLine + filledLine + windupLine + blockedLine, out _);
         OnValidate();
         if (launcher != null && EscapeDistance >= launcher.maxRange) Debug.LogWarning("[HeronLevel] " + rangeCheckInfo, this);
 
@@ -224,6 +233,10 @@ public class HeronLevel : MonoBehaviour
         {
             case Phase.Idle:
                 if (PlayerTriggered()) BeginLevel();
+                break;
+
+            case Phase.ABuffer:
+                if (Time.time >= phaseEndTime) EnterA();
                 break;
 
             case Phase.AApproach:
@@ -283,7 +296,22 @@ public class HeronLevel : MonoBehaviour
         HideShootButton(true);
         Hp = maxHp;
         targetRounds = 0;
-        EnterA();
+        EnterBuffer();
+    }
+
+    // 緩衝:天敵停在原地、轉頭盯著玩家(只走近不咬 + 停下距離無限大 = 原地轉身)
+    void EnterBuffer()
+    {
+        SetPhase(Phase.ABuffer);
+        heron.heronTimeScale = 1f;
+        heron.approachOnly = true;
+        heron.holdDistance = float.MaxValue;
+        heron.windupRealSeconds = 0f;
+        heron.painSecondsAfterBite = 0f;
+        if (heron.CurrentState != HeronThreat.State.Approach) heron.BeginApproach();
+        phaseEndTime = Time.time + bufferSeconds;
+        Say(warningLine);
+        Log($"緩衝:天敵停在原地盯著玩家 {bufferSeconds:F1} 秒(距離 {FlatDistance():F2} m)");
     }
 
     void EnterA()

@@ -450,6 +450,18 @@ public class HeronThreat : MonoBehaviour
         transform.position = pos;
     }
 
+    // 換起點,連方向一起(只用 Y 軸):之後待命、ResetRound 都用這個位置和方向
+    // rot 的前方 = 天敵臉朝的方向(模型轉角 modelYawOffsetDeg 這裡自己加)
+    public void SetHome(Vector3 pos, Quaternion rot)
+    {
+        float y = rot.eulerAngles.y;
+        home = pos;
+        homeRotation = Quaternion.Euler(0f, y + modelYawOffsetDeg, 0f);
+        yaw = y;
+        hasGroundY = false;
+        transform.SetPositionAndRotation(pos, homeRotation);
+    }
+
     // ================= 天敵關用 =================
 
     // 正在吃痛(退開途中,或一口做完後原地甩頭):HeronNeckAim 照被迫停住的幅度甩頭
