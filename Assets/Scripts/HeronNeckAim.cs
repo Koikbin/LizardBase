@@ -226,7 +226,7 @@ public class HeronNeckAim : MonoBehaviour
             targetDelta = ClampDelta(inverseParent * deltaW * parentRot);
         }
 
-        float k = 1f - Mathf.Exp(-Mathf.Max(0f, speed) * Time.deltaTime);
+        float k = 1f - Mathf.Exp(-Mathf.Max(0f, speed) * heron.HeronDeltaTime);
         smoothedDelta = Quaternion.Slerp(smoothedDelta, targetDelta, k);
         // 被螞蟻攻擊:在平滑後的姿勢上疊一個左右甩動(平滑太慢會把甩頭抹掉,所以疊在後面)。
         // 脖子休息時幾乎垂直,繞垂直軸轉頭頂不會動;所以繞「脖子目前朝向的水平方向」轉,脖子往左右兩側擺。
@@ -234,11 +234,11 @@ public class HeronNeckAim : MonoBehaviour
         float shakeTarget = 0f;
         if (active && !strike)
             shakeTarget = heron.forcedStop ? shakeStunnedDeg : shakeLoadedDeg * Mathf.Clamp01(heron.suppression01);
-        shakeAmp = Mathf.Lerp(shakeAmp, shakeTarget, 1f - Mathf.Exp(-shakeBlendSpeed * Time.deltaTime));
+        shakeAmp = Mathf.Lerp(shakeAmp, shakeTarget, 1f - Mathf.Exp(-shakeBlendSpeed * heron.HeronDeltaTime));
         Quaternion shaken = smoothedDelta;
         if (shakeAmp > 0.05f)
         {
-            shakePhase += Time.deltaTime * shakeHz * 2f * Mathf.PI;
+            shakePhase += heron.HeronDeltaTime * shakeHz * 2f * Mathf.PI;
             float deg = Mathf.Sin(shakePhase) * shakeAmp;
             // 轉軸 = 垂直於脖子方向、也垂直於側面方向 → 脖子根部到嘴尖整條往側面擺(擺幅最大)
             Vector3 neckDirW = (parentRot * (smoothedDelta * restDirParent)).normalized;
