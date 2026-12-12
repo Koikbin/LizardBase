@@ -80,7 +80,7 @@ public class LizardLocomotion : MonoBehaviour
     [Tooltip("握拳:開始轉的時候,轉向那隻手的握拳程度(0~1)至少要這麼多(半握的手不會開始轉)")]
     [Range(0.5f, 1f)] [SerializeField] private float fistTurnMinFist = 0.8f;
     [Tooltip("握拳:開始轉的時候,兩隻手的握拳程度要相差這麼多以上(一手握拳、一手張開才轉;另一隻手追蹤不到算 0)。只在開始時檢查")]
-    [Range(0f, 1f)] [SerializeField] private float fistTurnMinDifference = 0.5f;
+    [Range(0f, 1f)] [SerializeField] private float fistTurnMinDifference = 0.3f;
     [Tooltip("握拳:打勾 = 一次握拳只往開始拉的那個方向轉,往回拉不轉(放開拳頭時順勢往回不會轉回去)")]
     [SerializeField] private bool fistTurnOneWay = true;
     [Tooltip("握拳/連續:手橫向移動 1 公尺(真實)轉幾度。200 = 手移 30 公分轉 60°")]

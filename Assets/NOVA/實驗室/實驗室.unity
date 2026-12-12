@@ -12093,6 +12093,8 @@ MonoBehaviour:
   fistTurnStartDistance: 0.02
   fistTurnOutwardOnly: 0
   fistTurnReleaseAt: 0.65
+  fistTurnMinFist: 0.8
+  fistTurnMinDifference: 0.3
   fistTurnOneWay: 1
   turnDegreesPerMeter: 200
   snapTurnAngle: 30
