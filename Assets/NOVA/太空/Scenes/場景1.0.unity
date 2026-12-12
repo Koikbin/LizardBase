@@ -61488,6 +61488,9 @@ MonoBehaviour:
   glideVelocitySmoothing: 0.08
   climbGripWithFist: 0
   lostTrackingHoldSeconds: 0.5
+  handClimbSmoothing: 0.08
+  handClimbStillSpeed: 0.03
+  handClimbMaxSpeed: 2.5
   requirePalmDown: 1
   palmDownMaxAngle: 60
   palmDownHysteresis: 10
@@ -93956,6 +93959,7 @@ GameObject:
   - component: {fileID: 3647353823229118858}
   - component: {fileID: 8043295584361866683}
   - component: {fileID: 6035777713979010160}
+  - component: {fileID: 8043295584361866684}
   m_Layer: 0
   m_Name: "\u7269\u4EF6_4135"
   m_TagString: Untagged
@@ -167289,6 +167293,7 @@ GameObject:
   - component: {fileID: 2170330430565265336}
   - component: {fileID: 7593077492237115039}
   - component: {fileID: 8324131973088846148}
+  - component: {fileID: 8324131973088846149}
   m_Layer: 0
   m_Name: "\u7269\u4EF6_1176"
   m_TagString: Untagged
@@ -436968,6 +436973,19 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 125143290440715659}
   m_Mesh: {fileID: -7887992005765894137, guid: b65cd3803203d7048993a18561e39af4, type: 3}
+--- !u!114 &8043295584361866684
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 125143290440715659}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 163ea1ca2b029b840861979cf17ebafe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TongueGrabSurface
+  grabbable: 1
 --- !u!23 &8043656565148537521
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -448891,6 +448909,19 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8324131973088846149
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1758642001182949494}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 163ea1ca2b029b840861979cf17ebafe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TongueGrabSurface
+  grabbable: 1
 --- !u!23 &8324238212806358403
 MeshRenderer:
   m_ObjectHideFlags: 0
