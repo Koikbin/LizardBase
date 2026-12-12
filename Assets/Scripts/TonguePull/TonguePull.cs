@@ -93,6 +93,10 @@ public class TonguePull : MonoBehaviour
     public bool handPullToEnd = true;
     [Tooltip("Hand Pull To End:一路拉到抓點的速度(真實公尺/秒)。拉的當下手更快就照手的速度(不超過 Hand Pull Max Speed)")]
     public float handPullToEndSpeed = 4.5f;
+    [Tooltip("一路拉到底(用手 Hand Pull To End、扳機 Pull To End On Press)時被擋住:打勾 = 不足的距離直接沿舌頭補上,強制拉到抓點" +
+             "(往下的部分不補,不會被拉進地面);不勾 = 舊的行為,被擋住 Stuck Seconds 秒就放開")]
+    public bool forcePullThrough = true;
+    bool wasForcing;
 
     [Header("拉到牆面:接成爬牆")]
     [Tooltip("打勾 = 到達抓點或卡住而放開時,身體旁邊有 Climbable 牆面就掛在牆上(不往下掉),手碰到牆就接成爬牆。不勾 = 舊的行為:放開就恢復重力")]
@@ -433,6 +437,7 @@ public class TonguePull : MonoBehaviour
         // 抓穩那一刻扳機還按著(用扳機伸舌頭、累積)→ 要先放開一次才開始拉
         pullArmed = !TriggerHeld();
         pullCommitted = false;
+        wasForcing = false;
         // 抓穩後掛在舌頭上:爬行、重力暫停
         locomotion.ExternalPause = true;
         pausedLocomotion = true;
@@ -494,7 +499,24 @@ public class TonguePull : MonoBehaviour
         {
             float step = Mathf.Min(speed * dt, dist - arriveDistance * s * 0.5f);
             Vector3 before = controller.transform.position;
-            controller.Move(toAnchor / dist * Mathf.Max(0f, step));
+            Vector3 dirToAnchor = toAnchor / dist;
+            controller.Move(dirToAnchor * Mathf.Max(0f, step));
+            // 一路拉到底時被擋住(身體膠囊擦到邊角;舌頭的線本身是通的):不足的距離直接沿舌頭補上。
+            // 往下的部分不補,避免被拉進地面
+            if (forcePullThrough && pullCommitted && step > 0f)
+            {
+                float lack = step - Vector3.Dot(controller.transform.position - before, dirToAnchor);
+                if (lack > step * 0.3f)
+                {
+                    Vector3 push = dirToAnchor * lack;
+                    if (push.y < 0f) push.y = 0f;
+                    controller.transform.position += push;
+                    Physics.SyncTransforms();
+                    if (!wasForcing) Log($"被擋住,強制沿舌頭拉過去(差 {lack / s:F3} m 真實)");
+                    wasForcing = true;
+                }
+                else wasForcing = false;
+            }
             pulledDistance += (controller.transform.position - before).magnitude;
             dist = Vector3.Distance(Mouth, anchor);
             if (IsArrived(anchor, dist)) { SetTongueLength(dist); Release(ReleaseReason.Arrived, "到達抓點"); return; }
