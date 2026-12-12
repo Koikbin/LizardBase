@@ -7,7 +7,8 @@ using UnityEngine;
 // 不碰鏡頭、不移動玩家。天敵本身不應帶碰撞體。
 public class HeronThreat : MonoBehaviour
 {
-    public enum State { Hidden, Approach, Attack, Retreat }
+    // Recoil = 天敵關:吃痛退開(甩頭擺身體,走到退開目標後停下看著玩家)
+    public enum State { Hidden, Approach, Attack, Retreat, Recoil }
     // Stagger = 被擋下撞開;Strike = 沒擋下,撲出去咬(嘴碰到才算被抓,沒碰到就是咬空)
     public enum BitePhase { Waiting, Windup, Stagger, Strike }
 
@@ -16,6 +17,10 @@ public class HeronThreat : MonoBehaviour
     public static event System.Action OnBiteBlocked;
     public static event System.Action OnPlayerCaught;
     public static event System.Action OnHeronGaveUp;
+    // 天敵關用:嘴碰到玩家(Caught Ends Round 不勾時,取代被抓)、撲咬咬空、這一口的動作做完(擋下的撞開或撲咬結束)
+    public static event System.Action OnBeakHit;
+    public static event System.Action OnBiteMissed;
+    public static event System.Action OnBiteFinished;
     public static int CaughtCount;
     public static int GaveUpCount;
 
@@ -26,6 +31,9 @@ public class HeronThreat : MonoBehaviour
         OnBiteBlocked = null;
         OnPlayerCaught = null;
         OnHeronGaveUp = null;
+        OnBeakHit = null;
+        OnBiteMissed = null;
+        OnBiteFinished = null;
         CaughtCount = 0;
         GaveUpCount = 0;
     }
@@ -179,6 +187,26 @@ public class HeronThreat : MonoBehaviour
     public float HeronTime { get; private set; }
     public float HeronDeltaTime => Time.deltaTime * heronTimeScale;
 
+    [Header("天敵關(由 HeronLevel 控制;不勾 = 舊行為)")]
+    [Tooltip("追人速度(公尺/秒,世界座標)。Use Chase Speed 打勾時,走向玩家和咬空後補步都用這個速度")]
+    public float chaseSpeed = 0.6f;
+    public bool useChaseSpeed = false;
+    [Tooltip("打勾 = 只走近、不咬:走到離玩家 Hold Distance(公尺,世界,水平)就停下來看著玩家")]
+    public bool approachOnly = false;
+    public float holdDistance = 4f;
+    [Tooltip("預告長度改用真實秒數(不受 Heron Time Scale 影響,慢動作時也是這麼久)。0 = 用 Windup Seconds(天敵時間)")]
+    [Min(0f)] public float windupRealSeconds = 0f;
+    [Tooltip("不勾 = 嘴碰到玩家不算被抓:不停住、不顯示失敗畫面,只發 OnBeakHit 事件,撲咬動作照常做完")]
+    public bool caughtEndsRound = true;
+    [Tooltip("每一口做完(擋下的撞開、撲咬)後原地吃痛甩頭幾秒(天敵時間),期間不走不咬,之後玩家還在攻擊距離內就再咬一口。0 = 舊行為(照 Bite Interval 等下一口)")]
+    [Min(0f)] public float painSecondsAfterBite = 0f;
+    [Tooltip("退開時走路的速度(公尺/秒,世界)")]
+    public float recoilSpeed = 0.6f;
+    [Tooltip("吃痛時身體左右擺動的角度(度)")]
+    public float painBodySwayDeg = 10f;
+    [Tooltip("吃痛時身體擺動的速度(次/秒)")]
+    public float painBodySwayHz = 2.5f;
+
     [Header("聲音與震動")]
     [Tooltip("擋下一口時讓兩隻手把震動。")]
     public bool hapticOnBlocked = true;
@@ -235,7 +263,12 @@ public class HeronThreat : MonoBehaviour
     public Quaternion UprightRotation => Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(0f, modelYawOffsetDeg, 0f);
     // 預告進度 0~1(不在預告時是 0)
     public float WindupProgress01 => (CurrentState == State.Attack && CurrentBitePhase == BitePhase.Windup)
-        ? (windupSeconds > 0f ? Mathf.Clamp01((HeronTime - windupStart) / windupSeconds) : 1f) : 0f;
+        ? (windupReal
+            ? (windupRealLen > 0f ? Mathf.Clamp01((Time.time - windupRealStart) / windupRealLen) : 1f)
+            : (windupSeconds > 0f ? Mathf.Clamp01((HeronTime - windupStart) / windupSeconds) : 1f))
+        : 0f;
+    // 這一口的預告還剩幾秒(用真實時間計時時是真實秒,否則是天敵時間秒)
+    float WindupSecondsLeft => windupReal ? windupRealStart + windupRealLen - Time.time : phaseEnd - HeronTime;
     // 撞開進度 0~1(不在撞開時是 0)
     public float StaggerProgress01 =>
         (CurrentState == State.Attack && CurrentBitePhase == BitePhase.Stagger)
@@ -342,6 +375,7 @@ public class HeronThreat : MonoBehaviour
                 case State.Approach: TickApproach(); break;
                 case State.Attack:   TickAttack(); break;
                 case State.Retreat:  TickRetreat(); break;
+                case State.Recoil:   TickRecoil(); break;
             }
             SnapToGround();
         }
@@ -415,6 +449,89 @@ public class HeronThreat : MonoBehaviour
         home = pos;
         transform.position = pos;
     }
+
+    // ================= 天敵關用 =================
+
+    // 正在吃痛(退開途中,或一口做完後原地甩頭):HeronNeckAim 照被迫停住的幅度甩頭
+    public bool PainShaking =>
+        (CurrentState == State.Recoil && !recoilArrived) ||
+        (CurrentState == State.Attack && CurrentBitePhase == BitePhase.Waiting && HeronTime < painUntil);
+    public bool RecoilArrived => CurrentState == State.Recoil && recoilArrived;
+
+    Vector3 recoilTarget;
+    bool recoilArrived;
+    float recoilStuckTime;
+    float painUntil = float.NegativeInfinity;
+    bool strikeHit;            // 這一口撲咬已經碰到玩家(Caught Ends Round 不勾時)
+    bool windupReal;           // 這一口的預告用真實時間計時
+    float windupRealStart, windupRealLen;
+
+    // 吃痛退開:從目前位置走到 target(會被牆擋;卡住 3 秒就停在原地),途中甩頭擺身體,到了停下看著玩家
+    public void BeginRecoil(Vector3 target)
+    {
+        if (!heronEnabled) return;
+        if (CurrentState == State.Attack) transform.position = attackPos;   // 預告的後退位移歸零
+        CurrentBitePhase = BitePhase.Waiting;
+        judgeMax = 0f;
+        stepPending = false;
+        recoilTarget = target;
+        recoilArrived = false;
+        recoilStuckTime = 0f;
+        CurrentState = State.Recoil;
+        LogPhase($"吃痛退開,走向 {target:F2}");
+    }
+
+    // 取消攻擊(天敵關 B → A):回到接近狀態(Approach Only 打勾時就停在原地附近看著玩家),不算放棄
+    public void CancelAttackToApproach()
+    {
+        if (CurrentState == State.Attack) transform.position = attackPos;
+        CurrentBitePhase = BitePhase.Waiting;
+        judgeMax = 0f;
+        stepPending = false;
+        painUntil = float.NegativeInfinity;
+        if (CurrentState != State.Hidden) CurrentState = State.Approach;
+        ApplyRotation(0f);
+        LogPhase("取消攻擊,回到接近");
+    }
+
+    void TickRecoil()
+    {
+        Vector3 pos = transform.position;
+        if (!recoilArrived)
+        {
+            Vector3 to = Flat(recoilTarget - pos);
+            float dist = to.magnitude;
+            float step = recoilSpeed * HeronDeltaTime;
+            if (dist <= Mathf.Max(step, 0.005f))
+            {
+                recoilArrived = true;
+                LogPhase("退開到位,停下");
+            }
+            else
+            {
+                TurnToward(to);
+                Vector3 moved = MoveWithWalls(pos, to / dist * Mathf.Min(step, dist));
+                if (Flat(moved - pos).magnitude < step * 0.2f)
+                {
+                    recoilStuckTime += HeronDeltaTime;
+                    if (recoilStuckTime > 3f) { recoilArrived = true; LogPhase("退開的路被牆擋住,停在這裡"); }
+                }
+                else recoilStuckTime = 0f;
+                transform.position = moved;
+                ApplyRotation(0f);
+                return;
+            }
+        }
+        // 到了:轉過來看著玩家
+        if (player != null)
+        {
+            Vector3 toPlayer = Flat(player.position - transform.position);
+            if (toPlayer.sqrMagnitude > 0.000001f) TurnToward(toPlayer);
+        }
+        ApplyRotation(0f);
+    }
+
+    float MoveSpeed => useChaseSpeed ? chaseSpeed : walkSpeed;
 
     // ================= 各狀態 =================
 
@@ -518,16 +635,24 @@ public class HeronThreat : MonoBehaviour
 
         if (dist > 0.001f) TurnToward(toPlayer);
 
+        // 天敵關 A 段:只走近不咬,走到 holdDistance 就停下看著玩家
+        float stopAt = approachOnly ? Mathf.Max(holdDistance, attackDistance) : attackDistance;
+        if (approachOnly && dist <= stopAt)
+        {
+            ApplyRotation(0f);
+            return;
+        }
+
         // 夠近而且中間沒有牆才咬;隔著牆就在牆邊等(繼續往玩家方向貼著牆滑)
         bool clear = ClearLineToPlayer();
         // 容許 1 mm 誤差:每一步剛好走到攻擊距離,座標大(場景 1 的 x ≈ -27)時浮點誤差會讓距離永遠多一點點,天敵卡在原地不咬
-        if (dist <= attackDistance + AttackReachEpsilon && clear)
+        if (!approachOnly && dist <= attackDistance + AttackReachEpsilon && clear)
         {
             EnterAttack();
             return;
         }
 
-        float step = Mathf.Min(walkSpeed * SuppressedSpeedFactor * HeronDeltaTime, Mathf.Max(0f, dist - attackDistance));
+        float step = Mathf.Min(MoveSpeed * SuppressedSpeedFactor * HeronDeltaTime, Mathf.Max(0f, dist - stopAt));
         Vector3 next = step > 0f ? MoveWithWalls(pos, toPlayer / dist * step) : pos;
         bool blocked = step > 0.00001f && Flat(next - pos).magnitude < step * 0.2f;
         if (blocked != wallBlocked)
@@ -538,7 +663,7 @@ public class HeronThreat : MonoBehaviour
         transform.position = next;
         ApplyRotation(0f);
 
-        if (Flat(player.position - next).magnitude <= attackDistance + AttackReachEpsilon && ClearLineToPlayer()) EnterAttack();
+        if (!approachOnly && Flat(player.position - next).magnitude <= attackDistance + AttackReachEpsilon && ClearLineToPlayer()) EnterAttack();
     }
 
     void EnterAttack()
@@ -575,6 +700,9 @@ public class HeronThreat : MonoBehaviour
                     phaseEnd += HeronDeltaTime;
                     break;
                 }
+
+                // 天敵關:一口做完後原地吃痛甩頭,期間不走不咬(結束時 phaseEnd = painUntil,玩家還在攻擊距離內就馬上再預告)
+                if (HeronTime < painUntil) break;
 
                 // 玩家走遠了:重新走過去,不要在原地對空氣(地板)一直咬
                 if (toPlayer.magnitude > attackDistance + reengageMargin)
@@ -618,16 +746,16 @@ public class HeronThreat : MonoBehaviour
                     break;   // offset、tilt 維持 0
                 }
 
-                float t = windupSeconds > 0f ? Mathf.Clamp01((HeronTime - windupStart) / windupSeconds) : 1f;
+                float t = WindupProgress01;
                 float s = Mathf.SmoothStep(0f, 1f, t);
                 offset = -windupBackDistance * s;
                 tilt = windupTiltDeg * s;
 
-                // 預告結束前 biteGraceSeconds 內的最大膨脹值(含結束那一幀)
-                if (HeronTime >= phaseEnd - biteGraceSeconds)
+                // 預告結束前 biteGraceSeconds 內的最大膨脹值(含結束那一幀);預告用真實時間時,這段也用真實時間
+                if (WindupSecondsLeft <= biteGraceSeconds)
                     judgeMax = Mathf.Max(judgeMax, ReadExpand());
 
-                if (HeronTime >= phaseEnd)
+                if (WindupSecondsLeft <= 0f)
                 {
                     ResolveBite(toPlayer.magnitude);
                     if (CurrentState != State.Attack) return;   // 被抓了,已經停下
@@ -663,8 +791,7 @@ public class HeronThreat : MonoBehaviour
                         GiveUp();
                         return;
                     }
-                    CurrentBitePhase = BitePhase.Waiting;
-                    phaseEnd = HeronTime + biteInterval;
+                    FinishBite();
                 }
                 break;
             }
@@ -690,12 +817,17 @@ public class HeronThreat : MonoBehaviour
                 // 有沒有咬到由 HeronNeckAim 在 LateUpdate 擺好姿勢後呼叫 CheckBeakContact 判定
                 if (HeronTime >= phaseEnd)
                 {
+                    offset = 0f; tilt = 0f;
+                    if (strikeHit)
+                    {
+                        FinishBite();   // 天敵關:已經碰到玩家(扣血由 OnBeakHit 處理),不算咬空
+                        break;
+                    }
                     MissCount++;
                     Debug.Log($"[Heron] t={Time.time:F1}s 咬空:嘴尖最近離玩家頭 {strikeClosest:F3}m,要 ≤ {HitRadius:F3}m 才算咬到"
                             + $"(換算玩家真實大小 {strikeClosest / RigScaleNow:F2}m / {biteHitRadius:F2}m)", this);
-                    offset = 0f; tilt = 0f;
-                    CurrentBitePhase = BitePhase.Waiting;
-                    phaseEnd = HeronTime + biteInterval;
+                    OnBiteMissed?.Invoke();
+                    FinishBite();
                     PlanStepAfterMiss();
                 }
                 break;
@@ -719,7 +851,11 @@ public class HeronThreat : MonoBehaviour
         CurrentBitePhase = BitePhase.Windup;
         windupStart = HeronTime;
         phaseEnd = HeronTime + windupSeconds;
+        windupReal = windupRealSeconds > 0f;
+        windupRealStart = Time.time;
+        windupRealLen = windupRealSeconds;
         judgeMax = 0f;
+        strikeHit = false;
         PlayClip(windupClip);
         LogPhase($"第 {blockedCount + 1} 口 預告開始");
         UpdateBiteLean();
@@ -762,7 +898,17 @@ public class HeronThreat : MonoBehaviour
                 warnedNoContactCheck = true;
                 Debug.LogWarning("[HeronThreat] 勾了 Require Beak Contact,但沒有可用的 HeronNeckAim(找不到嘴尖),改用舊行為:沒擋下就算被抓。", this);
             }
-            Caught(holdAtFullLunge: false);
+            if (!caughtEndsRound)
+            {
+                // 天敵關:沒有嘴尖可以判定 → 沒擋下就算碰到(扣血),撲咬動作照常做完
+                CurrentBitePhase = BitePhase.Strike;
+                staggerStart = HeronTime;
+                phaseEnd = HeronTime + strikeSeconds;
+                strikeClosest = float.PositiveInfinity;
+                strikeHit = true;
+                OnBeakHit?.Invoke();
+            }
+            else Caught(holdAtFullLunge: false);
         }
     }
 
@@ -899,8 +1045,17 @@ public class HeronThreat : MonoBehaviour
 
         float d = Vector3.Distance(beakTip, player.position);
         strikeClosest = Mathf.Min(strikeClosest, d);
-        if (d <= HitRadius)
+        if (d <= HitRadius && !strikeHit)
         {
+            if (!caughtEndsRound)
+            {
+                // 天敵關:碰到 = 扣血(OnBeakHit),不停住,撲咬動作照常做完
+                strikeHit = true;
+                Debug.Log($"[Heron] t={Time.time:F1}s 嘴尖碰到玩家(距離 {d:F3}m ≤ {HitRadius:F3}m)→ 戳中", this);
+                PlayCaughtFeedback();
+                OnBeakHit?.Invoke();
+                return;
+            }
             Debug.Log($"[Heron] t={Time.time:F1}s 嘴尖碰到玩家(距離 {d:F3}m ≤ {HitRadius:F3}m)→ 被抓", this);
             Caught(holdAtFullLunge: true);
         }
@@ -920,6 +1075,20 @@ public class HeronThreat : MonoBehaviour
         lungeActual = lunge;
         waitingAfterCatch = true;
         caughtStart = holdAtFullLunge ? HeronTime - caughtLungeSeconds : HeronTime;
+    }
+
+    // 一口做完(撞開或撲咬結束):回到等待;天敵關有吃痛時間就先原地甩頭
+    void FinishBite()
+    {
+        CurrentBitePhase = BitePhase.Waiting;
+        if (painSecondsAfterBite > 0f)
+        {
+            painUntil = HeronTime + painSecondsAfterBite;
+            phaseEnd = painUntil;
+            LogPhase($"這一口做完,原地吃痛甩頭 {painSecondsAfterBite:F1} 秒");
+        }
+        else phaseEnd = HeronTime + biteInterval;
+        OnBiteFinished?.Invoke();
     }
 
     void GiveUp()
@@ -1049,6 +1218,9 @@ public class HeronThreat : MonoBehaviour
         waitingAfterCatch = false;
         CurrentBitePhase = BitePhase.Waiting;
         fleeing = false;
+        painUntil = float.NegativeInfinity;
+        strikeHit = false;
+        windupReal = false;
     }
 
     void LogRoundEnd(string result)
@@ -1117,9 +1289,13 @@ public class HeronThreat : MonoBehaviour
             case State.Approach:
             {
                 float d = player != null ? Flat(player.position - transform.position).magnitude : 0f;
-                line1 = $"APPROACH  {d:F1}m";
+                line1 = approachOnly ? $"APPROACH (no bite, hold {holdDistance:F1}m)  {d:F1}m" : $"APPROACH  {d:F1}m";
+                if (heronTimeScale < 0.999f) line1 += $"  <color=#80C0FF>SLOW x{heronTimeScale:F2}</color>";
                 break;
             }
+
+            case State.Recoil:
+                return recoilArrived ? "<color=#80C0FF>RECOILED  (holding)</color>" : "<color=#FFA040>OUCH! recoiling</color>";
 
             case State.Attack:
                 switch (CurrentBitePhase)
@@ -1134,7 +1310,9 @@ public class HeronThreat : MonoBehaviour
                         line1 = "<color=#FF8040>STRIKE!</color>";
                         break;
                     default:
-                        line1 = $"WAIT  next bite in {Mathf.Max(0f, phaseEnd - now):F1}s";
+                        line1 = HeronTime < painUntil
+                            ? $"<color=#FFA040>OUCH! shaking {painUntil - HeronTime:F1}s</color>"
+                            : $"WAIT  next bite in {Mathf.Max(0f, phaseEnd - now):F1}s";
                         break;
                 }
                 break;
@@ -1210,8 +1388,11 @@ public class HeronThreat : MonoBehaviour
     // 只轉 Y 軸;tilt > 0 = 往後仰(只在預告/撞開時使用)
     void ApplyRotation(float tilt)
     {
+        // 吃痛時身體左右擺(繞面向軸滾動;HeronHipLean 會讓腳留在地上)
+        float sway = PainShaking && painBodySwayDeg > 0f
+            ? Mathf.Sin(HeronTime * painBodySwayHz * 2f * Mathf.PI) * painBodySwayDeg : 0f;
         transform.rotation = Quaternion.Euler(0f, yaw, 0f)
-                           * Quaternion.Euler(-tilt, 0f, 0f)
+                           * Quaternion.Euler(-tilt, 0f, sway)
                            * Quaternion.Euler(0f, modelYawOffsetDeg, 0f);
     }
 

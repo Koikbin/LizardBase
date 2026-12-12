@@ -233,7 +233,7 @@ public class HeronNeckAim : MonoBehaviour
         // 撲咬時不甩,避免影響嘴尖碰到頭的判定
         float shakeTarget = 0f;
         if (active && !strike)
-            shakeTarget = heron.forcedStop ? shakeStunnedDeg : shakeLoadedDeg * Mathf.Clamp01(heron.suppression01);
+            shakeTarget = (heron.forcedStop || heron.PainShaking) ? shakeStunnedDeg : shakeLoadedDeg * Mathf.Clamp01(heron.suppression01);
         shakeAmp = Mathf.Lerp(shakeAmp, shakeTarget, 1f - Mathf.Exp(-shakeBlendSpeed * heron.HeronDeltaTime));
         Quaternion shaken = smoothedDelta;
         if (shakeAmp > 0.05f)
