@@ -62659,9 +62659,13 @@ MonoBehaviour:
   headRadius: 0.06
   warnDistance: 0.03
   blackDepth: 0.05
+  pushBack: 1
+  maxPushMeters: 0.1
+  pushReleaseSeconds: 0.2
   recoverSeconds: 0.15
   fade: 0
   blockedBy: 
+  pushedMeters: 0
 --- !u!1 &1464517859
 GameObject:
   m_ObjectHideFlags: 0
