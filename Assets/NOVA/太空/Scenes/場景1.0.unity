@@ -10789,6 +10789,70 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 119909180815311230, guid: 5d6530e8e7c1a1742a7f04ffe87de166, type: 2}
+--- !u!1 &285039419
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 285039420}
+  - component: {fileID: 285039421}
+  m_Layer: 0
+  m_Name: "\u6A19\u9776\u5713\u9905"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &285039420
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 285039419}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1157132677}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &285039421
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 285039419}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f92e0fcc776a66c419a12554b45c0f61, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HeronTargetPie
+  level: {fileID: 1157132676}
+  heron: {fileID: 0}
+  viewer: {fileID: 0}
+  heightAboveFeet: 1.05
+  diameter: 0.4
+  innerRadiusRatio: 0.18
+  gapDegrees: 3
+  ringWidthRatio: 0.07
+  followSmoothing: 12
+  filledColor: {r: 1, g: 0.78, b: 0.2, a: 0.95}
+  emptyColor: {r: 0.1, g: 0.1, b: 0.12, a: 0.55}
+  ringColor: {r: 1, g: 0.35, b: 0.25, a: 0.95}
+  hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
+  fadeSeconds: 0.3
+  hitPulseScale: 1.15
+  hitPulseSeconds: 0.25
+  filledHoldSeconds: 0.8
+  arcSegmentsPerSlot: 4
+  shownHits: 0
+  alpha: 0
 --- !u!1 &285125862
 GameObject:
   m_ObjectHideFlags: 0
@@ -49547,6 +49611,7 @@ Transform:
   - {fileID: 393017777}
   - {fileID: 691729058}
   - {fileID: 56172464}
+  - {fileID: 285039420}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1158615300
@@ -53558,6 +53623,15 @@ MonoBehaviour:
   tongueMaxLength: 8
   tongueSmoothing: 12
   retractSeconds: 0.12
+  shootTongueLengthMul: 0.6
+  shootTongueThicknessMul: 1.2
+  compensateShortTongue: 1
+  compensateGroundProbe: 5
+  compensateGroundMask:
+    serializedVersion: 2
+    m_Bits: 1
+  compensateFallbackDrop: 0.2
+  compensateMaxSpeedMul: 1.5
   depthProbe: {fileID: 0}
   tongueFollowsDepth: 1
   extraElevationDeg: 15
