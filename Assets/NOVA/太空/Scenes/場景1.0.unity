@@ -82381,7 +82381,7 @@ MonoBehaviour:
   hopMaxDrop: 2
   hopForwardRange: {x: 0.15, y: 1.2}
   hopArcHeight: 0.25
-  hopKeepAwayFromPlayer: 1
+  hopKeepAwayFromPlayer: 0.4
   hopForbiddenZones:
   - {fileID: 695375532}
   forbiddenZonesBlockWalking: 1
