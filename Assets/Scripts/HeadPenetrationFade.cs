@@ -9,6 +9,11 @@ using UnityEngine;
 //   每一幀從膠囊中心往頭的位置做球形掃描,中間被擋住 = 頭鑽進東西了。
 //   快碰到時畫面開始變暗,鑽進去一點就全黑;頭收回來就恢復。
 // 變黑用 Meta 的 OVRScreenFade(畫在所有東西前面),沒有的話自動加在頭(CenterEyeAnchor)上。
+//
+// Push Back 勾選(推回來 + 變暗):頭碰到表面時,把整個視角(OVRCameraRig)水平往反方向推,頭停在表面上,
+//   感覺像被牆擋住;最多推 Max Push Meters,超過的部分(硬往前衝)才照上面的方式變暗。
+//   推的量:變多是立刻的(不會先看到牆裡面),頭收回來時在 Push Release Seconds 內慢慢回到原位。
+//   只推水平方向(往下鑽進地面、往上頂到天花板交給變暗)。不勾 = 舊行為(只變暗)。
 // 距離都用「真實公尺」設定,會乘上目前的玩家縮放(含膨脹)。
 public class HeadPenetrationFade : MonoBehaviour
 {
@@ -27,6 +32,14 @@ public class HeadPenetrationFade : MonoBehaviour
     [Tooltip("鑽進表面多深就全黑")]
     public float blackDepth = 0.05f;
 
+    [Header("推回來(頭碰到牆時視角被擋住)")]
+    [Tooltip("勾選 = 頭碰到表面時把視角水平推回來,推不夠才變暗;不勾 = 只變暗(舊行為)")]
+    public bool pushBack = false;
+    [Tooltip("最多推回多少(真實公尺)。頭探得比這更深才開始變暗")]
+    [Min(0f)] public float maxPushMeters = 0.10f;
+    [Tooltip("頭收回來後,視角花幾秒回到原位")]
+    [Min(0.01f)] public float pushReleaseSeconds = 0.2f;
+
     [Header("變暗速度")]
     [Tooltip("恢復亮度要幾秒(變暗是立刻的,才不會先看到石頭內部)")]
     public float recoverSeconds = 0.15f;
@@ -34,6 +47,8 @@ public class HeadPenetrationFade : MonoBehaviour
     [Header("目前狀態(唯讀)")]
     [Range(0f, 1f)] public float fade;
     public string blockedBy;
+    [Tooltip("目前視角被推回多少(真實公尺)")]
+    public float pushedMeters;
 
     readonly RaycastHit[] hits = new RaycastHit[16];
     OVRScreenFade screenFade;
@@ -44,8 +59,13 @@ public class HeadPenetrationFade : MonoBehaviour
         if (head == null && Camera.main != null) head = Camera.main.transform;
     }
 
+    Transform pushRig;
+    Vector3 applied;          // 目前加在 OVRCameraRig 本地座標上的水平偏移(Player 本地座標)
+    Vector3 lastWritten;      // 上一幀寫進去的 localPosition,用來判斷別人有沒有改過(重設視角、膨脹挪動)
+
     void OnDisable()
     {
+        RemovePush();
         fade = 0f;
         if (screenFade != null) screenFade.SetExplicitFade(0f);
     }
@@ -56,19 +76,76 @@ public class HeadPenetrationFade : MonoBehaviour
         if (head == null || body == null) return;
         EnsureScreenFade();
 
-        float target = Measure();
+        float target;
+        if (pushBack) target = PushAndMeasure();
+        else { RemovePush(); target = Measure(head.position, false, out _, out _); }
+
         // 變暗:立刻;恢復:慢慢亮
         fade = target >= fade ? target : Mathf.MoveTowards(fade, target, Time.deltaTime / Mathf.Max(0.01f, recoverSeconds));
         if (screenFade != null) screenFade.SetExplicitFade(fade);
     }
 
-    // 0 = 沒事,1 = 全黑
-    float Measure()
+    // 推回來:先算「沒推的頭」鑽進去多深 → 決定推多少(水平,上限 maxPush)→ 套到 OVRCameraRig → 用推過的頭算變暗
+    float PushAndMeasure()
     {
+        Transform rig = RigUnderBody();
+        if (rig == null) return Measure(head.position, false, out _, out _);
+        if (rig != pushRig) { pushRig = rig; applied = Vector3.zero; lastWritten = rig.localPosition; }
+
+        // 別人(重設視角、膨脹挪動)這一幀改過 x/z → 他寫的是不含我們偏移的新位置,我們的偏移已經不在了
+        Vector3 cur = rig.localPosition;
+        bool untouched = Mathf.Abs(cur.x - lastWritten.x) < 1e-6f && Mathf.Abs(cur.z - lastWritten.z) < 1e-6f;
+        if (!untouched) applied = Vector3.zero;
+        Vector3 baseLocal = cur - applied;
+
+        float s = head.lossyScale.x;
+        Vector3 appliedWorld = transform.TransformVector(applied);
+        Vector3 rawHead = head.position - appliedWorld;
+
+        Measure(rawHead, true, out float depth, out Vector3 dir);
+        Vector3 want = Vector3.zero;
+        if (depth > 0f)
+        {
+            Vector3 pushWorld = Vector3.ProjectOnPlane(-dir * depth, transform.up);
+            float maxPush = maxPushMeters * s;
+            if (pushWorld.magnitude > maxPush) pushWorld = pushWorld.normalized * maxPush;
+            want = transform.InverseTransformVector(pushWorld);
+        }
+        // 推多:立刻;推少(頭收回來):慢慢放
+        if (want.magnitude >= applied.magnitude - 1e-6f) applied = want;
+        else applied = Vector3.MoveTowards(applied, want, transform.InverseTransformVector(Vector3.right * (maxPushMeters * s)).magnitude * Time.deltaTime / pushReleaseSeconds);
+        applied.y = 0f;
+
+        Vector3 next = new Vector3(baseLocal.x + applied.x, cur.y, baseLocal.z + applied.z);
+        rig.localPosition = next;
+        lastWritten = next;
+        pushedMeters = s > 0f ? transform.TransformVector(applied).magnitude / s : 0f;
+
+        // 推過之後頭的位置:超過表面的部分才變暗(從碰到表面開始算,不提早變暗)
+        return Measure(rawHead + transform.TransformVector(applied), true, out _, out _);
+    }
+
+    void RemovePush()
+    {
+        if (pushRig != null && applied != Vector3.zero)
+        {
+            Vector3 cur = pushRig.localPosition;
+            if (Mathf.Abs(cur.x - lastWritten.x) < 1e-6f && Mathf.Abs(cur.z - lastWritten.z) < 1e-6f)
+                pushRig.localPosition = new Vector3(cur.x - applied.x, cur.y, cur.z - applied.z);
+        }
+        applied = Vector3.zero;
+        pushedMeters = 0f;
+    }
+
+    // 0 = 沒事,1 = 全黑。depth = 頭(球)超過表面多少(世界單位,負的 = 還沒碰到),dir = 膠囊中心 → 頭的方向
+    // fromContact = 變暗從碰到表面才開始算(推回來模式);否則離表面 warnDistance 就開始變暗(舊行為)
+    float Measure(Vector3 headPos, bool fromContact, out float depth, out Vector3 dir)
+    {
+        depth = float.MinValue;
+        dir = Vector3.forward;
         float s = head.lossyScale.x;                         // 真實公尺 → 世界單位(含膨脹)
         Vector3 origin = transform.TransformPoint(body.center);   // 膠囊中心:被碰撞擋著,一定在外面空的地方
         // 沼澤下沉是把 OVRCameraRig 往下移(故意的),檢查時把這段加回來,只看玩家自己的頭往哪裡探
-        Vector3 headPos = head.position;
         Transform rig = RigUnderBody();
         if (rig != null && rig.localPosition.y < 0f) headPos -= transform.TransformVector(new Vector3(0f, rig.localPosition.y, 0f));
         Vector3 toHead = headPos - origin;
@@ -78,7 +155,7 @@ public class HeadPenetrationFade : MonoBehaviour
         blockedBy = null;
         if (dist < 1e-5f) return 0f;
 
-        Vector3 dir = toHead / dist;
+        dir = toHead / dist;
         int n = Physics.SphereCastNonAlloc(origin, radius, dir, hits, dist + warn, mask, QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
         for (int i = 0; i < n; i++)
@@ -91,8 +168,8 @@ public class HeadPenetrationFade : MonoBehaviour
         }
         if (nearest == float.MaxValue) return 0f;
 
-        float depth = dist - nearest;                             // 頭超過表面多少(負的 = 還沒碰到)
-        return Mathf.Clamp01(Mathf.InverseLerp(-warn, blackDepth * s, depth));
+        depth = dist - nearest;                                   // 頭超過表面多少(負的 = 還沒碰到)
+        return Mathf.Clamp01(Mathf.InverseLerp(fromContact ? 0f : -warn, blackDepth * s, depth));
     }
 
     // 頭往上找,直接掛在 Player 底下的那一層(OVRCameraRig)
