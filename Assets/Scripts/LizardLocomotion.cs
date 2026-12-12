@@ -83,6 +83,8 @@ public class LizardLocomotion : MonoBehaviour
     [Range(0f, 1f)] [SerializeField] private float fistTurnMinDifference = 0.3f;
     [Tooltip("握拳:打勾 = 一次握拳只往開始拉的那個方向轉,往回拉不轉(放開拳頭時順勢往回不會轉回去)")]
     [SerializeField] private bool fistTurnOneWay = true;
+    [Tooltip("握拳:印出轉向開始/結束,以及「握著拳往旁邊移、卻沒有轉」的原因(每隻手每 0.5 秒最多一行),用來查轉向不靈敏")]
+    [SerializeField] private bool logFistTurn = true;
     [Tooltip("握拳/連續:手橫向移動 1 公尺(真實)轉幾度。200 = 手移 30 公分轉 60°")]
     [SerializeField] private float turnDegreesPerMeter = 200f;
     [Tooltip("Snap:一次轉幾度")]
@@ -222,6 +224,7 @@ public class LizardLocomotion : MonoBehaviour
         public float turnAccum;          // 握拳轉向:握拳後還沒開始轉前累積的橫向移動(真實公尺)
         public float fist01;             // 握拳程度 0~1(HandInput,沒有遲滯)
         public bool fistTurnSpent;       // 這次握拳已經因為手指張開而停止,要真的放開再握才能再轉
+        public float lastFistTurnMissLog = -10f;
         public float climbSince = -10f;  // 這隻手這次開始抓著牆的時間
         public float pushAccum;          // 往牆推:連續往牆推了多遠(真實公尺)
     }
@@ -1363,15 +1366,22 @@ public class LizardLocomotion : MonoBehaviour
         }
         if (blocked)
         {
-            EndFistTurn(hand, "暫停/舌頭/兩手握拳/爬牆");
+            string why = GamePauseMenu.IsPaused ? "暫停中" : hand.onClimbable ? "這隻手碰到可爬的牆" : otherGripping ? $"另一隻手也握著(握拳 {other.fist01:F2} ≥ {fistTurnReleaseAt:F2})" : "舌頭黏著東西";
+            EndFistTurn(hand, why);
+            NoteFistTurnMiss(hand, latStep, why);
             return;
         }
-        if (hand.fistTurnSpent) return;
+        if (hand.fistTurnSpent)
+        {
+            NoteFistTurnMiss(hand, latStep, $"這次握拳中途斷過,要整隻手張開(握拳 < {0.3f:F1})再握才能再轉(現在握拳 {hand.fist01:F2})");
+            return;
+        }
         // 手指一開始張開就停(HandInput 的放開判定比較慢),這次握拳不能再轉
         if (hand.fist01 < fistTurnReleaseAt)
         {
             if (hand.turnState == TurnState.Turning || hand.turnAccum != 0f) hand.fistTurnSpent = true;
-            EndFistTurn(hand, $"手指張開(握拳 {hand.fist01:F2})");
+            EndFistTurn(hand, $"手指張開(握拳 {hand.fist01:F2} < {fistTurnReleaseAt:F2})");
+            NoteFistTurnMiss(hand, latStep, $"握拳太鬆({hand.fist01:F2} < {fistTurnReleaseAt:F2})");
             return;
         }
         // 只能往外拉:右手往右(+)、左手往左(-)
@@ -1387,22 +1397,36 @@ public class LizardLocomotion : MonoBehaviour
             if (hand.fist01 < fistTurnMinFist || hand.fist01 - otherFist < fistTurnMinDifference)
             {
                 hand.turnAccum = 0f;
+                NoteFistTurnMiss(hand, latStep, hand.fist01 < fistTurnMinFist
+                    ? $"開始轉要握拳 ≥ {fistTurnMinFist:F2}(現在 {hand.fist01:F2})"
+                    : $"兩手握拳要相差 ≥ {fistTurnMinDifference:F2}(這手 {hand.fist01:F2} 另一手 {otherFist:F2})");
                 return;
             }
             hand.turnAccum += latStep;
             if (Mathf.Abs(hand.turnAccum) < fistTurnStartDistance) return;
             hand.turnState = TurnState.Turning;
             hand.turnSign = Mathf.Sign(hand.turnAccum);
-            if (logGrabEvents) Debug.Log($"[Loco] {hand.name} 握拳轉向開始 {(TurnAngle(hand.turnAccum) < 0f ? "←" : "→")}");
+            if (logGrabEvents || logFistTurn) Debug.Log($"[Loco] {hand.name} 握拳轉向開始 {(TurnAngle(hand.turnAccum) < 0f ? "←" : "→")}(握拳 {hand.fist01:F2})");
             RotateView(TurnAngle(hand.turnAccum * turnDegreesPerMeter));
             return;
         }
         RotateView(TurnAngle(latStep * turnDegreesPerMeter));
     }
 
+    // 握著拳、手往旁邊移得夠快(> 0.15 m/s 真實)卻沒有轉:記原因(每隻手每 0.5 秒最多一行)
+    private void NoteFistTurnMiss(Hand hand, float latStep, string why)
+    {
+        if (!logFistTurn) return;
+        float dt = Time.deltaTime;
+        if (dt <= 0f || Mathf.Abs(latStep) / dt < 0.15f) return;
+        if (Time.time - hand.lastFistTurnMissLog < 0.5f) return;
+        hand.lastFistTurnMissLog = Time.time;
+        Debug.Log($"[Loco] {hand.name} 握拳往{(latStep > 0f ? "右" : "左")}移 {Mathf.Abs(latStep) / dt:F2} m/s 但沒轉:{why}");
+    }
+
     private void EndFistTurn(Hand hand, string why)
     {
-        if (hand.turnState == TurnState.Turning && logGrabEvents) Debug.Log($"[Loco] {hand.name} 握拳轉向結束({why})");
+        if (hand.turnState == TurnState.Turning && (logGrabEvents || logFistTurn)) Debug.Log($"[Loco] {hand.name} 握拳轉向結束({why})");
         hand.turnState = TurnState.Idle;
         hand.turnAccum = 0f;
     }

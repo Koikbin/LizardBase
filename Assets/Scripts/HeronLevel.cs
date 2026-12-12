@@ -107,6 +107,11 @@ public class HeronLevel : MonoBehaviour
     [Tooltip("每句顯示幾秒")]
     [Min(0.5f)] public float lineSeconds = 4f;
 
+    [Header("除錯紀錄")]
+    [Tooltip("B 段預告(允許膨脹)期間,每隔一段時間印一行膨脹狀態:膨脹值、手勢量、被哪些條件壓住(沒雙手握拳、頭在動、衰退、手抓著牆…)、擋下後還沒收手")]
+    public bool logWindupExpansion = true;
+    [Min(0.05f)] public float windupLogInterval = 0.25f;
+
     [Header("檢查(唯讀)")]
     [Tooltip("= 追人速度 × 逃開秒數。要小於噴射最遠距離(AntLauncher.maxRange),不然回到 A 段打不到")]
     [SerializeField] float escapeDistanceInfo;
@@ -261,6 +266,7 @@ public class HeronLevel : MonoBehaviour
                 break;
 
             case Phase.BChase:
+                LogWindupExpansion();
                 float d = FlatDistance();
                 // 先等天敵追進逃開距離內(追上了),之後再拉開才算逃開。
                 // 否則 A 段最近停在 aMinDistance(4 m)> 逃開距離(3.6 m)時,B 段一開始就算逃開,天敵永遠不會攻擊
@@ -461,6 +467,22 @@ public class HeronLevel : MonoBehaviour
         if (expansion != null) expansion.useDecay = false;
         foreach (var s in hideSubtitles) if (s != null) s.SetSuppressed(false);
         if (lineRunner != null) lineRunner.Stop();
+    }
+
+    float nextWindupLog;
+
+    // 預告期間每 windupLogInterval 秒一行:膨脹到底被什麼壓住(只是紀錄,不影響行為)
+    void LogWindupExpansion()
+    {
+        if (!logWindupExpansion || expansion == null) return;
+        if (heron.CurrentState != HeronThreat.State.Attack || heron.CurrentBitePhase != HeronThreat.BitePhase.Windup) return;
+        if (Time.time < nextWindupLog) return;
+        nextWindupLog = Time.time + windupLogInterval;
+        float ex = Mathf.Clamp01(Mathf.InverseLerp(1f, expansion.maxScale, expansion.scale));
+        string why = expansion.BlockReason;
+        Log($"預告膨脹紀錄:進度 {heron.WindupProgress01:F2} 膨脹 {ex:F2} 手勢 {expansion.gestureT:F2}(距離 {expansion.distanceT:F2} 手肘 {expansion.elbowT:F2})"
+            + (heron.ExpandLocked ? " | 上一口擋下後還沒收手(不算)" : "")
+            + (string.IsNullOrEmpty(why) ? "" : " | 壓住:" + why));
     }
 
     // ================= 小工具 =================

@@ -42,7 +42,11 @@ public class ExpansionInput : MonoBehaviour
     // 目前是用手(不是手把)
     public static bool UsingHands => HandInput.Instance != null && HandInput.Instance.UsingHands;
     // 這一幀膨脹要不要「兩手都按著/握著」才算數
-    bool NeedHold => UsingHands ? (requireGripButtons || requireFistWithHands) : requireGripButtons;
+    // 偵錯:最近一幀膨脹被哪些條件壓住(空的 = 沒有被壓住)。只是紀錄,不影響行為
+    public string BlockReason { get; private set; } = "";
+    readonly System.Text.StringBuilder reasonSb = new System.Text.StringBuilder();
+
+    bool NeedHold =>UsingHands ? (requireGripButtons || requireFistWithHands) : requireGripButtons;
 
     // ---- 關卡暫時不允許膨脹(天敵關:只有天敵要戳的時候才放開)----
     [Tooltip("打勾 = 暫時不允許膨脹,張開手臂膨脹一律是 0(校準、衰退的收手判定照常)。由天敵關控制器在關卡進行時打開,平常不勾")]
@@ -343,6 +347,7 @@ public class ExpansionInput : MonoBehaviour
             calibration.Tick(distance, trigger);
             SyncCalibration();
             ResetCharge();
+            BlockReason = "還沒量測(校準)";
 
             // 校準中身體回到原本大小,不留著上一次的膨脹
             scale = Mathf.SmoothDamp(scale, 1f, ref velocity, smoothTime);
@@ -373,10 +378,24 @@ public class ExpansionInput : MonoBehaviour
             if (!gripsHeld) gestureT = 0f;
         }
 
+        // 偵錯:這一幀膨脹被哪些條件壓住(給天敵關的預告紀錄看)
+        reasonSb.Length = 0;
+        if (hands && NeedHold && !fistsHeld)
+        {
+            var hi = HandInput.Instance;
+            reasonSb.Append($"沒雙手握拳(左 {(hi.left.valid ? (hi.left.isFist ? "拳" : "開") + hi.left.fist01.ToString("F2") : "追蹤不到")} 右 {(hi.right.valid ? (hi.right.isFist ? "拳" : "開") + hi.right.fist01.ToString("F2") : "追蹤不到")}) ");
+        }
+        if (useElbow && Required && !(ElbowReady && elbowCalibrated)) reasonSb.Append(ElbowReady ? "手肘沒校準 " : "手肘追蹤不到 ");
+
         float t = gestureT;
-        if (useDecay) t = Mathf.Min(t, UpdateCharge(gestureT, Time.deltaTime));
-        if (requireStill && !isStill) t = 0f;
-        if (expansionBlocked) t = 0f;
+        if (useDecay)
+        {
+            float cap = UpdateCharge(gestureT, Time.deltaTime);
+            if (cap < t) reasonSb.Append($"衰退({charge} 容量 {cap:F2}) ");
+            t = Mathf.Min(t, cap);
+        }
+        if (requireStill && !isStill) { t = 0f; reasonSb.Append($"頭在動({headSpeed:F2} m/s) "); }
+        if (expansionBlocked) { t = 0f; reasonSb.Append("關卡擋住 "); }
 
         // 兩手要對稱張開:手肘角度差太多、或兩手一高一低 → 不算膨脹
         if (t >= deadZone)
@@ -393,6 +412,7 @@ public class ExpansionInput : MonoBehaviour
                     Debug.Log($"[Expansion] 兩手不對稱,不膨脹(手勢={t:F2}):手肘 左 {(ElbowReady ? elbow.leftAngle.ToString("F0") : "-")}° 右 {(ElbowReady ? elbow.rightAngle.ToString("F0") : "-")}° 差 {(ElbowReady ? elbowDiff.ToString("F0") : "-")}°(上限 {maxElbowAngleDiff:F0})"
                             + $" | 兩手高低差 {heightDiff:F2}m(上限 {maxHandHeightDiff:F2})", this);
                 }
+                reasonSb.Append(elbowBad ? $"手肘不對稱(差 {elbowDiff:F0}°) " : "").Append(heightBad ? $"兩手高低差 {heightDiff:F2}m " : "");
                 t = 0f;
             }
         }
@@ -406,9 +426,12 @@ public class ExpansionInput : MonoBehaviour
             if (Time.time - lastClimbTime < climbFreezeHoldSeconds)
             {
                 velocity = 0f;
+                reasonSb.Append("手抓著牆或地面(凍住) ");
+                BlockReason = reasonSb.ToString().Trim();
                 return;
             }
         }
+        BlockReason = reasonSb.ToString().Trim();
 
         float targetScale = Mathf.Lerp(1f, maxScale, t);
         if (expansionBlocked && blockedShrinkSeconds > 0f && scale > targetScale)

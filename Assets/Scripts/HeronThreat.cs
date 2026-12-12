@@ -325,6 +325,7 @@ public class HeronThreat : MonoBehaviour
     float staggerStart;
     bool calibrationHeld;       // 曾因校準而暫停出發,校準完要重新計時
     bool expandLocked;          // 擋下後,等玩家先收手才恢復讀膨脹
+    public bool ExpandLocked => expandLocked;   // 給天敵關的預告紀錄看
     bool waitingAfterCatch;     // 被抓後原地待命,不自己計時出發
     float caughtStart;          // 被抓的時間(撲出去的動作從這裡開始)
     float hapticStopAt = -1f;
