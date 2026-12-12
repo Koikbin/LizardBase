@@ -1267,7 +1267,10 @@ public class LizardLocomotion : MonoBehaviour
     private void UpdateFistTurn(Hand hand, float latStep)
     {
         Hand other = hand == leftHand ? rightHand : leftHand;
-        bool blocked = GamePauseMenu.IsPaused || hand.onClimbable || (other != null && other.fist);
+        // 另一隻手「還握得很緊」才擋(兩手一起握拳不轉);用原始握拳程度,不用 HandInput 的放開判定(要 < 0.3 持續 0.15 秒),
+        // 右手拉完半張開、換左手接著拉的時候,左手才不會一直被擋住
+        bool otherGripping = other != null && other.fist && other.fist01 >= fistTurnReleaseAt;
+        bool blocked = GamePauseMenu.IsPaused || hand.onClimbable || otherGripping;
         if (!blocked)
         {
             if (tonguePull == null) tonguePull = FindFirstObjectByType<TonguePull>();
