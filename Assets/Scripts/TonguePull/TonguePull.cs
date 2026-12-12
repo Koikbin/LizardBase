@@ -85,14 +85,14 @@ public class TonguePull : MonoBehaviour
     [Tooltip("身體速度 = 往後拉的速度 × 這個倍數(真實公尺/秒)")]
     public float handPullGain = 2.5f;
     [Tooltip("身體速度上限(真實公尺/秒)")]
-    public float handPullMaxSpeed = 1.5f;
+    public float handPullMaxSpeed = 4.5f;
     [Tooltip("速度平滑時間(秒):越大越滑順、反應越慢")]
     public float handPullSmoothing = 0.1f;
     [Tooltip("打勾 = 雙手往後拉一下就一路拉到抓點,中途手停也不會停在半空中(撞牆卡住照樣放開)。" +
              "不勾 = 舊的行為:手停身體就停、仍然黏著")]
     public bool handPullToEnd = true;
     [Tooltip("Hand Pull To End:一路拉到抓點的速度(真實公尺/秒)。拉的當下手更快就照手的速度(不超過 Hand Pull Max Speed)")]
-    public float handPullToEndSpeed = 1.5f;
+    public float handPullToEndSpeed = 4.5f;
 
     [Header("拉到牆面:接成爬牆")]
     [Tooltip("打勾 = 到達抓點或卡住而放開時,身體旁邊有 Climbable 牆面就掛在牆上(不往下掉),手碰到牆就接成爬牆。不勾 = 舊的行為:放開就恢復重力")]
