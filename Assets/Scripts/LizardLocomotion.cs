@@ -77,6 +77,10 @@ public class LizardLocomotion : MonoBehaviour
     [Tooltip("握拳:轉向中手指一開始張開、握拳程度(0~1)低於這個值就馬上停止轉向,不等 HandInput 的放開判定(0.3 + 0.15 秒)。" +
              "停止後要真的張開手再握一次才能再轉")]
     [Range(0.3f, 0.95f)] [SerializeField] private float fistTurnReleaseAt = 0.65f;
+    [Tooltip("握拳:開始轉的時候,轉向那隻手的握拳程度(0~1)至少要這麼多(半握的手不會開始轉)")]
+    [Range(0.5f, 1f)] [SerializeField] private float fistTurnMinFist = 0.8f;
+    [Tooltip("握拳:開始轉的時候,兩隻手的握拳程度要相差這麼多以上(一手握拳、一手張開才轉;另一隻手追蹤不到算 0)。只在開始時檢查")]
+    [Range(0f, 1f)] [SerializeField] private float fistTurnMinDifference = 0.5f;
     [Tooltip("握拳:打勾 = 一次握拳只往開始拉的那個方向轉,往回拉不轉(放開拳頭時順勢往回不會轉回去)")]
     [SerializeField] private bool fistTurnOneWay = true;
     [Tooltip("握拳/連續:手橫向移動 1 公尺(真實)轉幾度。200 = 手移 30 公分轉 60°")]
@@ -1150,6 +1154,13 @@ public class LizardLocomotion : MonoBehaviour
         if (hand.turnState != TurnState.Turning)
         {
             if (other != null && other.turnState == TurnState.Turning) return;
+            // 開始轉的條件:這隻手握得夠緊,而且比另一隻手緊很多(只在開始時檢查)
+            float otherFist = other != null ? other.fist01 : 0f;
+            if (hand.fist01 < fistTurnMinFist || hand.fist01 - otherFist < fistTurnMinDifference)
+            {
+                hand.turnAccum = 0f;
+                return;
+            }
             hand.turnAccum += latStep;
             if (Mathf.Abs(hand.turnAccum) < fistTurnStartDistance) return;
             hand.turnState = TurnState.Turning;
