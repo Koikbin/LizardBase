@@ -2,7 +2,8 @@ using UnityEngine;
 
 // 天敵關血量條:固定在視野偏下方(掛在頭 CenterEyeAnchor 底下),頭怎麼轉都看得到、沒有延遲。
 // 一條橫的長條,分成 Max Hp 格(3 格),格子是平行四邊形(格線傾斜 Slant Degrees);剩下的亮紅,剛扣的那格閃一下再變暗。
-// 只在天敵關進行中顯示(血量歸零那一下也顯示),過關後淡出。畫在最上面(不會被牆、紅暈蓋住)。
+// 只在被攻擊時顯示:天敵開始準備咬 → 淡入,咬完(不論有沒有扣血)再停留 Linger Seconds 秒 → 淡出;血量歸零那一下也顯示。
+// Only When Attacked 不勾 = 舊行為(天敵關進行中一直顯示)。畫在最上面(不會被牆、紅暈蓋住)。
 // 自己產生網格和材質,執行時產生、不改 prefab。位置、大小、傾斜、顏色、秒數都在 Inspector。
 public class HeronHpBar : MonoBehaviour
 {
@@ -19,7 +20,7 @@ public class HeronHpBar : MonoBehaviour
     [Tooltip("在視線中心往右幾度(負 = 往左)")]
     [Range(-40f, 40f)] public float rightDegrees = 0f;
     [Tooltip("整條的寬度(佔視野幾度)")]
-    [Range(2f, 60f)] public float widthDegrees = 16f;
+    [Range(2f, 110f)] public float widthDegrees = 76f;
     [Tooltip("格子高度(真實公尺)")]
     [Min(0.002f)] public float heightMeters = 0.022f;
     [Tooltip("格線傾斜角度(度,0 = 直的)")]
@@ -33,6 +34,12 @@ public class HeronHpBar : MonoBehaviour
     public Color fullColor = new Color(1f, 0.22f, 0.2f, 0.95f);
     public Color emptyColor = new Color(1f, 1f, 1f, 0.15f);
     public Color frameColor = new Color(0f, 0f, 0f, 0.5f);
+
+    [Header("什麼時候顯示")]
+    [Tooltip("勾選 = 只在天敵攻擊(準備咬到咬完)時顯示;不勾 = 天敵關進行中一直顯示")]
+    public bool onlyWhenAttacked = true;
+    [Tooltip("咬完之後還停留幾秒(真實)再淡出")]
+    [Min(0f)] public float lingerSeconds = 3f;
 
     [Header("動畫(真實秒數)")]
     [Min(0.01f)] public float fadeSeconds = 0.3f;
@@ -54,6 +61,7 @@ public class HeronHpBar : MonoBehaviour
     int lostCell = -1;
     float lostUntil;
     bool dirtyGeometry = true;
+    float showUntil = -1f;
 
     void Awake()
     {
@@ -145,7 +153,14 @@ public class HeronHpBar : MonoBehaviour
         if (dirtyGeometry || (level.MaxHp != cells)) Build();
 
         float dt = Time.unscaledDeltaTime;
-        bool show = level.InLevel || level.CurrentPhase == HeronLevel.Phase.Dead;
+        bool show;
+        if (!onlyWhenAttacked) show = level.InLevel || level.CurrentPhase == HeronLevel.Phase.Dead;
+        else
+        {
+            bool attacking = level.InLevel && level.heron != null && level.heron.CurrentState == HeronThreat.State.Attack;
+            if (attacking || level.CurrentPhase == HeronLevel.Phase.Dead) showUntil = Time.unscaledTime + lingerSeconds;
+            show = Time.unscaledTime < showUntil && (level.InLevel || level.CurrentPhase == HeronLevel.Phase.Dead);
+        }
         alpha = Mathf.MoveTowards(alpha, show ? 1f : 0f, dt / fadeSeconds);
         if (alpha <= 0f) { if (meshRenderer.enabled) meshRenderer.enabled = false; return; }
         if (!meshRenderer.enabled) meshRenderer.enabled = true;
@@ -158,7 +173,11 @@ public class HeronHpBar : MonoBehaviour
         root.localScale = Vector3.one;
 
         int hp = level.Hp;
-        if (shownHp >= 0 && hp < shownHp) { lostCell = hp; lostUntil = Time.unscaledTime + lostBlinkSeconds; }
+        if (shownHp >= 0 && hp < shownHp)
+        {
+            lostCell = hp; lostUntil = Time.unscaledTime + lostBlinkSeconds;
+            showUntil = Mathf.Max(showUntil, Time.unscaledTime + lingerSeconds);
+        }
         shownHp = hp;
 
         int q = 0;
