@@ -340,6 +340,7 @@ public class LizardLocomotion : MonoBehaviour
     private void Update()
     {
         if (Time.deltaTime <= 0f) return;
+        TickFaceTurn();
 
         bool leftGrip, rightGrip;
         if (UseSimulatedHands)
@@ -1443,6 +1444,40 @@ public class LizardLocomotion : MonoBehaviour
     }
 
     // 繞頭的位置轉 TrackingSpace(等於真的轉身):頭的位置、身體(CharacterController)都不動
+    // ---- 強制轉向(天敵關:天敵停下來時讓玩家面向天敵) ----
+    // 轉 TrackingSpace(繞頭的位置),不改頭部追蹤;頭本身朝哪裡由玩家決定,這裡只把「身體/視角的基準」轉過去。
+    bool faceTurning;
+    float faceTurnTotal, faceTurnDone, faceTurnStart, faceTurnSeconds;
+    public bool IsFaceTurning => faceTurning;
+
+    /// 讓頭的水平方向轉向 worldPoint。差不到 minAngle 度就不轉(回傳 false)。seconds = 0 → 一次轉到。
+    public bool TurnToFace(Vector3 worldPoint, float seconds, float minAngle)
+    {
+        if (cameraTransform == null || trackingSpace == null) return false;
+        Vector3 f = cameraTransform.forward; f.y = 0f;
+        Vector3 to = worldPoint - cameraTransform.position; to.y = 0f;
+        if (f.sqrMagnitude < 1e-6f || to.sqrMagnitude < 1e-6f) return false;
+        float a = Vector3.SignedAngle(f, to, Vector3.up);
+        if (Mathf.Abs(a) < minAngle) return false;
+        if (seconds <= 0f) { RotateView(a); faceTurning = false; return true; }
+        faceTurning = true;
+        faceTurnTotal = a;
+        faceTurnDone = 0f;
+        faceTurnStart = Time.time;
+        faceTurnSeconds = seconds;
+        return true;
+    }
+
+    private void TickFaceTurn()
+    {
+        if (!faceTurning) return;
+        float u = Mathf.Clamp01((Time.time - faceTurnStart) / faceTurnSeconds);
+        float target = faceTurnTotal * Mathf.SmoothStep(0f, 1f, u);
+        RotateView(target - faceTurnDone);
+        faceTurnDone = target;
+        if (u >= 1f) faceTurning = false;
+    }
+
     private void RotateView(float angle)
     {
         if (Mathf.Abs(angle) < 1e-4f) return;

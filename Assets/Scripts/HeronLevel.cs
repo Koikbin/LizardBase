@@ -61,13 +61,15 @@ public class HeronLevel : MonoBehaviour
     public float aRangeDistance = 6f;
     [Tooltip("慢動作中天敵最近走到離玩家這個距離就停下(公尺,世界,水平)")]
     public float aMinDistance = 4f;
-    [Tooltip("A 段慢動作倍率(只影響天敵)")]
-    [Range(0.01f, 1f)] public float aSlowScale = 0.2f;
+    [Tooltip("A 段慢動作倍率(只影響天敵)。Slow Ramp 勾選時 = 最後「幾乎靜止」的倍率")]
+    [Range(0.001f, 1f)] public float aSlowScale = 0.02f;
+    [Tooltip("A 段:從正常速度越來越慢、到幾乎靜止要幾秒(真實)。Slow Ramp 勾選才用")]
+    [Min(0f)] public float aRampSeconds = 1.5f;
     [Tooltip("打中幾隻填滿")]
     [Min(1)] public int hitsToFill = 12;
-    [Tooltip("第一次標靶時間(秒)")]
-    public float firstTargetSeconds = 30f;
-    [Tooltip("之後每次標靶時間(秒)")]
+    [Tooltip("第一次標靶時間(秒)。Slow Ramp 勾選時 = 幾乎靜止之後的秒數(倒數從靜止開始)")]
+    public float firstTargetSeconds = 20f;
+    [Tooltip("之後每次標靶時間(秒)。Slow Ramp 勾選時 = 幾乎靜止之後的秒數")]
     public float laterTargetSeconds = 20f;
     [Tooltip("填滿後到窗戶的時間(秒)")]
     public float windowSeconds = 60f;
@@ -79,10 +81,28 @@ public class HeronLevel : MonoBehaviour
     [Header("B 天敵追上來")]
     [Tooltip("追人速度(公尺/秒,世界)。A 段靠近和 B 段追人都用這個(寫進 HeronThreat.chaseSpeed)")]
     public float chaseSpeed = 0.6f;
-    [Tooltip("戳之前的慢動作倍率(只影響天敵)")]
-    [Range(0.01f, 1f)] public float bSlowScale = 0.2f;
-    [Tooltip("慢動作時預告的長度(真實秒數)")]
+    [Tooltip("戳之前的慢動作倍率(只影響天敵)。Slow Ramp 勾選時 = 最後「幾乎靜止」的倍率")]
+    [Range(0.001f, 1f)] public float bSlowScale = 0.02f;
+    [Tooltip("慢動作時預告的長度(真實秒數)。Slow Ramp 勾選時不用(改成 B Ramp Seconds + B Still Seconds)")]
     public float bWindupRealSeconds = 3f;
+    [Tooltip("B 段預告:從正常速度越來越慢、到幾乎靜止要幾秒(真實)。天敵往後縮脖子大部分在這段")]
+    [Min(0f)] public float bRampSeconds = 0.8f;
+    [Tooltip("B 段預告:幾乎靜止撐幾秒(真實),玩家在這段膨脹;結束時判定")]
+    [Min(0.1f)] public float bStillSeconds = 5f;
+    [Tooltip("B 段撲咬(或被擋下撞開)時的速度倍率。1 = 正常速度")]
+    [Range(0.001f, 1f)] public float bStrikeScale = 1f;
+
+    [Header("慢動作越來越慢")]
+    [Tooltip("勾選 = A 段標靶、B 段預告時,天敵從正常速度越來越慢、到幾乎靜止(倍率 A/B Slow Scale),靜止時才顯示提示。不勾 = 舊行為(直接切到慢動作倍率,B 段預告 B Windup Real Seconds)")]
+    public bool slowRamp = true;
+
+    [Header("強制面向天敵")]
+    [Tooltip("勾選 = 天敵停下來時(A 段到幾乎靜止、B 段停下準備咬),玩家的視角轉向天敵")]
+    public bool faceHeronWhenStopped = true;
+    [Tooltip("轉過去要幾秒(真實)。0 = 一次轉到")]
+    [Min(0f)] public float faceTurnSeconds = 0.4f;
+    [Tooltip("已經差不到這麼多度就不轉")]
+    [Range(0f, 90f)] public float faceMinAngle = 20f;
     [Tooltip("戳完之後天敵原地吃痛甩頭幾秒(戳完時已恢復正常速度,所以等於真實秒數)")]
     public float painSeconds = 3f;
     [Tooltip("逃開:玩家和天敵的距離 > 「天敵要花這麼多秒才追得上」的距離(= 追人速度 × 這個秒數)")]
@@ -138,6 +158,13 @@ public class HeronLevel : MonoBehaviour
     bool escapeArmed;          // B 段天敵已經追進逃開距離內(之後拉開才算逃開)
     bool shootButtonWasActive;
     bool savedShootState;
+    LizardLocomotion loco;
+
+    // 慢動作越來越慢:從 1 降到 rampMin,到了(幾乎靜止)才顯示提示
+    enum RampKind { None, A, B }
+    RampKind ramp;
+    float rampStart, rampLen, rampMin;
+    bool rampDone;
     readonly List<GuideScript> createdScripts = new List<GuideScript>();
 
     void Reset()
@@ -172,7 +199,9 @@ public class HeronLevel : MonoBehaviour
         if (shootMode == null) shootMode = FindFirstObjectByType<AntShootMode>();
         if (launcher == null) launcher = FindFirstObjectByType<AntLauncher>();
         if (shootToggle == null) shootToggle = FindFirstObjectByType<GuideShootToggle>();
-        if (playerFeet == null) { var loco = FindFirstObjectByType<LizardLocomotion>(); if (loco != null) playerFeet = loco.transform; }
+        loco = playerFeet != null ? playerFeet.GetComponent<LizardLocomotion>() : null;
+        if (loco == null) loco = FindFirstObjectByType<LizardLocomotion>();
+        if (playerFeet == null && loco != null) playerFeet = loco.transform;
     }
 
     void OnEnable()
@@ -182,6 +211,7 @@ public class HeronLevel : MonoBehaviour
         HeronThreat.OnBeakHit += OnBeakHit;
         HeronThreat.OnBiteMissed += OnBiteMissed;
         HeronThreat.OnBiteFinished += OnBiteFinished;
+        HeronThreat.OnStopToBite += OnStopToBite;
         if (hitVolume != null) hitVolume.AntHit += OnAntHit;
     }
 
@@ -192,6 +222,7 @@ public class HeronLevel : MonoBehaviour
         HeronThreat.OnBeakHit -= OnBeakHit;
         HeronThreat.OnBiteMissed -= OnBiteMissed;
         HeronThreat.OnBiteFinished -= OnBiteFinished;
+        HeronThreat.OnStopToBite -= OnStopToBite;
         if (hitVolume != null) hitVolume.AntHit -= OnAntHit;
     }
 
@@ -234,6 +265,7 @@ public class HeronLevel : MonoBehaviour
 
     void Update()
     {
+        TickRamp();
         switch (CurrentPhase)
         {
             case Phase.Idle:
@@ -267,6 +299,12 @@ public class HeronLevel : MonoBehaviour
 
             case Phase.BChase:
                 LogWindupExpansion();
+                // 撲出去(或被擋下撞開)了:不再慢動作,用撲咬速度
+                if (biteSlow && slowRamp && heron.CurrentBitePhase != HeronThreat.BitePhase.Windup && heron.CurrentBitePhase != HeronThreat.BitePhase.Waiting)
+                {
+                    if (ramp == RampKind.B) CancelRamp();
+                    heron.heronTimeScale = bStrikeScale;
+                }
                 float d = FlatDistance();
                 // 先等天敵追進逃開距離內(追上了),之後再拉開才算逃開。
                 // 否則 A 段最近停在 aMinDistance(4 m)> 逃開距離(3.6 m)時,B 段一開始就算逃開,天敵永遠不會攻擊
@@ -309,6 +347,7 @@ public class HeronLevel : MonoBehaviour
     void EnterBuffer()
     {
         SetPhase(Phase.ABuffer);
+        CancelRamp();
         heron.heronTimeScale = 1f;
         heron.approachOnly = true;
         heron.holdDistance = float.MaxValue;
@@ -323,6 +362,7 @@ public class HeronLevel : MonoBehaviour
     void EnterA()
     {
         SetPhase(Phase.AApproach);
+        CancelRamp();
         heron.heronTimeScale = 1f;
         heron.approachOnly = true;
         heron.holdDistance = aMinDistance;
@@ -337,14 +377,26 @@ public class HeronLevel : MonoBehaviour
     void EnterATarget()
     {
         SetPhase(Phase.ATarget);
-        heron.heronTimeScale = aSlowScale;
-        TargetSecondsTotal = targetRounds == 0 ? firstTargetSeconds : laterTargetSeconds;
+        float still = targetRounds == 0 ? firstTargetSeconds : laterTargetSeconds;
         targetRounds++;
-        phaseEndTime = Time.time + TargetSecondsTotal;
         Hits = 0;
         SetShoot(true);
-        Say(targetLine);
-        Log($"A 段:慢動作 x{aSlowScale:F2}、標靶出現、噴射模式,倒數 {TargetSecondsTotal:F0} 秒(距離 {FlatDistance():F2} m)");
+        if (slowRamp)
+        {
+            // 越來越慢,aRampSeconds 後幾乎靜止,靜止後再倒數 still 秒;提示在靜止時才出現
+            TargetSecondsTotal = aRampSeconds + still;
+            phaseEndTime = Time.time + TargetSecondsTotal;
+            StartRamp(RampKind.A, aRampSeconds, aSlowScale);
+            Log($"A 段:標靶出現、噴射模式,{aRampSeconds:F1} 秒內慢到 x{aSlowScale:F3},之後幾乎靜止 {still:F0} 秒(距離 {FlatDistance():F2} m)");
+        }
+        else
+        {
+            heron.heronTimeScale = aSlowScale;
+            TargetSecondsTotal = still;
+            phaseEndTime = Time.time + TargetSecondsTotal;
+            Say(targetLine);
+            Log($"A 段:慢動作 x{aSlowScale:F2}、標靶出現、噴射模式,倒數 {TargetSecondsTotal:F0} 秒(距離 {FlatDistance():F2} m)");
+        }
     }
 
     void OnAntHit(Vector3 point)
@@ -359,6 +411,7 @@ public class HeronLevel : MonoBehaviour
     {
         SetPhase(Phase.AWindow);
         SetShoot(false);
+        CancelRamp();
         heron.heronTimeScale = 1f;
         Vector3 target = recoilTarget != null ? recoilTarget.position : heron.transform.position;
         heron.BeginRecoil(target);
@@ -372,9 +425,12 @@ public class HeronLevel : MonoBehaviour
         SetPhase(Phase.BChase);
         escapeArmed = false;
         SetShoot(false);
+        CancelRamp();
         heron.heronTimeScale = 1f;
         heron.approachOnly = false;
-        heron.windupRealSeconds = bWindupRealSeconds;
+        heron.windupRealSeconds = slowRamp ? bRampSeconds + bStillSeconds : bWindupRealSeconds;
+        // 往後縮的姿勢跟著天敵時間:越來越慢那段縮大部分,幾乎靜止那段慢慢縮到底,撲出去前剛好縮滿
+        heron.windupPoseHeronSeconds = slowRamp ? RampHeronSeconds(bRampSeconds, bSlowScale) + bStillSeconds * bSlowScale : 0f;
         heron.painSecondsAfterBite = painSeconds;
         if (heron.CurrentState != HeronThreat.State.Approach && heron.CurrentState != HeronThreat.State.Attack) heron.BeginApproach();
         SetExpansionBlocked(true);
@@ -385,10 +441,18 @@ public class HeronLevel : MonoBehaviour
     {
         if (CurrentPhase != Phase.BChase) return;
         biteSlow = true;
-        heron.heronTimeScale = bSlowScale;
         SetExpansionBlocked(false);
-        Say(windupLine);
-        Log($"B 段:預告開始,慢動作 x{bSlowScale:F2},允許膨脹 {bWindupRealSeconds:F1} 秒");
+        if (slowRamp)
+        {
+            StartRamp(RampKind.B, bRampSeconds, bSlowScale);
+            Log($"B 段:預告開始,{bRampSeconds:F1} 秒內慢到 x{bSlowScale:F3},之後幾乎靜止 {bStillSeconds:F1} 秒,允許膨脹 {bRampSeconds + bStillSeconds:F1} 秒");
+        }
+        else
+        {
+            heron.heronTimeScale = bSlowScale;
+            Say(windupLine);
+            Log($"B 段:預告開始,慢動作 x{bSlowScale:F2},允許膨脹 {bWindupRealSeconds:F1} 秒");
+        }
     }
 
     void OnBiteBlocked()
@@ -426,6 +490,7 @@ public class HeronLevel : MonoBehaviour
     {
         if (!biteSlow) return;
         biteSlow = false;
+        if (ramp == RampKind.B) CancelRamp();
         heron.heronTimeScale = 1f;
     }
 
@@ -459,14 +524,72 @@ public class HeronLevel : MonoBehaviour
     void EndLevel()
     {
         EndBiteSlow();
+        CancelRamp();
         heron.heronTimeScale = 1f;
         heron.windupRealSeconds = 0f;
+        heron.windupPoseHeronSeconds = 0f;
         SetShoot(false);
         HideShootButton(false);
         SetExpansionBlocked(false);
         if (expansion != null) expansion.useDecay = false;
         foreach (var s in hideSubtitles) if (s != null) s.SetSuppressed(false);
         if (lineRunner != null) lineRunner.Stop();
+    }
+
+    // ================= 慢動作越來越慢 =================
+
+    void StartRamp(RampKind kind, float seconds, float min)
+    {
+        ramp = kind;
+        rampStart = Time.time;
+        rampLen = seconds;
+        rampMin = min;
+        rampDone = false;
+        if (seconds <= 0f) TickRamp();
+    }
+
+    void CancelRamp()
+    {
+        ramp = RampKind.None;
+        rampDone = false;
+    }
+
+    // 倍率 = min + (1 - min) × (1 - u)²:一開始降得快、越接近靜止降得越慢
+    static float RampScale(float u, float min) => min + (1f - min) * (1f - u) * (1f - u);
+    // 這段 ramp 期間天敵時間總共走多少秒(上面那條曲線的積分)
+    static float RampHeronSeconds(float seconds, float min) => seconds * (min + (1f - min) / 3f);
+
+    void TickRamp()
+    {
+        if (ramp == RampKind.None || rampDone) return;
+        float u = rampLen > 0f ? Mathf.Clamp01((Time.time - rampStart) / rampLen) : 1f;
+        heron.heronTimeScale = RampScale(u, rampMin);
+        if (u < 1f) return;
+        rampDone = true;
+        if (ramp == RampKind.A)
+        {
+            Say(targetLine, Mathf.Max(lineSeconds, phaseEndTime - Time.time));
+            Log($"A 段:幾乎靜止(x{rampMin:F3}),提示「{targetLine}」,剩 {phaseEndTime - Time.time:F1} 秒");
+            FaceHeron("A 段幾乎靜止");
+        }
+        else if (ramp == RampKind.B)
+        {
+            Say(windupLine, bStillSeconds);
+            Log($"B 段:幾乎靜止(x{rampMin:F3}),提示「{windupLine}」,撐 {bStillSeconds:F1} 秒後判定");
+        }
+    }
+
+    void OnStopToBite()
+    {
+        if (CurrentPhase != Phase.BChase) return;
+        FaceHeron("B 段天敵停下準備咬");
+    }
+
+    void FaceHeron(string why)
+    {
+        if (!faceHeronWhenStopped || loco == null) return;
+        if (loco.TurnToFace(heron.transform.position, faceTurnSeconds, faceMinAngle))
+            Log($"{why}:玩家轉向天敵({faceTurnSeconds:F1} 秒)");
     }
 
     float nextWindupLog;
@@ -552,13 +675,15 @@ public class HeronLevel : MonoBehaviour
         return false;
     }
 
-    void Say(string line)
+    void Say(string line) => Say(line, lineSeconds);
+
+    void Say(string line, float seconds)
     {
         if (lineRunner == null || string.IsNullOrWhiteSpace(line)) return;
         var script = ScriptableObject.CreateInstance<GuideScript>();
         script.name = "天敵關台詞(執行時產生)";
         script.defaultSpeaker = speaker;
-        script.steps.Add(new GuideStep { note = "天敵關台詞", line = line, allowContinue = false, autoAdvanceSeconds = lineSeconds });
+        script.steps.Add(new GuideStep { note = "天敵關台詞", line = line, allowContinue = false, autoAdvanceSeconds = Mathf.Max(0.5f, seconds) });
         createdScripts.Add(script);
         lineRunner.script = script;
         lineRunner.startStepNumber = 1;

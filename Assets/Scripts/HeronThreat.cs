@@ -21,6 +21,8 @@ public class HeronThreat : MonoBehaviour
     public static event System.Action OnBeakHit;
     public static event System.Action OnBiteMissed;
     public static event System.Action OnBiteFinished;
+    // 走到玩家旁邊停下來、準備咬(進入 Attack)
+    public static event System.Action OnStopToBite;
     public static int CaughtCount;
     public static int GaveUpCount;
 
@@ -34,6 +36,7 @@ public class HeronThreat : MonoBehaviour
         OnBeakHit = null;
         OnBiteMissed = null;
         OnBiteFinished = null;
+        OnStopToBite = null;
         CaughtCount = 0;
         GaveUpCount = 0;
     }
@@ -222,6 +225,8 @@ public class HeronThreat : MonoBehaviour
     public float holdDistance = 4f;
     [Tooltip("預告長度改用真實秒數(不受 Heron Time Scale 影響,慢動作時也是這麼久)。0 = 用 Windup Seconds(天敵時間)")]
     [Min(0f)] public float windupRealSeconds = 0f;
+    [Tooltip("預告用真實秒數時:往後縮的姿勢改用天敵時間計算,天敵時間走這麼多秒就縮到底(慢動作越慢,縮得越慢;何時撲出去仍看真實秒數)。0 = 舊行為(姿勢跟著真實秒數)")]
+    [Min(0f)] public float windupPoseHeronSeconds = 0f;
     [Tooltip("不勾 = 嘴碰到玩家不算被抓:不停住、不顯示失敗畫面,只發 OnBeakHit 事件,撲咬動作照常做完")]
     public bool caughtEndsRound = true;
     [Tooltip("每一口做完(擋下的撞開、撲咬)後原地吃痛甩頭幾秒(天敵時間),期間不走不咬,之後玩家還在攻擊距離內就再咬一口。0 = 舊行為(照 Bite Interval 等下一口)")]
@@ -290,7 +295,8 @@ public class HeronThreat : MonoBehaviour
     // 預告進度 0~1(不在預告時是 0)
     public float WindupProgress01 => (CurrentState == State.Attack && CurrentBitePhase == BitePhase.Windup)
         ? (windupReal
-            ? (windupRealLen > 0f ? Mathf.Clamp01((Time.time - windupRealStart) / windupRealLen) : 1f)
+            ? (windupPoseHeronSeconds > 0f ? Mathf.Clamp01((HeronTime - windupStart) / windupPoseHeronSeconds)
+               : windupRealLen > 0f ? Mathf.Clamp01((Time.time - windupRealStart) / windupRealLen) : 1f)
             : (windupSeconds > 0f ? Mathf.Clamp01((HeronTime - windupStart) / windupSeconds) : 1f))
         : 0f;
     // 這一口的預告還剩幾秒(用真實時間計時時是真實秒,否則是天敵時間秒)
@@ -928,6 +934,7 @@ public class HeronThreat : MonoBehaviour
         CurrentBitePhase = BitePhase.Waiting;
         phaseEnd = HeronTime + firstBiteDelay;
         LogPhase("停下,準備咬");
+        OnStopToBite?.Invoke();
     }
 
     void TickAttack()

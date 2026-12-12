@@ -49828,9 +49828,10 @@ MonoBehaviour:
   bufferSeconds: 3
   aRangeDistance: 6
   aMinDistance: 4
-  aSlowScale: 0.2
+  aSlowScale: 0.02
+  aRampSeconds: 1.5
   hitsToFill: 12
-  firstTargetSeconds: 30
+  firstTargetSeconds: 20
   laterTargetSeconds: 20
   windowSeconds: 60
   windowZones:
@@ -49838,20 +49839,29 @@ MonoBehaviour:
   - {fileID: 393017775}
   recoilTarget: {fileID: 691729058}
   chaseSpeed: 0.6
-  bSlowScale: 0.2
+  bSlowScale: 0.02
   bWindupRealSeconds: 3
+  bRampSeconds: 0.8
+  bStillSeconds: 5
+  bStrikeScale: 1
+  slowRamp: 1
+  faceHeronWhenStopped: 1
+  faceTurnSeconds: 0.4
+  faceMinAngle: 20
   painSeconds: 3
   escapeSeconds: 6
   maxHp: 3
   restartCheckpoint: "\u7B2C\u4E09\u95DC\u8D77\u9EDE"
   restartDelay: 2
   warningLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01"
-  targetLine: "\u628A\u879E\u87FB\u6B98\u9AB8\u5439\u5230\u5929\u6575\u982D\u4E0A\u7684\u6A19\u9776\uFF01"
+  targetLine: "\u5674\u5C04\u6B98\u9AB8\u5230\u6A19\u9776\u4E0A\uFF01"
   filledLine: "\u5929\u6575\u88AB\u5E72\u64FE\u4E86\uFF01\u5FEB\u5F9E\u7A97\u6236\u722C\u9032\u5BE6\u9A57\u5BA4\uFF01"
   windupLine: "\u96D9\u624B\u63E1\u62F3\uFF0C\u5F35\u958B\u96D9\u81C2\uFF0C\u8B93\u8EAB\u9AD4\u81A8\u8139\uFF01"
   blockedLine: "\u5FEB\u9003\u96E2\u5929\u6575\uFF01"
   speaker: 
   lineSeconds: 4
+  logWindupExpansion: 1
+  windupLogInterval: 0.25
   escapeDistanceInfo: 3.6000001
   rangeCheckInfo: "OK:\u9003\u958B\u8DDD\u96E2 3.60 < \u5674\u5C04\u6700\u9060 8.00"
 --- !u!4 &1157132677
@@ -62040,6 +62050,7 @@ MonoBehaviour:
   fistTurnMinFist: 0.8
   fistTurnMinDifference: 0.3
   fistTurnOneWay: 1
+  logFistTurn: 1
   turnDegreesPerMeter: 200
   snapTurnAngle: 30
   snapTurnSpeed: 0.4
@@ -82435,6 +82446,7 @@ MonoBehaviour:
   approachOnly: 0
   holdDistance: 4
   windupRealSeconds: 0
+  windupPoseHeronSeconds: 0
   caughtEndsRound: 1
   painSecondsAfterBite: 0
   recoilSpeed: 0.6
