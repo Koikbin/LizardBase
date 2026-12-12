@@ -88,6 +88,30 @@ public class HeronThreat : MonoBehaviour
     [Tooltip("撞到的面法線 y 大於這個值 = 地面或緩坡,不擋;小於等於 = 牆。0.6 約等於 53° 的坡。")]
     [Range(0f, 1f)] public float walkableNormalY = 0.6f;
 
+    [Header("跨越高坎(被擋住就短跳過去)")]
+    [Tooltip("勾選 = 走過來、退開時被牆擋住超過 Hop Stuck Seconds,就找前方可以站的地面短跳過去。不勾 = 舊行為(在牆邊等)")]
+    public bool hopWhenStuck = false;
+    [Tooltip("被擋住幾秒才跳(天敵自己的時鐘,慢動作時也會變慢)")]
+    [Min(0f)] public float hopStuckSeconds = 1f;
+    [Tooltip("跳之前先頓一下(秒,天敵的時鐘),身體往下蹲,讓玩家看得出它要跳")]
+    [Min(0f)] public float hopPauseSeconds = 0.3f;
+    [Tooltip("在空中幾秒(天敵的時鐘)")]
+    [Min(0.05f)] public float hopAirSeconds = 0.5f;
+    [Tooltip("最多能跳上多高的坎(公尺,世界,落點比起跳點高多少)")]
+    [Min(0f)] public float hopMaxRise = 1.5f;
+    [Tooltip("最多能往下跳多深(公尺,世界)")]
+    [Min(0f)] public float hopMaxDrop = 2f;
+    [Tooltip("往前找落點的範圍(公尺,世界,水平):最近、最遠")]
+    public Vector2 hopForwardRange = new Vector2(0.15f, 1.2f);
+    [Tooltip("跳躍弧線比起跳點和落點中比較高的那個再高多少(公尺)")]
+    [Min(0f)] public float hopArcHeight = 0.25f;
+    [Tooltip("落點離玩家至少多遠(公尺,世界,水平),不會跳到玩家嘴邊")]
+    [Min(0f)] public float hopKeepAwayFromPlayer = 1f;
+    [Tooltip("不能跳過去、不能落在裡面的範圍(例如實驗室,範圍要往上蓋過屋頂)。撞到的牆、落點、飛行路線碰到任何一個就不跳")]
+    public GameZone[] hopForbiddenZones;
+    [Tooltip("跳之前蹲下的角度(度,往前傾)")]
+    public float hopCrouchTiltDeg = 12f;
+
     [Header("貼地")]
     [Tooltip("勾選 = 走路時腳底跟著地面高低。")]
     public bool snapToGround = true;
@@ -369,15 +393,19 @@ public class HeronThreat : MonoBehaviour
             // 擋下一口後,玩家的真實膨脹要先掉到 rearmBelow 以下一次才解鎖
             if (expandLocked && RawExpand() < rearmBelow) expandLocked = false;
 
-            switch (CurrentState)
+            // 跳的途中:各狀態暫停,位置由跳躍弧線決定(落地時自己貼地)
+            if (!TickHop())
             {
-                case State.Hidden:   TickHidden(); break;
-                case State.Approach: TickApproach(); break;
-                case State.Attack:   TickAttack(); break;
-                case State.Retreat:  TickRetreat(); break;
-                case State.Recoil:   TickRecoil(); break;
+                switch (CurrentState)
+                {
+                    case State.Hidden:   TickHidden(); break;
+                    case State.Approach: TickApproach(); break;
+                    case State.Attack:   TickAttack(); break;
+                    case State.Retreat:  TickRetreat(); break;
+                    case State.Recoil:   TickRecoil(); break;
+                }
+                if (!Hopping) SnapToGround();
             }
-            SnapToGround();
         }
 
         UpdateLabel();
@@ -397,8 +425,10 @@ public class HeronThreat : MonoBehaviour
 
         Vector3 p = transform.position;
         float reference = hasGroundY ? groundY : p.y;
-        Vector3 origin = new Vector3(p.x, reference + groundCastHeight, p.z);
-        int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, groundCastHeight + groundCastDepth,
+        // 至少要比「直接走上去的坎」高一點,不然走上坎之後射線從石頭裡面打,量不到上面的地面
+        float castHeight = Mathf.Max(groundCastHeight, stepHeight + 0.05f);
+        Vector3 origin = new Vector3(p.x, reference + castHeight, p.z);
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, castHeight + groundCastDepth,
                                             groundMask, QueryTriggerInteraction.Ignore);
         float best = float.MaxValue;
         float targetY = 0f;
@@ -439,6 +469,7 @@ public class HeronThreat : MonoBehaviour
     {
         if (!Application.isPlaying) { Debug.LogWarning("[HeronThreat] 請在 Play 時使用。", this); return; }
         StopHaptics();
+        AbortHop();
         transform.SetPositionAndRotation(home, homeRotation);
         yaw = homeRotation.eulerAngles.y - modelYawOffsetDeg;
         EnterHidden(true);
@@ -523,7 +554,8 @@ public class HeronThreat : MonoBehaviour
             {
                 TurnToward(to);
                 Vector3 moved = MoveWithWalls(pos, to / dist * Mathf.Min(step, dist));
-                if (Flat(moved - pos).magnitude < step * 0.2f)
+                bool stuck = Flat(moved - pos).magnitude < step * 0.2f;
+                if (stuck)
                 {
                     recoilStuckTime += HeronDeltaTime;
                     if (recoilStuckTime > 3f) { recoilArrived = true; LogPhase("退開的路被牆擋住,停在這裡"); }
@@ -531,6 +563,7 @@ public class HeronThreat : MonoBehaviour
                 else recoilStuckTime = 0f;
                 transform.position = moved;
                 ApplyRotation(0f);
+                if (!recoilArrived && NoteStuckForHop(stuck, to)) recoilStuckTime = 0f;
                 return;
             }
         }
@@ -545,10 +578,215 @@ public class HeronThreat : MonoBehaviour
 
     float MoveSpeed => useChaseSpeed ? chaseSpeed : walkSpeed;
 
+    // ================= 跨越高坎 =================
+    // 走過來(Approach)、退開(Recoil)時被牆擋住超過 hopStuckSeconds:往前找可以站的地面,
+    // 頓一下(蹲)→ 沿弧線飛過去 → 落地。不能跳:撞到的牆、落點、飛行路線碰到 hopForbiddenZones(實驗室),
+    // 落點太陡、上方空間不夠、離玩家太近、坎比 hopMaxRise 高。跳的途中狀態不變(只是暫停各狀態的動作),落地後接著做。
+
+    enum HopPhase { None, Pause, Air }
+    HopPhase hopPhase;
+    float hopStuckTime, hopPhaseStart, hopApexY;
+    Vector3 hopFrom, hopTo, hopDir;
+    string lastHopFail;
+    public bool Hopping => hopPhase != HopPhase.None;
+
+    // blocked = 這一幀被擋住;回傳 true = 開始跳了
+    bool NoteStuckForHop(bool blocked, Vector3 dir)
+    {
+        if (!hopWhenStuck || !blocked || Hopping) { hopStuckTime = 0f; if (!blocked) lastHopFail = null; return false; }
+        hopStuckTime += HeronDeltaTime;
+        if (hopStuckTime < hopStuckSeconds) return false;
+        hopStuckTime = 0f;
+        return TryStartHop(dir);
+    }
+
+    void AbortHop()
+    {
+        hopPhase = HopPhase.None;
+        hopStuckTime = 0f;
+        lastHopFail = null;
+    }
+
+    bool TryStartHop(Vector3 dir)
+    {
+        dir = Flat(dir);
+        if (dir.sqrMagnitude < 1e-8f) return false;
+        dir.Normalize();
+        Vector3 pos = transform.position;
+        Vector3 feet = pos - Vector3.up * groundOffset;
+
+        float minD = hopForwardRange.x;
+        if (CastWall(pos, dir, Mathf.Max(hopForwardRange.y, 0.05f), out RaycastHit wall))
+        {
+            if (InHopForbidden(wall.point)) return HopFailed("前面是禁止跳的範圍(實驗室)");
+            minD = Mathf.Max(minD, wall.distance + bodyRadius * 2f);
+        }
+
+        string why = "前方找不到可以站的地面";
+        for (float d = minD; d <= hopForwardRange.y + 1e-4f; d += 0.05f)
+        {
+            if (!FindHopLanding(feet + dir * d, feet.y, out Vector3 land, ref why)) continue;
+            Vector3 to = land + Vector3.up * groundOffset;
+            // 中間的石脊可能比起跳點、落點都高:跳的高度看整條路線上最高的地面
+            float pathTop = HopPathTop(feet, land);
+            if (pathTop - feet.y > hopMaxRise) { why = $"中間的坎太高(> {hopMaxRise:F2} m)"; continue; }
+            float apex = Mathf.Max(Mathf.Max(pos.y, to.y), pathTop + groundOffset) + hopArcHeight;
+            if (!HopArcClear(pos, to, apex, ref why)) continue;
+            hopFrom = pos; hopTo = to; hopApexY = apex; hopDir = dir;
+            hopPhase = HopPhase.Pause;
+            hopPhaseStart = HeronTime;
+            lastHopFail = null;
+            LogPhase($"被擋住 {hopStuckSeconds:F1} 秒,頓一下後跳過去:前進 {d:F2} m、高低差 {land.y - feet.y:+0.00;-0.00} m,落點 {to:F2}");
+            return true;
+        }
+        return HopFailed(why);
+    }
+
+    bool HopFailed(string why)
+    {
+        if (why != lastHopFail) LogPhase("被擋住,想跳但" + why + ",在牆邊等");
+        lastHopFail = why;
+        return false;
+    }
+
+    bool FindHopLanding(Vector3 c, float fromY, out Vector3 land, ref string why)
+    {
+        land = default;
+        float top = fromY + hopMaxRise + bodyHeight;
+        float len = hopMaxRise + bodyHeight + hopMaxDrop;
+        int n = Physics.RaycastNonAlloc(new Vector3(c.x, top, c.z), Vector3.down, groundHits, len, groundMask, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        RaycastHit bh = default;
+        for (int i = 0; i < n; i++)
+        {
+            if (IgnoredCollider(groundHits[i].collider) || groundHits[i].distance <= 0f) continue;
+            if (groundHits[i].distance < best) { best = groundHits[i].distance; bh = groundHits[i]; }
+        }
+        if (best == float.MaxValue) { why = "前方沒有地面"; return false; }
+        if (bh.normal.y <= walkableNormalY) { why = "落點太陡"; return false; }
+        if (bh.point.y - fromY > hopMaxRise) { why = $"坎太高(> {hopMaxRise:F2} m)"; return false; }
+        if (InHopForbidden(bh.point) || InHopForbidden(bh.point + Vector3.up * bodyHeight)) { why = "落點在禁止範圍(實驗室)"; return false; }
+        if (player != null && Flat(player.position - bh.point).magnitude < hopKeepAwayFromPlayer) { why = "落點離玩家太近"; return false; }
+        if (HopBodyOverlaps(bh.point)) { why = "落點上方空間不夠"; return false; }
+        land = bh.point;
+        return true;
+    }
+
+    // 跳躍路線:先往上(前 45% 升到最高,一開始快)、升到大半才開始往前(25%～85%)、最後落下(55% 以後)。
+    // 天敵貼著直壁起跳,要先升過坎頂才往前,不然會撞到坎的邊緣
+    Vector3 HopPos(float t)
+    {
+        float s = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 0.85f, t));
+        Vector3 p = Vector3.Lerp(hopFrom, hopTo, s);
+        if (t < 0.45f)
+        {
+            float u = t / 0.45f;
+            p.y = Mathf.Lerp(hopFrom.y, hopApexY, 1f - (1f - u) * (1f - u));
+        }
+        else if (t < 0.55f) p.y = hopApexY;
+        else
+        {
+            float u = (t - 0.55f) / 0.45f;
+            p.y = Mathf.Lerp(hopApexY, hopTo.y, u * u);
+        }
+        return p;
+    }
+
+    bool HopArcClear(Vector3 from, Vector3 to, float apex, ref string why)
+    {
+        Vector3 sf = hopFrom, st = hopTo; float sa = hopApexY;
+        hopFrom = from; hopTo = to; hopApexY = apex;
+        bool ok = true;
+        for (int i = 1; i <= 19 && ok; i++)
+        {
+            float t = i / 20f;
+            Vector3 p = HopPos(t);
+            // 剛起跳、快落地時腳底貼近地面,斜坡上會碰到地面,不算擋住
+            if (Mathf.Abs(p.y - from.y) < 0.06f && t < 0.5f) continue;
+            if (Mathf.Abs(p.y - to.y) < 0.06f && t > 0.5f) continue;
+            // 還在起跳點正上方、還沒高過 stepHeight:這是天敵本來就站著的空間
+            // (坎低於 stepHeight 的部分不擋,天敵的腳可能已經陷在岩壁底部裡)
+            if (Flat(p - from).magnitude < bodyRadius && p.y - from.y <= stepHeight + 0.05f) continue;
+            Vector3 feet = p - Vector3.up * groundOffset;
+            if (InHopForbidden(feet) || InHopForbidden(feet + Vector3.up * bodyHeight)) { why = "飛行路線經過禁止範圍(實驗室)"; ok = false; }
+            else if (HopBodyOverlaps(feet, 0.6f)) { why = "飛行路線上有東西擋住(天花板或更高的牆)"; ok = false; }
+        }
+        hopFrom = sf; hopTo = st; hopApexY = sa;
+        return ok;
+    }
+
+    // 起跳點到落點之間最高的地面(每 5 cm 往下量一次)
+    float HopPathTop(Vector3 fromFeet, Vector3 toFeet)
+    {
+        float top = Mathf.Max(fromFeet.y, toFeet.y);
+        float startY = fromFeet.y + hopMaxRise + bodyHeight + 0.2f;
+        float len = startY - Mathf.Min(fromFeet.y, toFeet.y) + 0.1f;
+        int samples = Mathf.Max(2, Mathf.CeilToInt(Flat(toFeet - fromFeet).magnitude / 0.05f));
+        for (int i = 1; i < samples; i++)
+        {
+            Vector3 c = Vector3.Lerp(fromFeet, toFeet, i / (float)samples);
+            int n = Physics.RaycastNonAlloc(new Vector3(c.x, startY, c.z), Vector3.down, groundHits, len, groundMask, QueryTriggerInteraction.Ignore);
+            for (int k = 0; k < n; k++)
+            {
+                if (IgnoredCollider(groundHits[k].collider) || groundHits[k].distance <= 0f) continue;
+                top = Mathf.Max(top, groundHits[k].point.y);
+            }
+        }
+        return top;
+    }
+
+    static readonly Collider[] hopOverlap = new Collider[16];
+    // radiusScale < 1:飛行途中容許擦邊(天敵身體很細,貼著斜的岩壁往上跳時會擦到)
+    bool HopBodyOverlaps(Vector3 feet, float radiusScale = 1f)
+    {
+        float r = bodyRadius * radiusScale;
+        Vector3 a = feet + Vector3.up * (r + 0.03f);
+        Vector3 b = feet + Vector3.up * Mathf.Max(r + 0.03f, bodyHeight - r);
+        int n = Physics.OverlapCapsuleNonAlloc(a, b, r, hopOverlap, wallMask | groundMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++) if (!IgnoredCollider(hopOverlap[i])) return true;
+        return false;
+    }
+
+    bool InHopForbidden(Vector3 p)
+    {
+        if (hopForbiddenZones == null) return false;
+        foreach (var z in hopForbiddenZones) if (z != null && z.Contains(p)) return true;
+        return false;
+    }
+
+    // 回傳 true = 正在跳(各狀態這一幀不動)
+    bool TickHop()
+    {
+        if (hopPhase == HopPhase.None) return false;
+        if (hopPhase == HopPhase.Pause)
+        {
+            float t = hopPauseSeconds > 0f ? Mathf.Clamp01((HeronTime - hopPhaseStart) / hopPauseSeconds) : 1f;
+            TurnToward(hopDir);
+            ApplyRotation(-hopCrouchTiltDeg * Mathf.Sin(t * Mathf.PI * 0.5f));   // 慢慢蹲下(往前傾)
+            if (t >= 1f) { hopPhase = HopPhase.Air; hopPhaseStart = HeronTime; }
+            return true;
+        }
+        float a = Mathf.Clamp01((HeronTime - hopPhaseStart) / hopAirSeconds);
+        transform.position = HopPos(a);
+        TurnToward(hopDir);
+        ApplyRotation(-hopCrouchTiltDeg * (1f - a));
+        if (a >= 1f)
+        {
+            hopPhase = HopPhase.None;
+            transform.position = hopTo;
+            groundY = hopTo.y;
+            hasGroundY = true;
+            if (CurrentState == State.Attack) attackPos = hopTo;
+            LogPhase($"落地 {hopTo:F2}");
+        }
+        return true;
+    }
+
     // ================= 各狀態 =================
 
     void EnterHidden(bool startTimer)
     {
+        AbortHop();   // 回起點待命:跳到一半也取消(其他換狀態不取消,落地後接著做)
         CurrentState = State.Hidden;
         ClearRoundValues();
         hiddenUntil = (startTimer && useTimer)
@@ -674,6 +912,7 @@ public class HeronThreat : MonoBehaviour
         }
         transform.position = next;
         ApplyRotation(0f);
+        if (NoteStuckForHop(blocked, toPlayer)) return;
 
         if (!approachOnly && Flat(player.position - next).magnitude <= attackDistance + AttackReachEpsilon && ClearLineToPlayer()) EnterAttack();
     }
