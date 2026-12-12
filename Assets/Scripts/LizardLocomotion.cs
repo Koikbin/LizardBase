@@ -294,6 +294,16 @@ public class LizardLocomotion : MonoBehaviour
     public bool IsClimbing => (leftHand != null && leftHand.onClimbable)
                            || (rightHand != null && rightHand.onClimbable);
 
+    // 給其他元件看手在哪(例如窗戶爬進去輔助):這一幀手的世界座標、有沒有追蹤到
+    public bool TryGetHand(bool left, out Vector3 position, out bool tracked, out bool onClimbable)
+    {
+        var h = left ? leftHand : rightHand;
+        position = h != null ? h.position : Vector3.zero;
+        tracked = h != null && h.tracked;
+        onClimbable = h != null && h.onClimbable;
+        return h != null;
+    }
+
     /// 有啟用 DebugInput 並勾選 Simulate Hands，而且沒有接頭顯時，用滑鼠模擬手。
     public static bool UseSimulatedHands =>
         DebugInput.Active && DebugInput.SimulateHands && !XRSettings.isDeviceActive;

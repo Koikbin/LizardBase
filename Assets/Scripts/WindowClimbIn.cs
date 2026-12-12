@@ -1,0 +1,191 @@
+using UnityEngine;
+
+// 窗戶爬進去輔助:窗洞很窄(南窗只比身體高 8 公分)、窗台又不能抓,玩家很難自己擠進去。
+// 做法:玩家爬到窗戶旁(腳離窗洞夠近),手伸進「窗洞範圍」停一下 → 身體沿著弧線被帶進窗戶、落到室內的落點。
+// 移動中關掉碰撞和移動(不會卡在窗框),到了再打開;不轉頭、不晃鏡頭,只平移。
+// 窗戶旁也會印位置紀錄(腳、頭、手、有沒有在爬、離窗洞多遠),方便查玩家卡在哪。
+// 每一扇窗 = Windows 的一格:窗洞範圍(GameZone,盒子要包住窗洞,往外往內各多一點)+ 室內落點。
+public class WindowClimbIn : MonoBehaviour
+{
+    [System.Serializable]
+    public class Window
+    {
+        public string name = "窗戶";
+        [Tooltip("窗洞範圍:手伸進這個盒子 = 要爬進去")]
+        public GameZone opening;
+        [Tooltip("爬進去後落在哪裡(室內地面,箭頭方向 = 落地後面向哪邊;只用水平方向)")]
+        public Transform landing;
+    }
+
+    [Header("連結(留空 = 自動找)")]
+    public LizardLocomotion locomotion;
+    public CharacterController body;
+    public HeronLevel level;
+
+    [Header("窗戶")]
+    public Window[] windows = new Window[0];
+
+    [Header("什麼時候可以用")]
+    [Tooltip("勾選 = 只在天敵關「標靶填滿、要逃到窗戶」那段可以用;不勾 = 一直可以用")]
+    public bool onlyDuringHeronWindowPhase = true;
+
+    [Header("觸發條件")]
+    [Tooltip("手要在窗洞範圍裡停多久(秒)才開始爬進去;太短會一碰就被吸進去")]
+    [Min(0f)] public float handHoldSeconds = 0.2f;
+    [Tooltip("腳離窗洞範圍最多多遠(世界單位;玩家 0.25 倍大,0.3 ≈ 真實 1.2 公尺)。太遠 = 手伸不到,不算")]
+    [Min(0f)] public float maxFeetDistance = 0.3f;
+
+    [Header("移動")]
+    [Tooltip("爬進去要幾秒(真實)")]
+    [Min(0.05f)] public float climbSeconds = 0.9f;
+    [Tooltip("經過窗洞時,腳要比窗洞範圍底部高多少(世界單位),避免擦到窗台")]
+    public float sillClearance = 0.01f;
+    [Tooltip("落地點往上抬多少(世界單位),避免陷進地面")]
+    [Min(0f)] public float landingLift = 0.02f;
+    [Tooltip("爬進去後,視角也轉向落點的箭頭方向")]
+    public bool faceLandingDirection = false;
+
+    [Header("紀錄")]
+    [Tooltip("腳離任何窗洞這麼近(世界單位)就每隔一段時間印一行位置紀錄。0 = 不印")]
+    [Min(0f)] public float logRadius = 1.0f;
+    [Min(0.05f)] public float logInterval = 0.5f;
+
+    [Header("目前(唯讀)")]
+    [SerializeField] string state = "";
+    [SerializeField] float handInSeconds;
+
+    bool climbing;
+    float climbStart;
+    Vector3 p0, p1, p2, p3;
+    Window current;
+    float nextLog;
+
+    void Awake()
+    {
+        if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
+        if (body == null && locomotion != null) body = locomotion.GetComponent<CharacterController>();
+        if (body == null) body = FindFirstObjectByType<CharacterController>();
+        if (level == null) level = FindFirstObjectByType<HeronLevel>();
+    }
+
+    bool Allowed => !onlyDuringHeronWindowPhase || (level != null && level.CurrentPhase == HeronLevel.Phase.AWindow);
+
+    void Update()
+    {
+        if (body == null || locomotion == null) return;
+        if (climbing) { TickClimb(); return; }
+
+        Vector3 feet = body.transform.position;
+        locomotion.TryGetHand(true, out Vector3 lp, out bool lt, out bool lc);
+        locomotion.TryGetHand(false, out Vector3 rp, out bool rt, out bool rc);
+
+        Window near = null;
+        float nearDist = float.MaxValue;
+        foreach (var w in windows)
+        {
+            if (w == null || w.opening == null) continue;
+            float d = DistanceToZone(w.opening, feet);
+            if (d < nearDist) { nearDist = d; near = w; }
+        }
+
+        bool handIn = false;
+        string whichHand = "";
+        if (near != null)
+        {
+            if (lt && near.opening.Contains(lp)) { handIn = true; whichHand = "左手"; }
+            if (rt && near.opening.Contains(rp)) { handIn = true; whichHand += (whichHand.Length > 0 ? "+" : "") + "右手"; }
+        }
+
+        bool canUse = Allowed && near != null && near.landing != null && nearDist <= maxFeetDistance;
+        if (handIn && canUse) handInSeconds += Time.deltaTime;
+        else handInSeconds = 0f;
+        state = near == null ? "" : $"{near.name} 腳距 {nearDist:F2} 手{(handIn ? "在窗洞(" + whichHand + ")" : "不在窗洞")} {(Allowed ? "" : "(現在不能用)")}";
+
+        if (logRadius > 0f && near != null && nearDist <= logRadius && Time.time >= nextLog)
+        {
+            nextLog = Time.time + logInterval;
+            Vector3 head = Camera.main != null ? Camera.main.transform.position : feet;
+            Debug.Log($"[WindowClimbIn] {near.name}:腳 {feet:F2} 頭 {head:F2} 腳到窗洞 {nearDist:F2}(要 ≤ {maxFeetDistance:F2})"
+                + $" | 左手 {(lt ? lp.ToString("F2") : "沒追蹤")}{(lc ? " 抓牆" : "")}{(lt && near.opening.Contains(lp) ? " 在窗洞" : "")}"
+                + $" | 右手 {(rt ? rp.ToString("F2") : "沒追蹤")}{(rc ? " 抓牆" : "")}{(rt && near.opening.Contains(rp) ? " 在窗洞" : "")}"
+                + $" | 爬牆={locomotion.IsClimbing} 著地={body.isGrounded}{(Allowed ? "" : " | 現在不能用(還沒到逃窗戶那段)")}", this);
+        }
+
+        if (canUse && handIn && handInSeconds >= handHoldSeconds) BeginClimb(near, whichHand);
+    }
+
+    static float DistanceToZone(GameZone z, Vector3 p)
+    {
+        var box = z.GetComponent<BoxCollider>();
+        if (box == null) return Vector3.Distance(z.transform.position, p);
+        Vector3 c = box.ClosestPoint(p);
+        return Vector3.Distance(c, p);
+    }
+
+    void BeginClimb(Window w, string hand)
+    {
+        current = w;
+        climbing = true;
+        climbStart = Time.time;
+        handInSeconds = 0f;
+
+        var box = w.opening.GetComponent<BoxCollider>();
+        Bounds b = box.bounds;
+        Vector3 openingCenter = box.transform.TransformPoint(box.center);
+        float bottom = b.min.y;
+
+        p0 = body.transform.position;
+        Vector3 landing = w.landing.position + Vector3.up * landingLift;
+        // 經過窗洞時腳的高度:窗洞底部 + 一點點(身體膠囊底部在腳的位置)
+        float passY = bottom + sillClearance;
+        Vector3 outward = p0 - openingCenter; outward.y = 0f;
+        outward = outward.sqrMagnitude > 1e-6f ? outward.normalized : -(landing - openingCenter).normalized;
+        p1 = new Vector3(p0.x, Mathf.Max(p0.y, passY), p0.z);                                       // 先往上到窗台高度
+        p2 = new Vector3(openingCenter.x, passY, openingCenter.z);                                   // 穿過窗洞
+        p3 = landing;                                                                                // 落到室內
+
+        if (body.enabled) body.enabled = false;
+        locomotion.enabled = false;
+        Debug.Log($"[WindowClimbIn] {hand}伸進「{w.name}」窗洞 → 爬進去:{p0:F2} → 窗洞 {p2:F2} → 落點 {p3:F2}({climbSeconds:F1} 秒)", this);
+    }
+
+    void TickClimb()
+    {
+        float u = Mathf.Clamp01((Time.time - climbStart) / climbSeconds);
+        float s = Mathf.SmoothStep(0f, 1f, u);
+        // 三段:上升(0~0.35)、穿過(0.35~0.7)、落下(0.7~1)
+        Vector3 pos;
+        if (s < 0.35f) pos = Vector3.Lerp(p0, p1, s / 0.35f);
+        else if (s < 0.7f) pos = Vector3.Lerp(p1, p2, (s - 0.35f) / 0.35f);
+        else pos = Vector3.Lerp(p2, p3, (s - 0.7f) / 0.3f);
+        body.transform.position = pos;
+
+        if (u >= 1f) EndClimb();
+    }
+
+    void EndClimb()
+    {
+        climbing = false;
+        Physics.SyncTransforms();
+        body.enabled = true;
+        locomotion.enabled = true;
+        locomotion.ResetMotion();
+        if (faceLandingDirection && current != null && current.landing != null)
+        {
+            Vector3 f = current.landing.forward; f.y = 0f;
+            if (f.sqrMagnitude > 1e-6f) locomotion.TurnToFace(body.transform.position + f, 0.4f, 10f);
+        }
+        Debug.Log($"[WindowClimbIn] 爬進「{(current != null ? current.name : "?")}」完成,腳 {body.transform.position:F2}", this);
+        current = null;
+    }
+
+    void OnDisable()
+    {
+        if (climbing)
+        {
+            climbing = false;
+            if (body != null) body.enabled = true;
+            if (locomotion != null) locomotion.enabled = true;
+        }
+    }
+}
