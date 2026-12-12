@@ -129,7 +129,57 @@ public class AntHitVolume : MonoBehaviour
                 hitBone = points[i];
             }
         }
+        // 額外的圓面(天敵關的標靶):線段穿過圓面也算打中,螞蟻黏在離穿過點最近的骨頭上(黏在天敵身上,不會浮在半空)
+        if (DiscActive)
+        {
+            Vector3 ab = b - a;
+            float denom = Vector3.Dot(ab, discNormal);
+            if (Mathf.Abs(denom) > 1e-8f)
+            {
+                float s = Vector3.Dot(discCenter - a, discNormal) / denom;
+                Vector3 pd = a + ab * s;
+                if (s >= 0f && s <= 1f && s < bestS && (pd - discCenter).sqrMagnitude <= discRadius * discRadius)
+                {
+                    float bestD = float.MaxValue;
+                    Vector3 onBone = pd;
+                    Transform bone = null;
+                    for (int i = 0; i < points.Length; i++)
+                    {
+                        if (points[i] == null) continue;
+                        Vector3 p = points[i].position;
+                        Vector3 q = parentIndex[i] >= 0 && points[parentIndex[i]] != null ? points[parentIndex[i]].position : p;
+                        Vector3 c = ClosestPointOnSegment(pd, p, q);
+                        float d = (c - pd).sqrMagnitude;
+                        if (d < bestD) { bestD = d; onBone = c; bone = points[i]; }
+                    }
+                    bestS = s;
+                    hitPoint = onBone;
+                    hitBone = bone;
+                }
+            }
+        }
         return bestS < float.MaxValue;
+    }
+
+    // ---- 額外的圓面受擊範圍(HeronTargetPie 每幀設定;標靶沒顯示時關掉) ----
+    public bool DiscActive { get; private set; }
+    Vector3 discCenter, discNormal;
+    float discRadius;
+
+    public void SetDisc(bool on, Vector3 center, Vector3 normal, float radius)
+    {
+        DiscActive = on && radius > 0f && normal.sqrMagnitude > 1e-8f;
+        discCenter = center;
+        discNormal = normal.normalized;
+        discRadius = radius;
+    }
+
+    static Vector3 ClosestPointOnSegment(Vector3 x, Vector3 p, Vector3 q)
+    {
+        Vector3 d = q - p;
+        float len2 = d.sqrMagnitude;
+        if (len2 < 1e-10f) return p;
+        return p + d * Mathf.Clamp01(Vector3.Dot(x - p, d) / len2);
     }
 
     public void RegisterHit(Vector3 point)

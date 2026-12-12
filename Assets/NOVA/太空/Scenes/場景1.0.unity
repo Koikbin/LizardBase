@@ -10904,8 +10904,12 @@ MonoBehaviour:
   level: {fileID: 1157132676}
   heron: {fileID: 0}
   viewer: {fileID: 0}
-  heightAboveFeet: 1.05
-  diameter: 0.4
+  hitVolume: {fileID: 0}
+  continuousFill: 1
+  countsAsHit: 1
+  heightAboveFeet: 0.42
+  towardViewer: 0.12
+  diameter: 0.35
   innerRadiusRatio: 0.18
   gapDegrees: 3
   ringWidthRatio: 0.07
@@ -10915,11 +10919,14 @@ MonoBehaviour:
   ringColor: {r: 1, g: 0.35, b: 0.25, a: 0.95}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   fadeSeconds: 0.3
+  fillAnimSeconds: 0.3
   hitPulseScale: 1.15
   hitPulseSeconds: 0.25
   filledHoldSeconds: 0.8
+  circleSegments: 96
   arcSegmentsPerSlot: 4
   shownHits: 0
+  shownFill: 0
   alpha: 0
 --- !u!1 &285125862
 GameObject:
