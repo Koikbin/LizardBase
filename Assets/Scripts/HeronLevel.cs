@@ -75,6 +75,10 @@ public class HeronLevel : MonoBehaviour
     public float windowSeconds = 60f;
     [Tooltip("可以進去的窗戶範圍(到了 = 過關)")]
     public GameZone[] windowZones;
+    [Tooltip("勾選 = 要真的進到實驗室室內(Lab Inside Zone)才算過關;不勾 = 舊行為(到窗戶範圍就過關,窗戶範圍大多在牆外)")]
+    public bool passOnlyWhenInside = true;
+    [Tooltip("實驗室室內範圍(腳進到這裡 = 過關)。盒子要比牆往內縮一點,站在窗台上不算")]
+    public GameZone labInsideZone;
     [Tooltip("填滿後天敵退開到哪裡(往遠離窗戶的方向)")]
     public Transform recoilTarget;
 
@@ -675,6 +679,11 @@ public class HeronLevel : MonoBehaviour
     bool PlayerAtWindow(out string which)
     {
         which = null;
+        if (passOnlyWhenInside && labInsideZone != null)
+        {
+            if (playerFeet != null && labInsideZone.Contains(playerFeet.position)) { which = labInsideZone.name; return true; }
+            return false;
+        }
         if (windowZones == null) return false;
         foreach (var z in windowZones)
         {
