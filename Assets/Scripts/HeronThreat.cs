@@ -109,6 +109,8 @@ public class HeronThreat : MonoBehaviour
     [Min(0f)] public float hopKeepAwayFromPlayer = 1f;
     [Tooltip("不能跳過去、不能落在裡面的範圍(例如實驗室,範圍要往上蓋過屋頂)。撞到的牆、落點、飛行路線碰到任何一個就不跳")]
     public GameZone[] hopForbiddenZones;
+    [Tooltip("勾選 = Hop Forbidden Zones 也擋走路:天敵不會從外面走進這些範圍(例如實驗室,門洞、窗戶、縫都進不去),碰到範圍就沿著邊滑")]
+    public bool forbiddenZonesBlockWalking = false;
     [Tooltip("跳之前蹲下的角度(度,往前傾)")]
     public float hopCrouchTiltDeg = 12f;
 
@@ -1199,8 +1201,34 @@ public class HeronThreat : MonoBehaviour
 
     bool IsWall(RaycastHit h) => h.normal.y <= walkableNormalY;
 
-    // 從 feet 往水平方向 delta 移動,被牆擋住就停在牆前,剩下的距離沿牆滑(最多滑一次)
+    // 走路:先照牆壁規則移動;Forbidden Zones Block Walking 打勾時,下一步會從外面走進禁止範圍就不走進去,
+    // 改沿著範圍的邊滑(取範圍左右、前後方向的分量,選走得比較遠的那個);都不行就停在原地
     Vector3 MoveWithWalls(Vector3 feet, Vector3 delta)
+    {
+        Vector3 next = MoveWithWallsRaw(feet, delta);
+        if (!forbiddenZonesBlockWalking || hopForbiddenZones == null || InHopForbidden(feet) || !InHopForbidden(next)) return next;
+        delta.y = 0f;
+        Vector3 best = feet; float bestLen = 0f;
+        foreach (var z in hopForbiddenZones)
+        {
+            if (z == null || !z.Contains(next)) continue;
+            foreach (Vector3 axis in new[] { z.transform.right, z.transform.forward })
+            {
+                Vector3 a = Flat(axis);
+                if (a.sqrMagnitude < 1e-6f) continue;
+                a.Normalize();
+                Vector3 slide = a * Vector3.Dot(delta, a);
+                if (slide.sqrMagnitude < 1e-10f) continue;
+                Vector3 p = MoveWithWallsRaw(feet, slide);
+                float len = Flat(p - feet).magnitude;
+                if (!InHopForbidden(p) && len > bestLen) { best = p; bestLen = len; }
+            }
+        }
+        return best;
+    }
+
+    // 從 feet 往水平方向 delta 移動,被牆擋住就停在牆前,剩下的距離沿牆滑(最多滑一次)
+    Vector3 MoveWithWallsRaw(Vector3 feet, Vector3 delta)
     {
         delta.y = 0f;
         if (!blockByWalls || delta.sqrMagnitude < 1e-12f) return feet + delta;

@@ -28287,8 +28287,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 695375530}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -28.39, y: 18, z: -12.155}
+  m_LocalRotation: {x: -0, y: 0.90258527, z: -0, w: 0.43051115}
+  m_LocalPosition: {x: -28.25, y: 18, z: -12.07}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -28327,7 +28327,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3.9, y: 4, z: 5.1}
+  m_Size: {x: 4.49, y: 4, z: 1.87}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &696177167
 GameObject:
@@ -36051,6 +36051,59 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2049609714}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &861007212
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 861007213}
+  - component: {fileID: 861007214}
+  m_Layer: 0
+  m_Name: "\u9580\u6D1E\u64CB\u7246(\u770B\u4E0D\u898B)"
+  m_TagString: Climbable
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &861007213
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 861007212}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.90258527, z: -0, w: 0.43051115}
+  m_LocalPosition: {x: -26.935, y: 16.858, z: -11.924}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1157132677}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &861007214
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 861007212}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.643, y: 1.142, z: 0.15}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &861666068
 GameObject:
   m_ObjectHideFlags: 0
@@ -49824,6 +49877,7 @@ Transform:
   - {fileID: 2014317755}
   - {fileID: 848483899}
   - {fileID: 731776}
+  - {fileID: 861007213}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1158615300
@@ -82330,6 +82384,7 @@ MonoBehaviour:
   hopKeepAwayFromPlayer: 1
   hopForbiddenZones:
   - {fileID: 695375532}
+  forbiddenZonesBlockWalking: 1
   hopCrouchTiltDeg: 12
   snapToGround: 1
   groundMask:
