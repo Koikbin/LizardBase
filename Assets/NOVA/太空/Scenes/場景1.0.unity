@@ -35226,6 +35226,78 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -846566416386226237, guid: 64f25b1df6bcd634fa9ad25650b5caf1, type: 2}
+--- !u!1 &848483898
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 848483899}
+  - component: {fileID: 848483900}
+  m_Layer: 0
+  m_Name: "\u5929\u6575\u8B66\u544A\u7D05\u6688"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &848483899
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 848483898}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1157132677}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &848483900
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 848483898}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59cc6802239afed4dbbccd4c009d82a1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HeronThreatVignette
+  level: {fileID: 1157132676}
+  heron: {fileID: 0}
+  head: {fileID: 0}
+  warnDistance: 4
+  viewAngleDeg: 45
+  viewHysteresisDeg: 6
+  behindAngleDeg: 125
+  color: {r: 1, g: 0.05, b: 0.03, a: 1}
+  minIntensity: 0.25
+  maxIntensity: 0.75
+  fullIntensityDistance: 0.8
+  fadeInSeconds: 0.6
+  fadeOutSeconds: 0.9
+  edgeWidth: 0.45
+  edgeGamma: 1.6
+  overlayFovDeg: {x: 110, y: 100}
+  overlayDistanceMeters: 0.12
+  warningClip: {fileID: 0}
+  volume: 0.8
+  soundMinDistance: 0.5
+  soundMaxDistance: 8
+  pitchFarNear: {x: 1, y: 1.35}
+  warning: 0
+  side: '-'
+  intensity: 0
+  wLeft: 0
+  wRight: 0
+  wAll: 0
 --- !u!1 &850038754
 GameObject:
   m_ObjectHideFlags: 0
@@ -49682,6 +49754,7 @@ Transform:
   - {fileID: 285039420}
   - {fileID: 695375531}
   - {fileID: 2014317755}
+  - {fileID: 848483899}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1158615300
