@@ -1,0 +1,523 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+
+// 天敵關(場景1)。掛在一個空物件上,所有秒數、距離、數量都在 Inspector。
+//
+// 觸發前:天敵站在原位(實驗室旁)看得到、不動。
+// 玩家走進觸發範圍(或靠近實驗室)→ 天敵關開始:
+//   A 遠距干擾
+//     A1 天敵用追人速度走過來(正常速度,沒有標靶,緩衝)
+//     A2 走到「射程內距離」→ 只有天敵慢動作、自動切噴射模式、說台詞、標靶倒數開始;
+//        慢動作中天敵仍慢慢靠近,到「最近距離」停下;A 段天敵不攻擊。打中天敵身體一隻 = 一格
+//     填滿 → 天敵吃痛退開(Recoil),慢動作結束,說台詞,窗戶倒數開始;倒數內到任一窗戶 = 過關
+//     標靶時間到沒填滿,或窗戶倒數到了 → B
+//   B 天敵追上來
+//     天敵用追人速度走向玩家;天敵預告要戳時進慢動作、允許膨脹、說台詞(預告長度用真實秒數)
+//     結果出來(擋下/戳中/咬空)才再擋住膨脹;戳中扣一格血;這一口做完恢復正常速度,天敵原地吃痛甩頭
+//     玩家和天敵的水平距離 > 追人速度 × 逃開秒數 → 逃開 → 回到 A(天敵不移位,標靶時間用之後的秒數)
+//     血量歸零 → 重新載入場景,從「第三關起點」開始
+// 關卡結束(過關或死掉重來)後,膨脹、噴射恢復平常規則。
+// 每換一個狀態在 Console 印一行「[HeronLevel] 天敵關:…」。
+public class HeronLevel : MonoBehaviour
+{
+    public enum Phase { Idle, AApproach, ATarget, AWindow, BChase, Passed, Dead }
+
+    [Header("連結(留空 = 自動找)")]
+    public HeronThreat heron;
+    public AntHitVolume hitVolume;
+    public HeronSuppressor suppressor;
+    public ExpansionInput expansion;
+    public AntShootMode shootMode;
+    public AntLauncher launcher;
+    [Tooltip("噴射按鈕。天敵關進行時藏起來,結束後恢復")]
+    public GuideShootToggle shootToggle;
+    [Tooltip("玩家腳底(LizardLocomotion 所在的 Player)")]
+    public Transform playerFeet;
+    [Tooltip("天敵台詞用的 GuideRunner(物件「天敵引導」)")]
+    public GuideRunner lineRunner;
+    [Tooltip("天敵關進行時要藏起來的字幕(主引導)")]
+    public GuideSubtitle[] hideSubtitles;
+    [Tooltip("台詞字型(預先載入字元用)。留空時在編輯器會自動填 Assets/Fonts/NotoSansTC SDF.asset")]
+    public TMP_FontAsset font;
+
+    [Header("觸發")]
+    [Tooltip("玩家(頭或腳底)走進這個範圍 = 天敵關開始")]
+    public GameZone triggerZone;
+    [Tooltip("保險:玩家水平位置離這個點不到 Near Trigger Radius 也觸發(避免繞過觸發範圍)。預設 = 實驗室中心")]
+    public Vector3 nearTriggerPoint = new Vector3(-28.39f, 17.12f, -12.155f);
+    [Tooltip("公尺(世界,水平)。0 = 不用這個保險")]
+    [Min(0f)] public float nearTriggerRadius = 3.5f;
+
+    [Header("A 遠距干擾")]
+    [Tooltip("天敵走到離玩家這個距離(公尺,世界,水平)才進慢動作、出現標靶、開始倒數")]
+    public float aRangeDistance = 6f;
+    [Tooltip("慢動作中天敵最近走到離玩家這個距離就停下(公尺,世界,水平)")]
+    public float aMinDistance = 4f;
+    [Tooltip("A 段慢動作倍率(只影響天敵)")]
+    [Range(0.01f, 1f)] public float aSlowScale = 0.2f;
+    [Tooltip("打中幾隻填滿")]
+    [Min(1)] public int hitsToFill = 12;
+    [Tooltip("第一次標靶時間(秒)")]
+    public float firstTargetSeconds = 30f;
+    [Tooltip("之後每次標靶時間(秒)")]
+    public float laterTargetSeconds = 20f;
+    [Tooltip("填滿後到窗戶的時間(秒)")]
+    public float windowSeconds = 60f;
+    [Tooltip("可以進去的窗戶範圍(到了 = 過關)")]
+    public GameZone[] windowZones;
+    [Tooltip("填滿後天敵退開到哪裡(往遠離窗戶的方向)")]
+    public Transform recoilTarget;
+
+    [Header("B 天敵追上來")]
+    [Tooltip("追人速度(公尺/秒,世界)。A 段靠近和 B 段追人都用這個(寫進 HeronThreat.chaseSpeed)")]
+    public float chaseSpeed = 0.6f;
+    [Tooltip("戳之前的慢動作倍率(只影響天敵)")]
+    [Range(0.01f, 1f)] public float bSlowScale = 0.2f;
+    [Tooltip("慢動作時預告的長度(真實秒數)")]
+    public float bWindupRealSeconds = 3f;
+    [Tooltip("戳完之後天敵原地吃痛甩頭幾秒(戳完時已恢復正常速度,所以等於真實秒數)")]
+    public float painSeconds = 3f;
+    [Tooltip("逃開:玩家和天敵的距離 > 「天敵要花這麼多秒才追得上」的距離(= 追人速度 × 這個秒數)")]
+    public float escapeSeconds = 6f;
+    [Tooltip("血量格數")]
+    [Min(1)] public int maxHp = 3;
+
+    [Header("血量歸零")]
+    [Tooltip("重新開始的關卡起點(LevelCheckpoints 裡的名稱)")]
+    public string restartCheckpoint = "第三關起點";
+    [Tooltip("血量歸零後等幾秒才重新載入")]
+    public float restartDelay = 2f;
+
+    [Header("台詞")]
+    [TextArea(1, 3)] public string targetLine = "把螞蟻殘骸吹到天敵頭上的標靶！";
+    [TextArea(1, 3)] public string filledLine = "天敵被干擾了！快從窗戶爬進實驗室！";
+    [TextArea(1, 3)] public string windupLine = "雙手握拳，張開雙臂，讓身體膨脹！";
+    [TextArea(1, 3)] public string blockedLine = "快逃離天敵！";
+    [Tooltip("說話者(空的 = 不顯示)")]
+    public string speaker = "";
+    [Tooltip("每句顯示幾秒")]
+    [Min(0.5f)] public float lineSeconds = 4f;
+
+    [Header("檢查(唯讀)")]
+    [Tooltip("= 追人速度 × 逃開秒數。要小於噴射最遠距離(AntLauncher.maxRange),不然回到 A 段打不到")]
+    [SerializeField] float escapeDistanceInfo;
+    [SerializeField] string rangeCheckInfo;
+
+    // ---- 給標靶、面板、箭頭看 ----
+    public Phase CurrentPhase { get; private set; } = Phase.Idle;
+    public int Hp { get; private set; }
+    public int MaxHp => maxHp;
+    public int Hits { get; private set; }
+    public int HitsToFill => hitsToFill;
+    public float TargetSecondsLeft => CurrentPhase == Phase.ATarget ? Mathf.Max(0f, phaseEndTime - Time.time) : 0f;
+    public float TargetSecondsTotal { get; private set; }
+    public float WindowSecondsLeft => CurrentPhase == Phase.AWindow ? Mathf.Max(0f, phaseEndTime - Time.time) : 0f;
+    public bool InLevel => CurrentPhase != Phase.Idle && CurrentPhase != Phase.Passed && CurrentPhase != Phase.Dead;
+    public bool ShowThreatArrow => CurrentPhase == Phase.BChase;
+    public float EscapeDistance => chaseSpeed * escapeSeconds;
+
+    const string FontPath = "Assets/Fonts/NotoSansTC SDF.asset";
+
+    float phaseEndTime;
+    int targetRounds;          // 已經開始過幾次標靶(第一次用 firstTargetSeconds)
+    bool biteSlow;             // B 段這一口正在慢動作
+    bool shootButtonWasActive;
+    bool savedShootState;
+    readonly List<GuideScript> createdScripts = new List<GuideScript>();
+
+    void Reset()
+    {
+#if UNITY_EDITOR
+        if (font == null) font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+#endif
+    }
+
+    void OnValidate()
+    {
+        escapeDistanceInfo = EscapeDistance;
+        if (launcher == null) launcher = FindFirstObjectByType<AntLauncher>();
+        float range = launcher != null ? launcher.maxRange : float.NaN;
+        rangeCheckInfo = float.IsNaN(range) ? "找不到 AntLauncher"
+            : EscapeDistance < range ? $"OK:逃開距離 {EscapeDistance:F2} < 噴射最遠 {range:F2}"
+            : $"⚠ 逃開距離 {EscapeDistance:F2} ≥ 噴射最遠 {range:F2},回到 A 段可能打不到";
+    }
+
+    void Awake()
+    {
+#if UNITY_EDITOR
+        if (font == null) font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+#endif
+        if (heron == null) heron = FindFirstObjectByType<HeronThreat>();
+        if (heron != null)
+        {
+            if (hitVolume == null) hitVolume = heron.GetComponent<AntHitVolume>();
+            if (suppressor == null) suppressor = heron.GetComponent<HeronSuppressor>();
+        }
+        if (expansion == null) expansion = FindFirstObjectByType<ExpansionInput>();
+        if (shootMode == null) shootMode = FindFirstObjectByType<AntShootMode>();
+        if (launcher == null) launcher = FindFirstObjectByType<AntLauncher>();
+        if (shootToggle == null) shootToggle = FindFirstObjectByType<GuideShootToggle>();
+        if (playerFeet == null) { var loco = FindFirstObjectByType<LizardLocomotion>(); if (loco != null) playerFeet = loco.transform; }
+    }
+
+    void OnEnable()
+    {
+        HeronThreat.OnBiteWindup += OnBiteWindup;
+        HeronThreat.OnBiteBlocked += OnBiteBlocked;
+        HeronThreat.OnBeakHit += OnBeakHit;
+        HeronThreat.OnBiteMissed += OnBiteMissed;
+        HeronThreat.OnBiteFinished += OnBiteFinished;
+        if (hitVolume != null) hitVolume.AntHit += OnAntHit;
+    }
+
+    void OnDisable()
+    {
+        HeronThreat.OnBiteWindup -= OnBiteWindup;
+        HeronThreat.OnBiteBlocked -= OnBiteBlocked;
+        HeronThreat.OnBeakHit -= OnBeakHit;
+        HeronThreat.OnBiteMissed -= OnBiteMissed;
+        HeronThreat.OnBiteFinished -= OnBiteFinished;
+        if (hitVolume != null) hitVolume.AntHit -= OnAntHit;
+    }
+
+    void OnDestroy()
+    {
+        foreach (var s in createdScripts) if (s != null) Destroy(s);
+    }
+
+    void Start()
+    {
+        if (heron == null) { Debug.LogError("[HeronLevel] 找不到 HeronThreat,天敵關不會開始。", this); enabled = false; return; }
+        if (triggerZone == null && nearTriggerRadius <= 0f) Debug.LogWarning("[HeronLevel] 沒有觸發範圍,也沒有靠近實驗室的保險,天敵關不會開始。", this);
+        if (windowZones == null || windowZones.Length == 0) Debug.LogWarning("[HeronLevel] 沒有指定窗戶範圍,永遠不會過關。", this);
+        if (font != null) font.TryAddCharacters(speaker + targetLine + filledLine + windupLine + blockedLine, out _);
+        OnValidate();
+        if (launcher != null && EscapeDistance >= launcher.maxRange) Debug.LogWarning("[HeronLevel] " + rangeCheckInfo, this);
+
+        // 天敵:一開始就打開、站在原位看得到、不自己出發;天敵關的規則交給這裡
+        heron.heronEnabled = true;
+        heron.useTimer = false;
+        heron.requireZone = false;
+        heron.retreatWhenPlayerLeaves = false;
+        heron.hideWhenIdle = false;
+        heron.fleeOnStun = false;
+        heron.bitesToGiveUp = int.MaxValue;
+        heron.caughtEndsRound = false;
+        heron.chaseSpeed = chaseSpeed;
+        heron.useChaseSpeed = true;
+        heron.heronTimeScale = 1f;
+        // 螞蟻黏滿停住、減速:天敵關裡不用(只關不刪)
+        if (suppressor != null) suppressor.enabled = false;
+        if (hitVolume != null) hitVolume.maxStuck = int.MaxValue;
+        // 膨脹衰退只在天敵關裡開
+        if (expansion != null) expansion.useDecay = false;
+
+        Hp = maxHp;
+        Log($"待命:天敵站在 {heron.transform.position:F2},等玩家進觸發範圍(逃開距離 {EscapeDistance:F2} m)");
+    }
+
+    void Update()
+    {
+        switch (CurrentPhase)
+        {
+            case Phase.Idle:
+                if (PlayerTriggered()) BeginLevel();
+                break;
+
+            case Phase.AApproach:
+                if (FlatDistance() <= aRangeDistance) EnterATarget();
+                break;
+
+            case Phase.ATarget:
+                if (Time.time >= phaseEndTime)
+                {
+                    Log($"標靶時間到,沒填滿({Hits}/{hitsToFill})");
+                    EnterB();
+                }
+                break;
+
+            case Phase.AWindow:
+                if (PlayerAtWindow(out string which)) { Pass(which); break; }
+                if (Time.time >= phaseEndTime)
+                {
+                    Log("窗戶倒數到了,沒到窗戶");
+                    EnterB();
+                }
+                break;
+
+            case Phase.BChase:
+                float d = FlatDistance();
+                if (d > EscapeDistance)
+                {
+                    Log($"逃開(距離 {d:F2} > {EscapeDistance:F2})");
+                    EndBiteSlow();
+                    SetExpansionBlocked(true);
+                    EnterA();
+                }
+                break;
+        }
+    }
+
+    // ================= 流程 =================
+
+    void BeginLevel()
+    {
+        Log("觸發,天敵關開始");
+        GuideEvents.Raise("heron_level_start");
+        foreach (var s in hideSubtitles) if (s != null) s.SetSuppressed(true);
+        if (expansion != null) expansion.useDecay = true;
+        SetExpansionBlocked(true);
+        HideShootButton(true);
+        Hp = maxHp;
+        targetRounds = 0;
+        EnterA();
+    }
+
+    void EnterA()
+    {
+        SetPhase(Phase.AApproach);
+        heron.heronTimeScale = 1f;
+        heron.approachOnly = true;
+        heron.holdDistance = aMinDistance;
+        heron.windupRealSeconds = 0f;
+        heron.painSecondsAfterBite = 0f;
+        if (heron.CurrentState == HeronThreat.State.Attack) heron.CancelAttackToApproach();
+        else if (heron.CurrentState != HeronThreat.State.Approach) heron.BeginApproach();
+        Log($"A 段開始:天敵用追人速度 {chaseSpeed:F2} m/s 走過來,到 {aRangeDistance:F1} m 進慢動作(現在 {FlatDistance():F2} m)");
+        if (FlatDistance() <= aRangeDistance) EnterATarget();
+    }
+
+    void EnterATarget()
+    {
+        SetPhase(Phase.ATarget);
+        heron.heronTimeScale = aSlowScale;
+        TargetSecondsTotal = targetRounds == 0 ? firstTargetSeconds : laterTargetSeconds;
+        targetRounds++;
+        phaseEndTime = Time.time + TargetSecondsTotal;
+        Hits = 0;
+        SetShoot(true);
+        Say(targetLine);
+        Log($"A 段:慢動作 x{aSlowScale:F2}、標靶出現、噴射模式,倒數 {TargetSecondsTotal:F0} 秒(距離 {FlatDistance():F2} m)");
+    }
+
+    void OnAntHit(Vector3 point)
+    {
+        if (CurrentPhase != Phase.ATarget) return;
+        Hits++;
+        Log($"標靶 {Hits}/{hitsToFill}");
+        if (Hits >= hitsToFill) Filled();
+    }
+
+    void Filled()
+    {
+        SetPhase(Phase.AWindow);
+        SetShoot(false);
+        heron.heronTimeScale = 1f;
+        Vector3 target = recoilTarget != null ? recoilTarget.position : heron.transform.position;
+        heron.BeginRecoil(target);
+        phaseEndTime = Time.time + windowSeconds;
+        Say(filledLine);
+        Log($"填滿!天敵吃痛退開到 {target:F2},慢動作結束,窗戶倒數 {windowSeconds:F0} 秒");
+    }
+
+    void EnterB()
+    {
+        SetPhase(Phase.BChase);
+        SetShoot(false);
+        heron.heronTimeScale = 1f;
+        heron.approachOnly = false;
+        heron.windupRealSeconds = bWindupRealSeconds;
+        heron.painSecondsAfterBite = painSeconds;
+        if (heron.CurrentState != HeronThreat.State.Approach && heron.CurrentState != HeronThreat.State.Attack) heron.BeginApproach();
+        SetExpansionBlocked(true);
+        Log($"B 段開始:天敵從 {heron.transform.position:F2} 用追人速度追過來(距離 {FlatDistance():F2} m,逃開要 > {EscapeDistance:F2} m)");
+    }
+
+    void OnBiteWindup()
+    {
+        if (CurrentPhase != Phase.BChase) return;
+        biteSlow = true;
+        heron.heronTimeScale = bSlowScale;
+        SetExpansionBlocked(false);
+        Say(windupLine);
+        Log($"B 段:預告開始,慢動作 x{bSlowScale:F2},允許膨脹 {bWindupRealSeconds:F1} 秒");
+    }
+
+    void OnBiteBlocked()
+    {
+        if (CurrentPhase != Phase.BChase) return;
+        SetExpansionBlocked(true);
+        Say(blockedLine);
+        Log("膨脹成功,天敵咬不下去");
+    }
+
+    void OnBeakHit()
+    {
+        if (CurrentPhase != Phase.BChase) return;
+        SetExpansionBlocked(true);
+        Hp = Mathf.Max(0, Hp - 1);
+        Log($"膨脹失敗,被戳,扣血,剩 {Hp}");
+        if (Hp <= 0) Die();
+    }
+
+    void OnBiteMissed()
+    {
+        if (CurrentPhase != Phase.BChase) return;
+        SetExpansionBlocked(true);
+        Log("膨脹不夠,但天敵咬空,不扣血");
+    }
+
+    void OnBiteFinished()
+    {
+        if (CurrentPhase != Phase.BChase) return;
+        EndBiteSlow();
+        Log($"這一口做完,恢復正常速度,天敵原地吃痛 {painSeconds:F1} 秒(距離 {FlatDistance():F2} m)");
+    }
+
+    void EndBiteSlow()
+    {
+        if (!biteSlow) return;
+        biteSlow = false;
+        heron.heronTimeScale = 1f;
+    }
+
+    void Pass(string which)
+    {
+        SetPhase(Phase.Passed);
+        Log($"過關(到了{which})");
+        GuideEvents.Raise("heron_level_passed");
+        EndLevel();
+    }
+
+    void Die()
+    {
+        SetPhase(Phase.Dead);
+        Log($"血量歸零重來:{restartDelay:F1} 秒後重新載入,從「{restartCheckpoint}」開始");
+        GuideEvents.Raise("heron_level_dead");
+        EndLevel();
+        heron.approachOnly = true;   // 不再咬
+        Invoke(nameof(Restart), restartDelay);
+    }
+
+    void Restart()
+    {
+        string path = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path;
+        if (!GuideSceneTransition.CanLoad(path)) { Debug.LogWarning($"[HeronLevel] {path} 不在 App 裡,無法重新載入", this); return; }
+        GameProgress.PendingCheckpoint = restartCheckpoint;
+        StartCoroutine(GuideSceneTransition.FadeOutAndLoad(path));
+    }
+
+    // 膨脹、噴射恢復平常規則,字幕恢復
+    void EndLevel()
+    {
+        EndBiteSlow();
+        heron.heronTimeScale = 1f;
+        heron.windupRealSeconds = 0f;
+        SetShoot(false);
+        HideShootButton(false);
+        SetExpansionBlocked(false);
+        if (expansion != null) expansion.useDecay = false;
+        foreach (var s in hideSubtitles) if (s != null) s.SetSuppressed(false);
+        if (lineRunner != null) lineRunner.Stop();
+    }
+
+    // ================= 小工具 =================
+
+    void SetPhase(Phase p)
+    {
+        CurrentPhase = p;
+    }
+
+    void SetExpansionBlocked(bool on)
+    {
+        if (expansion != null) expansion.expansionBlocked = on;
+    }
+
+    void SetShoot(bool on)
+    {
+        if (shootMode != null) shootMode.editorHoldShoot = on;
+    }
+
+    void HideShootButton(bool hide)
+    {
+        if (shootToggle == null) return;
+        if (hide)
+        {
+            shootButtonWasActive = shootToggle.button != null && shootToggle.button.gameObject.activeSelf;
+            savedShootState = shootMode != null && shootMode.editorHoldShoot;
+            shootToggle.enabled = false;   // OnDisable 會把噴射關掉
+            if (shootToggle.button != null) shootToggle.button.gameObject.SetActive(false);
+        }
+        else
+        {
+            shootToggle.enabled = true;
+            if (shootToggle.button != null) shootToggle.button.gameObject.SetActive(shootButtonWasActive);
+            if (shootMode != null) shootMode.editorHoldShoot = false;   // 結束後一律回到吃螞蟻
+        }
+    }
+
+    Vector3 HeadPos => heron.player != null ? heron.player.position : (playerFeet != null ? playerFeet.position : Vector3.zero);
+
+    float FlatDistance()
+    {
+        Vector3 d = heron.transform.position - HeadPos;
+        d.y = 0f;
+        return d.magnitude;
+    }
+
+    bool PlayerTriggered()
+    {
+        if (triggerZone != null && (triggerZone.Contains(HeadPos) || (playerFeet != null && triggerZone.Contains(playerFeet.position)))) return true;
+        if (nearTriggerRadius > 0f)
+        {
+            Vector3 d = HeadPos - nearTriggerPoint; d.y = 0f;
+            if (d.magnitude <= nearTriggerRadius) { Log("玩家靠近實驗室(保險觸發)"); return true; }
+        }
+        return false;
+    }
+
+    bool PlayerAtWindow(out string which)
+    {
+        which = null;
+        if (windowZones == null) return false;
+        foreach (var z in windowZones)
+        {
+            if (z == null) continue;
+            if (z.Contains(HeadPos) || (playerFeet != null && z.Contains(playerFeet.position))) { which = z.name; return true; }
+        }
+        return false;
+    }
+
+    void Say(string line)
+    {
+        if (lineRunner == null || string.IsNullOrWhiteSpace(line)) return;
+        var script = ScriptableObject.CreateInstance<GuideScript>();
+        script.name = "天敵關台詞(執行時產生)";
+        script.defaultSpeaker = speaker;
+        script.steps.Add(new GuideStep { note = "天敵關台詞", line = line, allowContinue = false, autoAdvanceSeconds = lineSeconds });
+        createdScripts.Add(script);
+        lineRunner.script = script;
+        lineRunner.startStepNumber = 1;
+        lineRunner.Play();   // 新的一句直接蓋掉上一句
+    }
+
+    void Log(string msg)
+    {
+        Debug.Log($"[HeronLevel] t={Time.time:F1}s 天敵關:{msg}", this);
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        if (nearTriggerRadius > 0f)
+        {
+            Gizmos.color = new Color(1f, 0.3f, 0.2f, 0.8f);
+            Gizmos.DrawWireSphere(nearTriggerPoint, nearTriggerRadius);
+        }
+        if (recoilTarget != null)
+        {
+            Gizmos.color = new Color(0.3f, 0.7f, 1f, 0.9f);
+            Gizmos.DrawWireSphere(recoilTarget.position, 0.15f);
+        }
+    }
+}

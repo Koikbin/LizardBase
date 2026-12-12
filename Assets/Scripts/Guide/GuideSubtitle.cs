@@ -91,6 +91,15 @@ public class GuideSubtitle : MonoBehaviour
     [Tooltip("文字都是空的時隱藏面板")]
     public bool hideWhenEmpty = true;
 
+    // 別的腳本暫時把字幕藏起來(例如天敵關進行時藏主引導);引導照常進行,只是不顯示
+    public bool Suppressed { get; private set; }
+    public void SetSuppressed(bool on)
+    {
+        if (Suppressed == on) return;
+        Suppressed = on;
+        Refresh();
+    }
+
     [Header("進度條(GuideRunner.SetProgress 0~1 時顯示,例如膨脹量測維持姿勢)")]
     public Vector2 progressBarSize = new Vector2(1000f, 40f);
     [Tooltip("相對於面板中心的位置(面板單位)")]
@@ -316,7 +325,7 @@ public class GuideSubtitle : MonoBehaviour
         if (!string.IsNullOrEmpty(instr)) AppendColored(sb, instr, instructionColor, instructionScale);
 
         text.text = sb.ToString();
-        SetVisible(runner.IsRunning && (!hideWhenEmpty || sb.Length > 0));
+        SetVisible(!Suppressed && runner.IsRunning && (!hideWhenEmpty || sb.Length > 0));
     }
 
     static void AppendColored(StringBuilder sb, string s, Color c, float scale)
