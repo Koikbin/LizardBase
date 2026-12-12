@@ -595,6 +595,8 @@ public class LizardLocomotion : MonoBehaviour
         // 兩手都抓住時採用移動較多的那隻，這樣放著不動的手不會讓另一隻手的拉動減半
         Vector3 bodyMove = leftMove.sqrMagnitude >= rightMove.sqrMagnitude ? leftMove : rightMove;
         bodyMove = SmoothClimb(bodyMove, deltaTime);
+        // 用手往牆面快速推 → 彈開(這一幀不照手的拉動移動)
+        if (TryPushOff(leftHand) || TryPushOff(rightHand)) bodyMove = Vector3.zero;
 
         bodyMove += Glide(bodyMove, deltaTime);
         bodyMove += Swamp(deltaTime);
@@ -642,6 +644,21 @@ public class LizardLocomotion : MonoBehaviour
     // 掛在牆上(舌頭拉到 Climbable 牆面放開時,TonguePull 呼叫 TryHoldOnNearbyWall):
     // 不受重力、停在原地,等手碰到牆接成一般的爬牆。手抓住牆、手貼地站在地上、重設動作 → 結束。
     // wallHoldMaxSeconds > 0:超過這麼久手還沒碰到牆就放開(會往下掉)。
+    [Header("用手爬牆:手往牆面快速推 → 反作用力把身體推離牆面(之後受重力往下掉)")]
+    [Tooltip("打勾 = 用手爬牆時,手往牆面方向快速推就放開牆、身體往反方向彈開。拿手把時不影響")]
+    [SerializeField] private bool pushOffWithHands = true;
+    [Tooltip("手往牆面的速度超過這個值(真實公尺/秒)才算用力推(要比 Hand Climb Max Speed 小,否則那一幀會被當成追蹤跳動)")]
+    [SerializeField] private float pushOffHandSpeed = 1.2f;
+    [Tooltip("手的移動方向和「垂直牆面往內」的夾角小於這個值(度)才算往牆推;沿著牆滑不算")]
+    [SerializeField] private float pushOffMaxAngle = 50f;
+    [Tooltip("彈開的速度 = 手推的速度 × 這個倍數(真實公尺/秒)")]
+    [SerializeField] private float pushOffGain = 1f;
+    [Tooltip("彈開的速度上限(真實公尺/秒)")]
+    [SerializeField] private float pushOffMaxSpeed = 2f;
+    [Tooltip("彈開後這麼久(秒)內手碰到牆不會又抓住")]
+    [SerializeField] private float pushOffNoGrabSeconds = 0.4f;
+    private float noClimbUntil = -10f;
+
     [Header("舌頭拉到牆面:掛在牆上等手接手")]
     [Tooltip("掛在牆上最多幾秒,手還沒碰到牆就放開(往下掉)。0 = 一直掛著,直到手碰到牆")]
     [SerializeField] private float wallHoldMaxSeconds = 0f;
@@ -674,6 +691,46 @@ public class LizardLocomotion : MonoBehaviour
             return true;
         }
         return false;
+    }
+
+    // 用手爬牆:這隻手抓著牆、往牆面快速推 → 放開牆,身體往推的反方向彈開(airborne,之後受重力往下掉)
+    private bool TryPushOff(Hand hand)
+    {
+        if (!handMode || !pushOffWithHands || !hand.onClimbable || !hand.tracked || trackingSpace == null) return false;
+        float speed = hand.localVelocity.magnitude;   // 真實公尺/秒
+        if (speed < pushOffHandSpeed) return false;
+        Vector3 dir = trackingSpace.TransformDirection(hand.localVelocity / speed).normalized;   // 世界方向
+        float s = SizeScale;
+        int count = Physics.RaycastNonAlloc(hand.position - dir * (0.15f * s), dir, rayResults, 0.35f * s, surfaceMask, QueryTriggerInteraction.Ignore);
+        float nearest = float.MaxValue;
+        Vector3 normal = Vector3.zero;
+        string wall = null;
+        for (int i = 0; i < count; i++)
+        {
+            Collider c = rayResults[i].collider;
+            if (c == null || c.transform.IsChildOf(transform) || !c.CompareTag(ClimbableTag) || rayResults[i].distance >= nearest) continue;
+            // 牆面要朝向玩家(頭):手往外拉時射線從牆裡面打出去,會打到模型內側的面,不能算
+            if (cameraTransform != null && Vector3.Dot(rayResults[i].normal, cameraTransform.position - rayResults[i].point) <= 0f) continue;
+            nearest = rayResults[i].distance;
+            normal = rayResults[i].normal;
+            wall = c.name;
+        }
+        if (wall == null || Vector3.Angle(dir, -normal) > pushOffMaxAngle) return false;
+
+        Vector3 away = -dir;
+        float pushSpeed = Mathf.Min(speed * pushOffGain, pushOffMaxSpeed) * s;
+        airVelocity = new Vector3(away.x, 0f, away.z) * pushSpeed;
+        verticalVelocity = Mathf.Min(0f, away.y * pushSpeed);   // 手往下推不會把身體往上彈;手往上推會讓身體往下
+        airborne = true;
+        lastJumpTime = Time.time;
+        wallHold = false;
+        noClimbUntil = Time.time + pushOffNoGrabSeconds;
+        foreach (var h in new[] { leftHand, rightHand }) { h.onClimbable = false; h.isGrabbing = false; h.dragStarted = false; h.dragAccum = 0f; }
+        climbVelocity = Vector3.zero;
+        ResetGlide();
+        Buzz(hand, 0.08f, 0.8f);
+        if (logGrabEvents) Debug.Log($"[Loco] {hand.name} 往牆推 {speed:F2} m/s(夾角 {Vector3.Angle(dir, -normal):F0}°)→ 彈開 {pushSpeed / s:F2} m/s(真實)");
+        return true;
     }
 
     private void UpdateWallHold()
@@ -930,6 +987,8 @@ public class LizardLocomotion : MonoBehaviour
 
         float radius = (hand.isGrabbing ? releaseRadius : grabRadius) * SizeScale;
         FindSurfaces(hand.position, radius, out bool touchingGround, out bool touchingClimbable);
+        // 剛往牆推、彈開:一小段時間內手碰到牆不抓
+        if (Time.time < noClimbUntil) touchingClimbable = false;
         // 用手:地面改看校準的虛擬平面,不看模型表面
         if (handMode) touchingGround = TouchingVirtualGround(hand);
 
