@@ -222,6 +222,7 @@ public class LizardLocomotion : MonoBehaviour
         public float turnAccum;          // 握拳轉向:握拳後還沒開始轉前累積的橫向移動(真實公尺)
         public float fist01;             // 握拳程度 0~1(HandInput,沒有遲滯)
         public bool fistTurnSpent;       // 這次握拳已經因為手指張開而停止,要真的放開再握才能再轉
+        public float climbSince = -10f;  // 這隻手這次開始抓著牆的時間
     }
     private enum TurnState { Idle, Turning, Locked }
 
@@ -657,11 +658,15 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private float pushOffMaxSpeed = 2f;
     [Tooltip("彈開後這麼久(秒)內手碰到牆不會又抓住")]
     [SerializeField] private float pushOffNoGrabSeconds = 0.4f;
+    [Tooltip("手要先抓著牆這麼久(秒)之後,往牆推才算數。伸手去摸牆那一下手本來就是快速往牆移動,不能當成推牆")]
+    [SerializeField] private float pushOffMinHoldSeconds = 0.3f;
     private float noClimbUntil = -10f;
 
     [Header("舌頭拉到牆面:掛在牆上等手接手")]
     [Tooltip("掛在牆上最多幾秒,手還沒碰到牆就放開(往下掉)。0 = 一直掛著,直到手碰到牆")]
     [SerializeField] private float wallHoldMaxSeconds = 0f;
+    [Tooltip("手抓著牆超過這麼久(秒)才算接手成功、結束掛在牆上;只碰一下就滑開不會掉")]
+    [SerializeField] private float wallHoldHandoverSeconds = 0.3f;
     private bool wallHold;
     private float wallHoldStart;
     public bool IsWallHolding => wallHold;
@@ -697,6 +702,7 @@ public class LizardLocomotion : MonoBehaviour
     private bool TryPushOff(Hand hand)
     {
         if (!handMode || !pushOffWithHands || !hand.onClimbable || !hand.tracked || trackingSpace == null) return false;
+        if (Time.time - hand.climbSince < pushOffMinHoldSeconds) return false;   // 剛摸到牆:伸手的速度不算推
         float speed = hand.localVelocity.magnitude;   // 真實公尺/秒
         if (speed < pushOffHandSpeed) return false;
         Vector3 dir = trackingSpace.TransformDirection(hand.localVelocity / speed).normalized;   // 世界方向
@@ -737,7 +743,9 @@ public class LizardLocomotion : MonoBehaviour
     {
         if (!wallHold) return;
         string end = null;
-        if (IsClimbing) end = "手抓住牆,接成爬牆";
+        bool handedOver = (leftHand.onClimbable && Time.time - leftHand.climbSince >= wallHoldHandoverSeconds)
+                       || (rightHand.onClimbable && Time.time - rightHand.climbSince >= wallHoldHandoverSeconds);
+        if (handedOver) end = "手抓住牆,接成爬牆";
         else if (characterController.isGrounded && ((leftHand.isGrabbing && !leftHand.onClimbable) || (rightHand.isGrabbing && !rightHand.onClimbable))) end = "站在地上";
         else if (wallHoldMaxSeconds > 0f && Time.time - wallHoldStart >= wallHoldMaxSeconds) end = $"{wallHoldMaxSeconds:F1} 秒手沒碰到牆,放開";
         if (end == null) return;
@@ -1014,6 +1022,7 @@ public class LizardLocomotion : MonoBehaviour
         if (logGrabEvents && (isGrabbing != hand.isGrabbing || onClimbable != hand.onClimbable))
             Debug.Log((isGrabbing ? $"{hand.name} 抓住（{(onClimbable ? "牆面" : "地面")}）" : $"{hand.name} 放開") + $" 縮放={SizeScale:F2}");
 
+        if (onClimbable && !hand.onClimbable) hand.climbSince = Time.time;
         hand.isGrabbing = isGrabbing;
         hand.onClimbable = onClimbable;
         if (touchingGroundAnyPalm || touchingClimbable) hand.lastGroundTime = Time.time;   // 跳躍不看掌心朝向
