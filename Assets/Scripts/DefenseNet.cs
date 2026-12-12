@@ -36,6 +36,11 @@ public class DefenseNet : MonoBehaviour
     static readonly int ScatterId = Shader.PropertyToID("_Scatter");
     static readonly int HeadForwardId = Shader.PropertyToID("_HeadForward");
 
+    [Tooltip("勾選 = 場景裡有天敵關(HeronLevel)時,只在天敵關進行中顯示;沒有天敵關的場景(例如 FullTest)照舊")]
+    public bool onlyInHeronLevel = true;
+    HeronLevel level;
+    bool levelSearched;
+
     HeronThreat heron;
     GameObject net;
     MeshRenderer netRenderer;
@@ -82,7 +87,8 @@ public class DefenseNet : MonoBehaviour
         Transform head = heron.player;
         if (head == null || net == null) return;
 
-        bool active = heron.WouldBlock;
+        if (!levelSearched) { level = FindFirstObjectByType<HeronLevel>(); levelSearched = true; }
+        bool active = heron.WouldBlock && (!onlyInHeronLevel || level == null || level.InLevel);
         float step = fadeSeconds > 0f ? Time.deltaTime / fadeSeconds : 1f;
         visibility = Mathf.MoveTowards(visibility, active ? 1f : 0f, step);
 
