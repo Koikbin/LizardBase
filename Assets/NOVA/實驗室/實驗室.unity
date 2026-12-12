@@ -12092,6 +12092,8 @@ MonoBehaviour:
   handTurnMode: 2
   fistTurnStartDistance: 0.02
   fistTurnOutwardOnly: 0
+  fistTurnReleaseAt: 0.65
+  fistTurnOneWay: 1
   turnDegreesPerMeter: 200
   snapTurnAngle: 30
   snapTurnSpeed: 0.4
@@ -13129,6 +13131,14 @@ MonoBehaviour:
   stillSeconds: 2
   closedMaxDistanceMeters: 0.3
   closedMaxElbowAngle: 25
+  stillSpeedMetersHands: 0.12
+  closedMaxElbowAngleHands: 30
+  handsGlitchTolerance: 0.25
+  handsGlitchSpeedMeters: 2
+  elbowOnlyHint: 1
+  elbowOnlyHintAfterSeconds: 2
+  elbowOnlyHintHoldSeconds: 0.8
+  elbowOnlyHintRepeat: 5
   graceSeconds: 4
   notPosedRepeat: 6
   holdText: "\u8ACB\u7DAD\u6301\u9019\u500B\u59FF\u52E2"
