@@ -44,6 +44,10 @@ public class ExpansionInput : MonoBehaviour
     // 這一幀膨脹要不要「兩手都按著/握著」才算數
     bool NeedHold => UsingHands ? (requireGripButtons || requireFistWithHands) : requireGripButtons;
 
+    // ---- 關卡暫時不允許膨脹(天敵關:只有天敵要戳的時候才放開)----
+    [Tooltip("打勾 = 暫時不允許膨脹,張開手臂膨脹一律是 0(校準、衰退的收手判定照常)。由天敵關控制器在關卡進行時打開,平常不勾")]
+    public bool expansionBlocked = false;
+
     [Tooltip("左手 X 重新校準。取消勾選 = 一律用預設值(或開場時的校準),左手 X 留給別的功能(場景 1:扳機開關)")]
     public bool allowRecalibrate = true;
 
@@ -370,6 +374,7 @@ public class ExpansionInput : MonoBehaviour
         float t = gestureT;
         if (useDecay) t = Mathf.Min(t, UpdateCharge(gestureT, Time.deltaTime));
         if (requireStill && !isStill) t = 0f;
+        if (expansionBlocked) t = 0f;
 
         // 兩手要對稱張開:手肘角度差太多、或兩手一高一低 → 不算膨脹
         if (t >= deadZone)

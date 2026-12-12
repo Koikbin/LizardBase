@@ -119,6 +119,9 @@ public class HeronThreat : MonoBehaviour
     public float rearmBelow = 0.3f;
     [Tooltip("膨脹會隨時間衰退,逼玩家抓時機撐開。開啟時擋下後由衰退機制要求收手,rearmBelow 只在鍵盤測試模式使用。")]
     public bool enableExpansionDecay = true;
+    [Tooltip("勾選 = 一開始(Awake)就把 Expansion 的衰退設成 Enable Expansion Decay(舊行為,整個場景一直有衰退)。" +
+             "不勾 = 不動 Expansion 的衰退,交給天敵關控制器只在天敵關裡打開")]
+    public bool setExpansionDecayOnAwake = true;
     [Tooltip("擋下一口後,膨脹在幾秒內洩掉。")]
     public float blockDeflateSeconds = 0.4f;
     [Tooltip("擋得下時在玩家周圍顯示防禦網。")]
@@ -278,7 +281,7 @@ public class HeronThreat : MonoBehaviour
         home = transform.position;
         homeRotation = transform.rotation;
         neckAim = GetComponent<HeronNeckAim>();
-        if (expansion != null) expansion.useDecay = enableExpansionDecay;
+        if (expansion != null && setExpansionDecayOnAwake) expansion.useDecay = enableExpansionDecay;
         if (showDefenseNet && GetComponent<DefenseNet>() == null) gameObject.AddComponent<DefenseNet>();
         yaw = transform.eulerAngles.y - modelYawOffsetDeg;
 
