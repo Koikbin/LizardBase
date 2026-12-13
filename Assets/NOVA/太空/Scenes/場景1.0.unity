@@ -2125,8 +2125,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 56172463}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.5449136, z: -0, w: 0.8384922}
-  m_LocalPosition: {x: -19, y: 20.27, z: -22.5}
+  m_LocalRotation: {x: -0, y: 0.9878215, z: -0, w: 0.15559141}
+  m_LocalPosition: {x: -27.15, y: 17.23, z: -14.94}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -28444,7 +28444,7 @@ Transform:
   m_GameObject: {fileID: 691729057}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -26.5, y: 16.27, z: -20}
+  m_LocalPosition: {x: -24.5, y: 17.33, z: -14.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -50274,6 +50274,11 @@ MonoBehaviour:
   bStillSeconds: 5
   bStrikeScale: 1
   slowRamp: 1
+  knockbackOnBlock: 1
+  knockbackOnHit: 0
+  knockbackMeters: 0.6
+  knockbackHopMeters: 0.15
+  knockbackSeconds: 0.3
   faceHeronWhenStopped: 1
   faceTurnSeconds: 0.4
   faceMinAngle: 20
@@ -68969,14 +68974,15 @@ MonoBehaviour:
   level: {fileID: 0}
   launcher: {fileID: 0}
   targetPie: {fileID: 0}
-  hintAfterSeconds: 3
+  hintAfterSeconds: 6
+  onlyUntilFirstHit: 1
   hideOnHit: 1
   averageSeconds: 1
   fallbackPower: 0.5
   alignedDegrees: 5
   pitchSearchRange: {x: -60, y: 60}
-  ghostColor: {r: 1, g: 0.55, b: 0.6, a: 0.35}
-  alignedColor: {r: 0.35, g: 1, b: 0.45, a: 0.5}
+  ghostColor: {r: 1, g: 1, b: 1, a: 0.5}
+  alignedColor: {r: 1, g: 1, b: 1, a: 0.7}
   pulsePerSecond: 1.2
   minLengthRatio: 0.5
   smoothing: 10
@@ -83174,6 +83180,8 @@ MonoBehaviour:
   blockDeflateSeconds: 0.4
   showDefenseNet: 1
   biteGraceSeconds: 0.15
+  strikeAsSoonAsHeld: 1
+  holdSecondsToStrike: 0.4
   firstBiteDelay: 1
   windupSeconds: 1.6
   windupBackDistance: 0
