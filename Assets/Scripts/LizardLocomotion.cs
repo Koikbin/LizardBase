@@ -1625,6 +1625,24 @@ public class LizardLocomotion : MonoBehaviour
     public bool IsFaceTurning => faceTurning;
 
     /// 讓頭的水平方向轉向 worldPoint。差不到 minAngle 度就不轉(回傳 false)。seconds = 0 → 一次轉到。
+    // 視線(水平)要轉幾度才正對 worldPoint(正 = 往右)
+    public float AngleToFace(Vector3 worldPoint)
+    {
+        if (cameraTransform == null) return 0f;
+        Vector3 f = cameraTransform.forward; f.y = 0f;
+        Vector3 to = worldPoint - cameraTransform.position; to.y = 0f;
+        if (f.sqrMagnitude < 1e-6f || to.sqrMagnitude < 1e-6f) return 0f;
+        return Vector3.SignedAngle(f, to, Vector3.up);
+    }
+
+    // 直接把視角轉一點(繞頭,度);正在做的自動轉向會先停掉
+    public void NudgeView(float angle)
+    {
+        if (trackingSpace == null || cameraTransform == null) return;
+        faceTurning = false;
+        RotateView(angle);
+    }
+
     public bool TurnToFace(Vector3 worldPoint, float seconds, float minAngle)
     {
         if (cameraTransform == null || trackingSpace == null) return false;

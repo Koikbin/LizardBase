@@ -184,6 +184,16 @@ public class HeronLevel : MonoBehaviour
     [Min(0f)] public float returnRepositionMaxSeconds = 6f;
     [Tooltip("勾選 = 天敵停下準備啄到啄完這段時間(畫面已經對準天敵)關掉用手轉向,膨脹的手勢不會被當成握拳轉向")]
     public bool blockTurnWhileAttacked = true;
+    [Tooltip("標靶段天敵離玩家這麼近(公尺,世界,水平)就不等倒數,直接進膨脹防禦(B 段)。0 = 不提早")]
+    [Min(0f)] public float tooCloseDistance = 1.3f;
+    [Tooltip("勾選 = 膨脹防禦(B 段)時收起噴射、標靶消失(取代 Shoot Through Chase)")]
+    public bool noShootInDefense = true;
+    [Tooltip("勾選 = 膨脹防禦(B 段)整段強制面向天敵:天敵偏離視線正前方超過 Face Lock Deadzone 就自動把視角轉回來,用手轉向也關掉")]
+    public bool faceLockInDefense = true;
+    [Tooltip("偏離幾度以內不轉(度)")]
+    [Range(0f, 60f)] public float faceLockDeadzone = 15f;
+    [Tooltip("自動轉回來的最快速度(度/秒)")]
+    [Min(1f)] public float faceLockDegPerSecond = 120f;
     [Tooltip("瞄準提示(第一次標靶的教學提示顯示時,不蓋掉它的字幕)。留空 = 自動找")]
     public HeronAimHint aimHint;
 
@@ -192,6 +202,8 @@ public class HeronLevel : MonoBehaviour
     [TextArea(1, 3)] public string targetLine = "把螞蟻殘骸吹到天敵頭上的標靶！";
     [TextArea(1, 3)] public string filledLine = "成功防禦！天敵暫時失去攻擊能力";
     [TextArea(1, 3)] public string windupLine = "雙手握拳，張開雙臂，讓身體膨脹！";
+    [Tooltip("標靶段天敵逼近到 Too Close Distance,直接進膨脹防禦時的字幕")]
+    [TextArea(1, 3)] public string tooCloseLine = "來不及了，準備膨脹防禦！";
     [TextArea(1, 3)] public string blockedLine = "成功防禦！天敵暫時失去攻擊能力";
     [Tooltip("說話者(空的 = 不顯示)")]
     public string speaker = "";
@@ -222,7 +234,8 @@ public class HeronLevel : MonoBehaviour
     public float TargetSecondsTotal { get; private set; }
     public float WindowSecondsLeft => CurrentPhase == Phase.AWindow ? Mathf.Max(0f, phaseEndTime - Time.time) : 0f;
     // 噴射打中算不算數、標靶圓餅要不要顯示:標靶倒數中,或(Shoot Through Chase)天敵追人時
-    public bool TargetActive => CurrentPhase == Phase.ATarget || (shootThroughChase && CurrentPhase == Phase.BChase);
+    public bool TargetActive => CurrentPhase == Phase.ATarget || (ShootInChase && CurrentPhase == Phase.BChase);
+    bool ShootInChase => shootThroughChase && !noShootInDefense;
     public int DefendCount { get; private set; }   // 這次天敵關成功防禦了幾次
     public int TargetRound => targetRounds;         // 第幾次標靶(進標靶段時 +1)
     public bool DefendedPhase => CurrentPhase == Phase.AWindow || CurrentPhase == Phase.ARecoil;
@@ -352,7 +365,7 @@ public class HeronLevel : MonoBehaviour
         if (triggerZone == null && nearTriggerRadius <= 0f) Debug.LogWarning("[HeronLevel] 沒有觸發範圍,也沒有靠近實驗室的保險,天敵關不會開始。", this);
         if (windowZones == null || windowZones.Length == 0) Debug.LogWarning("[HeronLevel] 沒有指定窗戶範圍,永遠不會過關。", this);
         if (heronStart != null) heron.SetHome(heronStart.position, heronStart.rotation);
-        if (font != null) font.TryAddCharacters(speaker + warningLine + targetLine + filledLine + windupLine + blockedLine, out _);
+        if (font != null) font.TryAddCharacters(speaker + warningLine + targetLine + filledLine + windupLine + blockedLine + tooCloseLine, out _);
         OnValidate();
         if (rangeCheckInfo != null && rangeCheckInfo.StartsWith("⚠")) Debug.LogWarning("[HeronLevel] " + rangeCheckInfo, this);
 
@@ -380,8 +393,13 @@ public class HeronLevel : MonoBehaviour
 
     void Update()
     {
-        if (loco != null && blockTurnWhileAttacked)
-            loco.TurnBlockedBy = InLevel && heron != null && heron.CurrentState == HeronThreat.State.Attack ? "天敵準備啄/正在啄" : null;
+        if (loco != null)
+        {
+            bool lockFace = faceLockInDefense && CurrentPhase == Phase.BChase;
+            loco.TurnBlockedBy = lockFace ? "膨脹防禦中,強制面向天敵"
+                : blockTurnWhileAttacked && InLevel && heron != null && heron.CurrentState == HeronThreat.State.Attack ? "天敵準備啄/正在啄" : null;
+            if (lockFace) TickFaceLock();
+        }
         TickRamp();
         switch (CurrentPhase)
         {
@@ -400,10 +418,18 @@ public class HeronLevel : MonoBehaviour
             case Phase.ATarget:
                 TickTargetSpeedUp();
                 TickStrafe();
+                if (tooCloseDistance > 0f && FlatDistance() <= tooCloseDistance)
+                {
+                    Log($"天敵逼近到 {FlatDistance():F2}(≤ {tooCloseDistance:F2}),標靶 {Hits}/{HitsToFill} 沒填滿,直接進膨脹防禦");
+                    EnterB();
+                    Say(tooCloseLine);
+                    break;
+                }
                 if (Time.time >= phaseEndTime)
                 {
                     Log($"標靶時間到,沒填滿({Hits}/{HitsToFill})");
                     EnterB();
+                    if (noShootInDefense) Say(tooCloseLine);
                 }
                 break;
 
@@ -540,7 +566,7 @@ public class HeronLevel : MonoBehaviour
         heron.chaseSpeed = chaseSpeed;
         float still = targetRounds == 0 ? firstTargetSeconds : laterTargetSeconds;
         targetRounds++;
-        if (!shootThroughChase) Hits = 0;   // 一直可以噴時,追人時打中的數量保留下來
+        if (!ShootInChase) Hits = 0;   // 一直可以噴時,追人時打中的數量保留下來
         SetShoot(true);
         if (slowRamp)
         {
@@ -660,7 +686,7 @@ public class HeronLevel : MonoBehaviour
         DefendCount++;
         bool openWindow = DefendCount >= defendsToOpenWindow;
         SetPhase(openWindow ? Phase.AWindow : Phase.ARecoil);
-        if (!shootThroughChase) SetShoot(false);
+        if (!ShootInChase) SetShoot(false);
         CancelRamp();
         biteSlow = false;
         heron.heronTimeScale = 1f;
@@ -686,7 +712,7 @@ public class HeronLevel : MonoBehaviour
         escapeArmed = false;
         strafing = false;
         heron.chaseSpeed = chaseSpeed;
-        SetShoot(shootThroughChase);
+        SetShoot(ShootInChase);
         CancelRamp();
         heron.heronTimeScale = 1f;
         heron.approachOnly = false;
@@ -901,6 +927,16 @@ public class HeronLevel : MonoBehaviour
     {
         if (!faceHeronWhenStopped) return;
         FaceHeronAlways(why);
+    }
+
+    // 膨脹防禦中:天敵偏離視線正前方超過 deadzone 就把視角轉回來(最快 faceLockDegPerSecond)
+    void TickFaceLock()
+    {
+        if (loco == null || heron == null) return;
+        float a = loco.AngleToFace(heron.transform.position);
+        float over = Mathf.Abs(a) - faceLockDeadzone;
+        if (over <= 0f) return;
+        loco.NudgeView(Mathf.Sign(a) * Mathf.Min(over, faceLockDegPerSecond * Time.unscaledDeltaTime));
     }
 
     void FaceHeronAlways(string why)
