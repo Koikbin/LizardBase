@@ -11069,12 +11069,16 @@ MonoBehaviour:
   ringWidthRatio: 0.07
   followSmoothing: 12
   driftFromDefendCount: 1
-  driftAmplitude: 0.25
-  driftCycleSeconds: 5
+  driftAmplitude: 0.5
+  driftCycleSeconds: 4
   filledColor: {r: 1, g: 1, b: 1, a: 0.7}
   emptyColor: {r: 1, g: 1, b: 1, a: 0.2}
   ringColor: {r: 1, g: 1, b: 1, a: 0.6}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
+  blink: 1
+  blinkShowSeconds: 1.5
+  blinkHideSeconds: 2
+  blinkFadeSeconds: 0.5
   fadeSeconds: 0.3
   fillAnimSeconds: 0.3
   hitPulseScale: 1.15
@@ -36395,7 +36399,7 @@ GameObject:
   - component: {fileID: 861007214}
   m_Layer: 0
   m_Name: "\u9580\u6D1E\u64CB\u7246(\u770B\u4E0D\u898B)"
-  m_TagString: Climbable
+  m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -50261,6 +50265,9 @@ MonoBehaviour:
   aMinDistance: 2.2
   aSlowScale: 0.02
   aRampSeconds: 1.5
+  aSpeedUpAfterHits: 2
+  aSpeedUpScale: 0.3
+  aSpeedUpSeconds: 2
   hitsToFill: 12
   firstTargetSeconds: 20
   laterTargetSeconds: 20
@@ -50296,6 +50303,8 @@ MonoBehaviour:
   shootThroughChase: 1
   defendsToOpenWindow: 2
   returnAfterSeconds: 4
+  nearRecoilBeforeWindow: 1
+  nearRecoilSideDegrees: 35
   aimHint: {fileID: 0}
   warningLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01"
   targetLine: "\u5674\u5C04\u6B98\u9AB8\u5230\u6A19\u9776\u4E0A\uFF01"
@@ -50339,6 +50348,7 @@ Transform:
   - {fileID: 274371964}
   - {fileID: 596564028}
   - {fileID: 1854721715}
+  - {fileID: 1673947582}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1158615300
@@ -62541,11 +62551,20 @@ MonoBehaviour:
   leftHandAnchor: {fileID: 1876373409}
   rightHandAnchor: {fileID: 1876373408}
   cameraTransform: {fileID: 1876373410}
-  grabRadius: 0.12
-  releaseRadius: 0.18
+  grabRadius: 0.2
+  releaseRadius: 0.28
   surfaceMask:
     serializedVersion: 2
     m_Bits: 27
+  grabWithFingers: 1
+  fingerGrabRadius: 0.04
+  grabAnythingZones:
+  - {fileID: 1673947583}
+  neverClimbable:
+  - {fileID: 861007214}
+  zoneGrabRadius: 0.3
+  zoneReleaseRadius: 0.4
+  zoneWallMaxNormalY: 0.7
   pullGain: 3.75
   climbPullGain: 1
   maxHandSpeed: 6
@@ -70529,6 +70548,74 @@ SkinnedMeshRenderer:
     m_Center: {x: -0.034548517, y: 0.00051147584, z: 0.000073043164}
     m_Extent: {x: 0.0009967126, y: 0.0020704698, z: 0.0044533596}
   m_DirtyAABB: 0
+--- !u!1 &1673947581
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1673947582}
+  - component: {fileID: 1673947584}
+  - component: {fileID: 1673947583}
+  m_Layer: 0
+  m_Name: "\u5BE6\u9A57\u5BA4\u53EF\u6293\u7BC4\u570D(\u88E1\u9762\u4EFB\u4F55\u7269\u4EF6\u90FD\u53EF\u4EE5\u722C)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1673947582
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1673947581}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.90258527, z: -0, w: 0.43051115}
+  m_LocalPosition: {x: -28.25, y: 18, z: -12.07}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1157132677}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1673947583
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1673947581}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50b05035101fcfa408bdec32ef4ae4f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameZone
+  role: 0
+  gizmoColor: {r: 0.2, g: 1, b: 0.4, a: 0.2}
+--- !u!65 &1673947584
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1673947581}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 6.29, y: 4, z: 3.67}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &1675752730
 GameObject:
   m_ObjectHideFlags: 0
@@ -78396,7 +78483,7 @@ MonoBehaviour:
   onlyDuringHeronWindowPhase: 1
   climbOutAnytime: 1
   handHoldSeconds: 0.2
-  maxFeetDistance: 0.3
+  maxFeetDistance: 0.6
   climbSeconds: 0.9
   sillClearance: 0.01
   landingLift: 0.02
