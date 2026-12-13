@@ -11061,7 +11061,7 @@ MonoBehaviour:
   hitVolume: {fileID: 0}
   continuousFill: 1
   countsAsHit: 1
-  heightAboveFeet: 0.5
+  heightAboveFeet: 0.7
   towardViewer: 0.12
   diameter: 0.35
   innerRadiusRatio: 0.18
@@ -50261,8 +50261,8 @@ MonoBehaviour:
   nearTriggerRadius: 3.5
   heronStart: {fileID: 56172464}
   bufferSeconds: 3
-  aRangeDistance: 3.5
-  aMinDistance: 3
+  aRangeDistance: 3.4
+  aMinDistance: 2.9
   aSlowScale: 0.02
   aRampSeconds: 1.5
   aSpeedUpAfterHits: 2
@@ -50320,20 +50320,26 @@ MonoBehaviour:
   returnFromDistance: 4.3
   returnRepositionMaxSeconds: 6
   blockTurnWhileAttacked: 1
+  tooCloseDistance: 1.3
+  noShootInDefense: 1
+  faceLockInDefense: 1
+  faceLockDeadzone: 15
+  faceLockDegPerSecond: 120
   aimHint: {fileID: 0}
   warningLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01"
   targetLine: "\u5674\u5C04\u6B98\u9AB8\u5230\u6A19\u9776\u4E0A\uFF01"
   filledLine: "\u6210\u529F\u9632\u79A6\uFF01\u5929\u6575\u66AB\u6642\u5931\u53BB\u653B\u64CA\u80FD\u529B"
   windupLine: "\u96D9\u624B\u63E1\u62F3\uFF0C\u5F35\u958B\u96D9\u81C2\uFF0C\u8B93\u8EAB\u9AD4\u81A8\u8139\uFF01"
+  tooCloseLine: "\u4F86\u4E0D\u53CA\u4E86\uFF0C\u6E96\u5099\u81A8\u8139\u9632\u79A6\uFF01"
   blockedLine: "\u6210\u529F\u9632\u79A6\uFF01\u5929\u6575\u66AB\u6642\u5931\u53BB\u653B\u64CA\u80FD\u529B"
   speaker: 
   lineSeconds: 4
   logWindupExpansion: 1
   windupLogInterval: 0.25
   escapeDistanceInfo: 2.7
-  pieReachInfo: 3.706202
-  rangeCheckInfo: "OK:\u5168\u529B\u6253\u5F97\u5230\u6A19\u9776 3.71(\u9003\u958B
-    2.70\u3001\u6A19\u9776\u51FA\u73FE 3.50\u3001\u505C\u4E0B 3.00)"
+  pieReachInfo: 3.5270076
+  rangeCheckInfo: "OK:\u5168\u529B\u6253\u5F97\u5230\u6A19\u9776 3.53(\u9003\u958B
+    2.70\u3001\u6A19\u9776\u51FA\u73FE 3.40\u3001\u505C\u4E0B 2.90)"
   rangeCheckHeadHeight: 0.12
 --- !u!4 &1157132677
 Transform:
@@ -54372,7 +54378,7 @@ MonoBehaviour:
   driveTongue: 0
   tongueOwner: {fileID: 1566438435}
   mode: {fileID: 1264147267}
-  emitRate: 10.5
+  emitRate: 8
   spreadAngle: 6
   minPower: 0.05
   tongueMaxLength: 8
@@ -66616,6 +66622,7 @@ MonoBehaviour:
   catchLength: 0.6
   catchWidth: 0.3
   catchHeight: 0.4
+  catchThreshold: 1.2
   catchStep: 0.03
   allowDepthToggle: 1
   showDepthState: 1
@@ -69069,6 +69076,8 @@ MonoBehaviour:
   fallbackPower: 0.5
   alignedDegrees: 5
   pitchSearchRange: {x: -60, y: 60}
+  preferHighArc: 1
+  highArcMaxLaunchDeg: 75
   ghostColor: {r: 1, g: 1, b: 1, a: 0.5}
   alignedColor: {r: 1, g: 1, b: 1, a: 0.7}
   pulsePerSecond: 1.2
@@ -78296,6 +78305,7 @@ MonoBehaviour:
   volume: 0.7
   targetHitVolume: 0.35
   painVolume: 0.9
+  painDelay: 0.35
   painMinInterval: 1.5
   targetHitMinInterval: 0.08
   fillHeronClips: 1
