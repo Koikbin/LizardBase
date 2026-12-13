@@ -10760,6 +10760,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HeronPathArrows
   level: {fileID: 0}
   showOnlyInLevel: 1
+  onlyWhenClimbTime: 1
   length: 0.2
   width: 0.16
   notch: 0.35
@@ -25467,6 +25468,7 @@ GameObject:
   - component: {fileID: 596564028}
   - component: {fileID: 596564027}
   - component: {fileID: 596564026}
+  - component: {fileID: 596564029}
   m_Layer: 0
   m_Name: "\u5BE6\u9A57\u5BA4\u5BA4\u5167\u7BC4\u570D(\u9032\u5230\u9019\u88E1\u624D\u904E\u95DC)"
   m_TagString: Untagged
@@ -25524,6 +25526,23 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1157132677}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &596564029
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 596564025}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65b56431536ff2a41892daf7f98c3e72, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TongueGrabZone
+  box: {fileID: 596564027}
+  margin: 0.3
+  grabbable: 1
+  ignore:
+  - {fileID: 861007214}
 --- !u!1 &598292871
 GameObject:
   m_ObjectHideFlags: 0
@@ -31626,6 +31645,84 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1602632591}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &774410001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 774410002}
+  - component: {fileID: 774410003}
+  m_Layer: 0
+  m_Name: "\u5BE6\u9A57\u5BA4\u76EE\u6A19\u7BAD\u982D(\u786C\u789F\u2192\u51FA\u53E3\u7A97\u6236)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &774410002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 774410001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1157132677}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &774410003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 774410001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e89f4c4b93f4eab83d94c9ff5b89ae7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LabObjectiveArrows
+  level: {fileID: 0}
+  drive: {fileID: 0}
+  windowClimb: {fileID: 0}
+  head: {fileID: 0}
+  exitWindow: {fileID: 0}
+  alwaysShow: 0
+  hideWhenLeftLab: 1
+  showMarker: 1
+  markerHeight: 0.05
+  markerLength: 0.06
+  markerWidth: 0.05
+  markerBob: 0.015
+  markerOnTop: 1
+  showEdgeArrow: 1
+  hideWithinDegrees: 25
+  fullAtDegrees: 35
+  distanceMeters: 0.6
+  ringDegrees: 20
+  edgeLengthMeters: 0.06
+  edgeWidthMeters: 0.07
+  verticalWeight: 0.5
+  driveColor: {r: 0.25, g: 1, b: 0.35, a: 0.95}
+  exitColor: {r: 1, g: 0.85, b: 0.2, a: 0.95}
+  notch: 0.4
+  minBrightness: 0.55
+  pulsePerSecond: 1.5
+  fadeSeconds: 0.35
+  followSeconds: 0.08
+  edgePulseMeters: 0.012
+  logEvents: 1
+  goal: 0
+  alpha: 0
+  offAngle: 0
+  targetPos: {x: 0, y: 0, z: 0}
 --- !u!1 &774629695
 GameObject:
   m_ObjectHideFlags: 0
@@ -50572,8 +50669,8 @@ MonoBehaviour:
   strafeFromDefendCount: 1
   strafeAmplitude: 0.5
   strafeCycleSeconds: 4
-  hitsToFill: 16
-  laterHitsToFill: 20
+  hitsToFill: 14
+  laterHitsToFill: 18
   firstTargetSeconds: 20
   laterTargetSeconds: 20
   windowSeconds: 60
@@ -50589,16 +50686,59 @@ MonoBehaviour:
   bRampSeconds: 0.8
   bStillSeconds: 5
   bStrikeScale: 1
+  timingDefense: 1
+  timingFromDefendCount: 1
+  bStillMinSeconds: 1.5
+  bStillMaxSeconds: 4
+  tellSeconds: 0.7
+  tellScale: 0.25
+  perfectWindowSeconds: 0.8
+  timingWindupLine: "\u770B\u6E96\u5929\u6575\u5544\u4E0B\u4F86\u7684\u77AC\u9593\uFF0C\u96D9\u624B\u63E1\u62F3\u5F35\u958B\u96D9\u81C2\u81A8\u8139\uFF01"
+  perfectLine: "\u5B8C\u7F8E\u9632\u79A6\uFF01\u5FEB\u7528\u820C\u982D\u6253\u6A19\u9776\uFF01"
+  timingBeforeLab: 0
+  counterBeforeLab: 0
+  postLabEncounter: 1
+  postLabLeaveDistance: 0.3
+  postLabChargeSpeedMul: 2.5
+  postLabTargetSeconds: 2.5
+  postLabStartLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u8FFD\u51FA\u4F86\u4E86\uFF01"
+  postLabCounterLine: "\u5929\u6575\u885D\u904E\u4F86\u4E86\uFF01\u7528\u820C\u982D\u6253\u6A19\u9776\uFF01"
+  postLabDoneLine: "\u5929\u6575\u88AB\u6253\u8DD1\u4E86\uFF01"
+  counterEnabled: 1
+  counterTargets: {fileID: 0}
+  counterTargetCount: 3
+  counterTargetSeconds: 2.5
+  perfectBonusSeconds: 1
+  counterFreezeScale: 0.01
+  counterFailStillDefends: 0
+  counterLine: "\u64CB\u4E0B\u4E86\uFF01\u5FEB\u7528\u820C\u982D\u6253\u6A19\u9776\uFF01"
+  counterFailLine: "\u6C92\u6253\u5230\uFF0C\u5929\u6575\u53C8\u8981\u5544\u4E86\uFF01"
   slowRamp: 1
   knockbackOnBlock: 1
   knockbackOnHit: 0
   knockbackMeters: 0.6
   knockbackHopMeters: 0.15
   knockbackSeconds: 0.3
+  freezeWhenAttacked: 1
+  freezeLine: "\u8EAB\u9AD4\u50F5\u4F4F\u4E86\uFF01"
+  hitWithoutBeakContact: 1
+  freezeOnlyAfterHit: 1
+  stunBlackDelay: 0.25
+  stunFadeSeconds: 0.2
+  stunBlackSeconds: 0.4
+  stunLine: "\u4F60\u88AB\u5929\u6575\u653B\u64CA\u4E86\uFF0C\u66AB\u6642\u52D5\u4E0D\u4E86\uFF01\u5FEB\u81A8\u8139\u4FDD\u8B77\u81EA\u5DF1\uFF01"
+  stunLineSeconds: 4
+  unstickSeconds: 4
+  unstickOutOfViewDegrees: 60
+  unstickForceSeconds: 10
+  unstickMaxDistance: 2.5
+  enterLabAfterFirstDefend: 1
+  postLabAttackDistance: 0.45
   faceHeronWhenStopped: 1
   faceTurnSeconds: 0.4
   faceMinAngle: 20
   faceHeronOnAppear: 1
+  faceOnlyFirstApproach: 1
   painSeconds: 3
   escapeSeconds: 4.5
   maxHp: 3
@@ -50639,11 +50779,15 @@ MonoBehaviour:
   blockTurnWhileAttacked: 1
   tooCloseDistance: 1.3
   noShootInDefense: 1
-  faceLockInDefense: 1
+  faceLockInDefense: 0
   faceLockDeadzone: 15
   faceLockDegPerSecond: 120
   aimHint: {fileID: 0}
   warningLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01"
+  againLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u53C8\u4F86\u4E86\uFF01"
+  betweenLine: "\u8D81\u73FE\u5728\u722C\u9032\u5BE6\u9A57\u5BA4\uFF01"
+  betweenLineDelay: 3
+  betweenLineSeconds: 6
   targetLine: "\u5674\u5C04\u6B98\u9AB8\u5230\u6A19\u9776\u4E0A\uFF01"
   filledLine: "\u6210\u529F\u9632\u79A6\uFF01\u5929\u6575\u66AB\u6642\u5931\u53BB\u653B\u64CA\u80FD\u529B"
   windupLine: "\u96D9\u624B\u63E1\u62F3\uFF0C\u5F35\u958B\u96D9\u81C2\uFF0C\u8B93\u8EAB\u9AD4\u81A8\u8139\uFF01"
@@ -50691,6 +50835,7 @@ Transform:
   - {fileID: 1854721715}
   - {fileID: 1673947582}
   - {fileID: 877569741}
+  - {fileID: 774410002}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1158615300
@@ -55011,8 +55156,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HeronDirectionArrow
   level: {fileID: 0}
   head: {fileID: 0}
+  onlyWhenComing: 1
   hideWithinDegrees: 35
   fullAtDegrees: 45
+  appearHoldSeconds: 2.5
+  appearHideWithinDegrees: 3
   distanceMeters: 0.6
   ringDegrees: 24
   lengthMeters: 0.07
@@ -63119,6 +63267,9 @@ MonoBehaviour:
   climbStickSearch: 0.6
   climbStickSpeed: 0.6
   climbStickGap: 0.01
+  climbSlideOutUnderOverhang: 1
+  climbOverhangProbe: 0.1
+  climbOverhangHoldSeconds: 1
 --- !u!143 &1463769403
 CharacterController:
   m_ObjectHideFlags: 0
@@ -83973,6 +84124,7 @@ MonoBehaviour:
   stepCloserAfterMiss: 1
   missStepMax: 0.4
   reengageMargin: 0.1
+  cancelWindupWhenPlayerLeaves: 1
   blockByWalls: 1
   wallMask:
     serializedVersion: 2

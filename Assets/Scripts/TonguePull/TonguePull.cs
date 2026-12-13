@@ -267,6 +267,7 @@ public class TonguePull : MonoBehaviour
             if (tongue.IsOverridden) { Abort("舌頭被其他系統接手"); return; }
             // 被凍結(地洞失溫死亡、StageManager 遊戲結束)→ 中止
             if (!locomotion.enabled || !controller.enabled) { Abort("移動被其他系統停用"); return; }
+            if (locomotion.MoveBlockedBy != null) { Abort("不能移動:" + locomotion.MoveBlockedBy); return; }
         }
 
         switch (state)
@@ -303,6 +304,7 @@ public class TonguePull : MonoBehaviour
     {
         if (tongue.IsOverridden || tongue.Caught != null) return;
         if (!locomotion.enabled || !controller.enabled) return;
+        if (locomotion.MoveBlockedBy != null) return;
         if (!StickHeld()) return;   // BLOW ON:要同時按住兩個扳機;BLOW OFF:照原本的吹氣/右扳機
         if (tongue.Extension < minExtension) return;
 
@@ -330,7 +332,7 @@ public class TonguePull : MonoBehaviour
         }
         if (!found) return;
         // 最靠近嘴巴的那個碰撞體才算(被不可抓的東西擋住就不抓)
-        if (!IsGrabbable(bestHit.collider)) return;
+        if (!IsGrabbable(bestHit.collider, bestHit.point)) return;
 
         Vector3 point = bestHit.point;
         float dist = Vector3.Distance(origin, point);
@@ -343,9 +345,10 @@ public class TonguePull : MonoBehaviour
         StartHolding(point, bestHit.collider);
     }
 
-    bool IsGrabbable(Collider c)
+    bool IsGrabbable(Collider c, Vector3 point)
     {
         if (grabAnyCollider) return true;
+        if (TongueGrabZone.AnyContains(c, point)) return true;   // 範圍標記(實驗室:桌椅牆面都能抓)
         var g = c.GetComponentInParent<TongueGrabSurface>();
         return g != null && g.grabbable;
     }

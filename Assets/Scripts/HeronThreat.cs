@@ -23,6 +23,8 @@ public class HeronThreat : MonoBehaviour
     public static event System.Action OnBiteFinished;
     // 走到玩家旁邊停下來、準備咬(進入 Attack)
     public static event System.Action OnStopToBite;
+    // 預告中玩家跑出攻擊距離,這一口取消(Cancel Windup When Player Leaves 勾選時)
+    public static event System.Action OnBiteCancelled;
     public static int CaughtCount;
     public static int GaveUpCount;
 
@@ -37,6 +39,7 @@ public class HeronThreat : MonoBehaviour
         OnBiteMissed = null;
         OnBiteFinished = null;
         OnStopToBite = null;
+        OnBiteCancelled = null;
         CaughtCount = 0;
         GaveUpCount = 0;
     }
@@ -76,6 +79,8 @@ public class HeronThreat : MonoBehaviour
     public float missStepMax = 0.4f;
     [Tooltip("等下一口時,玩家離開攻擊距離超過這麼多(公尺,世界座標)就重新走過去。")]
     public float reengageMargin = 0.1f;
+    [Tooltip("勾選 = 預告(縮脖子)中玩家跑出攻擊距離 + Reengage Margin,這一口取消、重新追過去(玩家可以逃)")]
+    public bool cancelWindupWhenPlayerLeaves = true;
 
     [Header("牆壁")]
     [Tooltip("勾選 = 鳥走路會被牆(陡的面)擋住,而且隔著牆不會咬。")]
@@ -90,6 +95,21 @@ public class HeronThreat : MonoBehaviour
     public float stepHeight = 0.05f;
     [Tooltip("撞到的面法線 y 大於這個值 = 地面或緩坡,不擋;小於等於 = 牆。0.6 約等於 53° 的坡。")]
     [Range(0f, 1f)] public float walkableNormalY = 0.6f;
+
+    [Header("待命時左右走動(還沒出發前)")]
+    [Tooltip("勾選 = 待命(還沒出發)時在原地左右來回走,停一下、轉回原本方向再走。天敵關由 HeronLevel 的 Idle Wander 決定")]
+    public bool idleWander = false;
+    [Tooltip("往左右各走多遠(公尺,世界;以一開始站的位置、面向的左右為準)")]
+    [Min(0f)] public float idleWanderRange = 0.4f;
+    [Tooltip("走路速度(公尺/秒,世界)")]
+    [Min(0.01f)] public float idleWanderSpeed = 0.12f;
+    [Tooltip("每走一段停多久(秒,隨機 最短~最長)")]
+    public Vector2 idlePauseSeconds = new Vector2(1.5f, 4f);
+    [Tooltip("轉身速度(度/秒)")]
+    [Min(1f)] public float idleTurnSpeedDeg = 120f;
+    bool idleInit, idleMoving;
+    Vector3 idleAnchor, idleSide, idleTarget;
+    float idleHomeYaw, idlePauseUntil;
 
     [Header("跨越高坎(被擋住就短跳過去)")]
     [Tooltip("勾選 = 走過來、退開時被牆擋住超過 Hop Stuck Seconds,就找前方可以站的地面短跳過去。不勾 = 舊行為(在牆邊等)")]
@@ -307,6 +327,17 @@ public class HeronThreat : MonoBehaviour
         : 0f;
     // 這一口的預告還剩幾秒(用真實時間計時時是真實秒,否則是天敵時間秒)
     float WindupSecondsLeft => windupReal ? windupRealStart + windupRealLen - Time.time : phaseEnd - HeronTime;
+    /// 預告中、用真實秒數計時時,還剩幾秒(真實)就撲出去;不是這種情況 = -1(給天敵關的時機判定用)
+    public float WindupRealSecondsLeft => (CurrentState == State.Attack && CurrentBitePhase == BitePhase.Windup && windupReal)
+        ? Mathf.Max(0f, WindupSecondsLeft) : -1f;
+
+    /// 天敵關:這一口預告開始後(OnBiteWindup 裡)改這一口的預告長度(真實秒)和縮脖子姿勢的長度(天敵時間秒)
+    public void SetWindupLength(float realSeconds, float poseHeronSeconds)
+    {
+        windupPoseHeronSeconds = Mathf.Max(0f, poseHeronSeconds);
+        if (CurrentState == State.Attack && CurrentBitePhase == BitePhase.Windup && windupReal)
+            windupRealLen = Mathf.Max(0.05f, realSeconds);
+    }
     // 撞開進度 0~1(不在撞開時是 0)
     public float StaggerProgress01 =>
         (CurrentState == State.Attack && CurrentBitePhase == BitePhase.Stagger)
@@ -831,6 +862,8 @@ public class HeronThreat : MonoBehaviour
             return;
         }
 
+        TickIdleWander();
+
         // 校準完成前不出發,校準完才開始計時
         if (CalibrationPending) { calibrationHeld = true; return; }
         if (calibrationHeld)
@@ -853,6 +886,52 @@ public class HeronThreat : MonoBehaviour
         }
 
         if (useTimer && HeronTime >= hiddenUntil) BeginApproach();
+    }
+
+    // 待命:沿一開始面向的左右方向來回走 → 停一下(轉回原本的方向)→ 再走
+    void TickIdleWander()
+    {
+        if (!idleWander || hideWhenIdle || idleWanderRange <= 0f) return;
+        float dt = HeronDeltaTime;
+        if (!idleInit)
+        {
+            idleInit = true;
+            idleAnchor = transform.position;
+            idleHomeYaw = yaw;
+            idleSide = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
+            idleMoving = false;
+            idlePauseUntil = HeronTime + Random.Range(idlePauseSeconds.x, Mathf.Max(idlePauseSeconds.x, idlePauseSeconds.y));
+        }
+        if (!idleMoving)
+        {
+            // 停著:慢慢轉回原本的方向
+            yaw = Mathf.MoveTowardsAngle(yaw, idleHomeYaw, idleTurnSpeedDeg * 0.5f * dt);
+            ApplyRotation(0f);
+            if (HeronTime < idlePauseUntil) return;
+            float cur = Vector3.Dot(Flat(transform.position - idleAnchor), idleSide);
+            float off = Random.Range(-idleWanderRange, idleWanderRange);
+            if (Mathf.Abs(off - cur) < idleWanderRange * 0.4f) off = cur > 0f ? -Random.Range(0.4f, 1f) * idleWanderRange : Random.Range(0.4f, 1f) * idleWanderRange;
+            idleTarget = idleAnchor + idleSide * off;
+            idleMoving = true;
+        }
+        Vector3 to = Flat(idleTarget - transform.position);
+        float dist = to.magnitude;
+        if (dist < 0.005f) { IdlePause(); return; }
+        float targetYaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+        yaw = Mathf.MoveTowardsAngle(yaw, targetYaw, idleTurnSpeedDeg * dt);
+        ApplyRotation(0f);
+        if (Mathf.Abs(Mathf.DeltaAngle(yaw, targetYaw)) > 30f) return;   // 先轉身再走
+        float step = Mathf.Min(idleWanderSpeed * dt, dist);
+        Vector3 pos = transform.position;
+        Vector3 moved = MoveWithWalls(pos, to / dist * step);
+        if (Flat(moved - pos).magnitude < step * 0.2f) { IdlePause(); return; }   // 被擋住:停在這裡
+        transform.position = moved;
+    }
+
+    void IdlePause()
+    {
+        idleMoving = false;
+        idlePauseUntil = HeronTime + Random.Range(idlePauseSeconds.x, Mathf.Max(idlePauseSeconds.x, idlePauseSeconds.y));
     }
 
     // ---- 觸發區域 ----
@@ -1004,6 +1083,14 @@ public class HeronThreat : MonoBehaviour
 
             case BitePhase.Windup:
             {
+                // 玩家跑開了:這一口取消,重新追過去
+                if (cancelWindupWhenPlayerLeaves && toPlayer.magnitude > attackDistance + reengageMargin)
+                {
+                    LogPhase($"預告中玩家跑開({toPlayer.magnitude:F2}m > {attackDistance + reengageMargin:F2}m),這一口取消,追過去");
+                    CancelAttackToApproach();
+                    OnBiteCancelled?.Invoke();
+                    return;
+                }
                 // 被螞蟻逼得停住:取消這一口,回到等待(姿勢直接回正);停住期間倒數暫停,解除後隔 interruptedRetrySeconds 再預告
                 if (forcedStop && fleeOnStun) { StopAttackToFlee(); return; }
                 if (forcedStop)
@@ -1228,6 +1315,27 @@ public class HeronThreat : MonoBehaviour
 
     static readonly RaycastHit[] wallHits = new RaycastHit[32];
     bool wallBlocked;
+    // 走向玩家時被牆擋住(貼牆滑、跳不過去)
+    public bool WallBlocked => wallBlocked && CurrentState == State.Approach && !Hopping;
+
+    // 站在 feet(地面點)時,胸口到玩家中間有沒有牆
+    public bool ClearLineFromFeet(Vector3 feet) => player == null || ClearLine(feet + Vector3.up * (groundOffset + bodyHeight * 0.8f), player.position);
+
+    // 直接換位置(天敵關:卡在牆邊太久時,在玩家看不到的時候搬到空曠點)
+    public void WarpTo(Vector3 feet)
+    {
+        AbortHop();
+        CurrentBitePhase = BitePhase.Waiting;
+        judgeMax = 0f;
+        stepPending = false;
+        transform.position = feet + Vector3.up * groundOffset;
+        attackPos = transform.position;
+        wallBlocked = false;
+        if (CurrentState == State.Attack) CurrentState = State.Approach;
+        if (player != null) { Vector3 d = Flat(player.position - transform.position); if (d.sqrMagnitude > 1e-6f) TurnToward(d); }
+        ApplyRotation(0f);
+        LogPhase($"卡住太久,換位置到 {transform.position:F2}");
+    }
     float retreatStuckTime;
     const float WallSkin = 0.005f;
 

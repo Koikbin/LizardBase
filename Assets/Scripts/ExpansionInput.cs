@@ -422,7 +422,11 @@ public class ExpansionInput : MonoBehaviour
         if (freezeWhileClimbing)
         {
             if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
-            if (locomotion != null && (locomotion.IsClimbing || locomotion.IsLeftGrabbing || locomotion.IsRightGrabbing)) lastClimbTime = Time.time;
+            // 被定住(天敵關:天敵要啄)時身體不會動、也不會掉,不用凍住膨脹。
+            // 2026-12-13 實測:貼在實驗室窗下的牆上被啄,手勢到 1.00 但手一直碰到牆(實驗室附近碰到就自動抓),膨脹卡在 0.06,連三口被啄中
+            bool bodyLocked = locomotion != null && locomotion.MoveBlockedBy != null;
+            if (bodyLocked) lastClimbTime = float.NegativeInfinity;
+            else if (locomotion != null && (locomotion.IsClimbing || locomotion.IsLeftGrabbing || locomotion.IsRightGrabbing)) lastClimbTime = Time.time;
             if (Time.time - lastClimbTime < climbFreezeHoldSeconds)
             {
                 velocity = 0f;

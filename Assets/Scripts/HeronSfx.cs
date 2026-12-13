@@ -48,6 +48,7 @@ public class HeronSfx : MonoBehaviour
     float lastHitSound = -10f;
     bool started;
     bool lastPain;
+    int lastCounterHits, lastPerfect;
     float lastPainSound = -10f;
     float pendingPainAt = -1f;
 
@@ -110,6 +111,14 @@ public class HeronSfx : MonoBehaviour
         }
         int hp = level.Hp;
         if (hp < lastHp && (level.InLevel || phase == HeronLevel.Phase.Dead)) Play(hpLostClip, volume);
+
+        // 反擊:舌頭打中小標靶、完美防禦
+        var ct = level.counterTargets;
+        int ch = ct != null ? ct.HitSerial : 0;
+        if (ch > lastCounterHits) Play(ct != null && ct.HitCount >= ct.Total ? targetFullClip : targetHitClip, ct != null && ct.HitCount >= ct.Total ? volume : Mathf.Max(targetHitVolume, 0.6f));
+        lastCounterHits = ch;
+        if (level.PerfectSerial > lastPerfect) Play(targetFullClip, volume);
+        lastPerfect = level.PerfectSerial;
 
         // 天敵開始吃痛 → 慘叫(從天敵身上播,有方向感)
         bool pain = level.heron != null && level.heron.PainShaking;

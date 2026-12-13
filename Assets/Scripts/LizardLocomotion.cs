@@ -636,6 +636,14 @@ public class LizardLocomotion : MonoBehaviour
 
         bodyMove += Glide(bodyMove, deltaTime);
         bodyMove += Swamp(deltaTime);
+        // 被別的系統定住(天敵關:天敵停下要啄 = 嚇呆了):手的拉動、滑翔、跳躍都不算;重力、沼澤下沉照常
+        if (MoveBlockedBy != null)
+        {
+            bodyMove = Vector3.zero;
+            airVelocity = Vector3.zero;
+        }
+        // 被定住時不往下掉(貼在牆上被啄,膨脹手勢會把手推離牆面;定住結束後沒抓著才照常掉)
+        bool hangWhileBlocked = MoveBlockedBy != null && !characterController.isGrounded;
 
         UpdateWallHold();
         bool supported = IsClimbing || wallHold;
@@ -663,6 +671,11 @@ public class LizardLocomotion : MonoBehaviour
             verticalVelocity = -1f;
         else
             verticalVelocity += gravity * deltaTime;
+        if (hangWhileBlocked)
+        {
+            verticalVelocity = 0f;
+            airborne = false;
+        }
 
         if (IsBouncing)
         {
@@ -676,7 +689,7 @@ public class LizardLocomotion : MonoBehaviour
 
         bodyMove += Slide(deltaTime);
 
-        TryJump();
+        if (MoveBlockedBy == null) TryJump();
 
         characterController.Move(bodyMove + Vector3.up * (verticalVelocity * deltaTime));
     }
@@ -1463,6 +1476,8 @@ public class LizardLocomotion : MonoBehaviour
 
     /// 外部暫時關掉用手轉向(例如天敵要啄之前,畫面已經對準天敵)。設回 null = 恢復。
     public string TurnBlockedBy { get; set; }
+    /// 不是 null = 暫時不能移動(手的拉動、跳躍、舌頭拉動),內容是原因(印紀錄用)。視角(頭)不受影響
+    public string MoveBlockedBy { get; set; }
     private string loggedTurnBlock;
 
     private void UpdateSnapTurn(Hand hand)

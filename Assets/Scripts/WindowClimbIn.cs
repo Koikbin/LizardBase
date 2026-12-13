@@ -75,7 +75,7 @@ public class WindowClimbIn : MonoBehaviour
         if (level == null) level = FindFirstObjectByType<HeronLevel>();
     }
 
-    bool InAllowed => !onlyDuringHeronWindowPhase || (level != null && level.CurrentPhase == HeronLevel.Phase.AWindow);
+    bool InAllowed => !onlyDuringHeronWindowPhase || (level != null && level.CanEnterLab);   // 窗戶倒數,或第一次防禦後(Enter Lab After First Defend)
     bool Allowed => InAllowed || climbOutAnytime;
 
     // 腳在室內那一側(室內落點那邊)
@@ -100,7 +100,7 @@ public class WindowClimbIn : MonoBehaviour
         else
         {
             if (w.landing == null) { why = "沒有室內落點"; return false; }
-            if (!InAllowed) { why = "現在不能往內爬(還沒到逃窗戶那段)"; return false; }
+            if (!InAllowed) { why = "現在不能往內爬(還沒成功防禦過)"; return false; }
         }
         why = "";
         return true;

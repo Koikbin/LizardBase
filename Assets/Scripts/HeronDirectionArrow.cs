@@ -18,6 +18,9 @@ public class HeronDirectionArrow : MonoBehaviour
     [Range(5f, 90f)] public float hideWithinDegrees = 35f;
     [Tooltip("超過這個角度才完全出現(在 Hide Within 和這個之間慢慢變明顯)")]
     [Range(5f, 120f)] public float fullAtDegrees = 45f;
+    [Tooltip("天敵出現(第一次觸發、之後每次回來)後這麼多秒(真實)內,就算視角已經自動轉向天敵也顯示箭頭(天敵在視線正中央 Appear Hide Within Degrees 以內才不顯示)。0 = 不用")]
+    [Min(0f)] public float appearHoldSeconds = 2.5f;
+    [Range(0f, 30f)] public float appearHideWithinDegrees = 3f;
 
     [Header("位置與大小(真實公尺 / 度)")]
     [Tooltip("離眼睛多遠(真實公尺)")]
@@ -63,6 +66,9 @@ public class HeronDirectionArrow : MonoBehaviour
     float angleVel;
     bool hasAngle;
     bool dirtyGeometry = true;
+    int lastAppearSerial;
+    const float InViewRingRatio = 0.55f;   // 天敵看得到時,箭頭放在離視線中心「天敵角度 × 這個比例」的地方
+    float appearUntil = -1f;
 
     void Awake()
     {
@@ -132,20 +138,31 @@ public class HeronDirectionArrow : MonoBehaviour
 
         // 只在天敵要過來(緩衝、走近、標靶、追人)時出現;天敵退開、等著回來、開窗戶倒數時不顯示
         bool show = level.InLevel && (!onlyWhenComing || level.HeronComing);
-        float want = show ? Mathf.InverseLerp(hideWithinDegrees, Mathf.Max(hideWithinDegrees + 0.01f, fullAtDegrees), offAngle) : 0f;
+        // 天敵剛出現:視角會自動轉向天敵(天敵一下就進到 Hide Within 裡),箭頭先留著幾秒當提示
+        if (level.AppearSerial != lastAppearSerial)
+        {
+            lastAppearSerial = level.AppearSerial;
+            appearUntil = Time.unscaledTime + appearHoldSeconds;
+        }
+        bool appearing = show && Time.unscaledTime < appearUntil;
+        float want = !show ? 0f
+            : appearing && offAngle > appearHideWithinDegrees ? 1f
+            : Mathf.InverseLerp(hideWithinDegrees, Mathf.Max(hideWithinDegrees + 0.01f, fullAtDegrees), offAngle);
         alpha = Mathf.MoveTowards(alpha, want, dt / fadeSeconds);
         if (alpha <= 0f) { if (meshRenderer.enabled) meshRenderer.enabled = false; hasAngle = false; return; }
         if (!meshRenderer.enabled) meshRenderer.enabled = true;
 
         // 箭頭在圓圈上的角度:看天敵在左右上下哪邊。正後方(左右上下都很小)時往設定的那邊
         // 天敵在身後(z < 0):只指左或右(要轉身的方向),不指上下;在前方:上下乘 Vertical Weight(轉身才是主要動作)
+        // 剛出現、天敵已經在圓圈裡面(看得到):箭頭放在視線中心和天敵中間、指向天敵(不然會指到天敵外面)
+        bool inView = appearing && local.z > 0f && offAngle * InViewRingRatio < ringDegrees;
         Vector2 dir2;
         if (local.z < 0f)
         {
             float side = Mathf.Abs(local.x) > 1e-4f ? Mathf.Sign(local.x) : (behindPointsRight ? 1f : -1f);
             dir2 = new Vector2(side, 0f);
         }
-        else dir2 = new Vector2(local.x, local.y * verticalWeight);
+        else dir2 = new Vector2(local.x, local.y * (inView ? 1f : verticalWeight));
         if (dir2.sqrMagnitude < 1e-6f) dir2 = behindPointsRight ? Vector2.right : Vector2.left;
         float targetAngle = Mathf.Atan2(dir2.y, dir2.x) * Mathf.Rad2Deg;
         if (!hasAngle) { shownAngle = targetAngle; angleVel = 0f; hasAngle = true; }
@@ -158,7 +175,7 @@ public class HeronDirectionArrow : MonoBehaviour
         // 擺位置:圓圈上 shownAngle 的那一點,面向眼睛,箭頭往外指
         float a = shownAngle * Mathf.Deg2Rad;
         float pulse = pulseMeters * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * pulsePerSecond * (danger ? 2f : 1f) * Mathf.PI * 2f));
-        float ringRad = ringDegrees * Mathf.Deg2Rad;
+        float ringRad = (inView ? offAngle * InViewRingRatio : ringDegrees) * Mathf.Deg2Rad;   // 邊界上兩個一樣大,不會跳
         Vector3 onRing = new Vector3(Mathf.Cos(a) * Mathf.Sin(ringRad), Mathf.Sin(a) * Mathf.Sin(ringRad), Mathf.Cos(ringRad));
         Vector3 outward = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
         if (root.parent != head) root.SetParent(head, false);
