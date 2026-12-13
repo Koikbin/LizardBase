@@ -241,6 +241,8 @@ public class HeronThreat : MonoBehaviour
     public float painBodySwayDeg = 10f;
     [Tooltip("吃痛時身體擺動的速度(次/秒)")]
     public float painBodySwayHz = 2.5f;
+    [Tooltip("勾選 = 退開到位停下後也一直吃痛擺身體、甩頭(天敵關在兩次遭遇之間自動設定)")]
+    public bool painAfterRecoilArrived = false;
 
     [Header("聲音與震動")]
     [Tooltip("擋下一口時讓兩隻手把震動。")]
@@ -510,7 +512,7 @@ public class HeronThreat : MonoBehaviour
 
     // 正在吃痛(退開途中,或一口做完後原地甩頭):HeronNeckAim 照被迫停住的幅度甩頭
     public bool PainShaking =>
-        (CurrentState == State.Recoil && !recoilArrived) ||
+        (CurrentState == State.Recoil && (!recoilArrived || painAfterRecoilArrived)) ||
         (CurrentState == State.Attack && CurrentBitePhase == BitePhase.Waiting && HeronTime < painUntil);
     public bool RecoilArrived => CurrentState == State.Recoil && recoilArrived;
 
