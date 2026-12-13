@@ -26,6 +26,17 @@ public class HeronAimHint : MonoBehaviour
     [Tooltip("打中一隻就收起來、重新計時")]
     public bool hideOnHit = true;
 
+    [Header("第一次標靶的教學提示")]
+    [Tooltip("勾選 = 第一次進標靶段時,不等打不中,馬上讓半透明舌頭從視野底端長出來、指向正確角度,並顯示 Intro Line")]
+    public bool introOnFirstTarget = true;
+    [TextArea(1, 2)] public string introLine = "噴射功能已開啟，使用它攻擊天敵";
+    [Tooltip("半透明舌頭從視野底端長到嘴前面要幾秒(真實)")]
+    [Min(0.05f)] public float introGrowSeconds = 1.2f;
+    [Tooltip("長出來的起點在頭下方幾公尺(真實)")]
+    [Min(0f)] public float introStartBelowMeters = 0.35f;
+    [Tooltip("玩家開始噴之後,累計噴幾秒(真實)就收起教學提示;打中也收起。之後回到原本的規則(連續打不中才提示)")]
+    [Min(0f)] public float introHideAfterShootingSeconds = 1f;
+
     [Header("力道")]
     [Tooltip("用最近幾秒真的在噴時的平均力道來算角度")]
     [Min(0.1f)] public float averageSeconds = 1f;
@@ -79,6 +90,9 @@ public class HeronAimHint : MonoBehaviour
     Vector3 smoothPos;
     Quaternion smoothRot;
     string lastSaid;
+    bool introShowing, introDone;
+    float introT, introShootSeconds;
+    public bool IntroShowing => introShowing;
 
     void Awake()
     {
@@ -127,19 +141,41 @@ public class HeronAimHint : MonoBehaviour
         avgPower = samples.Count > 0 ? sum / samples.Count : fallbackPower;
 
         // 計時:標靶倒數中、在噴、沒打中
-        if (!level.InLevel) hitThisLevel = false;   // 天敵關還沒開始/結束 → 重算
-        if (!inTarget) { missSeconds = 0f; lastHits = -1; SetShowing(false, "離開標靶倒數"); }
+        if (!level.InLevel || level.TargetRound == 0) { hitThisLevel = false; introDone = false; }   // 天敵關還沒開始/結束 → 重算
+        if (!inTarget) { missSeconds = 0f; lastHits = -1; EndIntro(); SetShowing(false, "離開標靶倒數"); }
         else
         {
             if (lastHits < 0) lastHits = level.Hits;
+            // 第一次標靶:馬上出現教學提示
+            if (introOnFirstTarget && !introDone && level.TargetRound == 1)
+            {
+                introDone = true;
+                introShowing = true;
+                introT = 0f;
+                introShootSeconds = 0f;
+                hasPose = false;
+                SetShowing(true, "第一次標靶的教學提示");
+            }
+            if (introShowing)
+            {
+                introT += dt;
+                if (emitting) introShootSeconds += dt;
+                if (introShootSeconds >= introHideAfterShootingSeconds && introShootSeconds > 0f)
+                {
+                    EndIntro();
+                    missSeconds = 0f;
+                    SetShowing(false, $"教學提示:玩家已經噴了 {introHideAfterShootingSeconds:F1} 秒");
+                }
+            }
             if (level.Hits != lastHits)
             {
                 lastHits = level.Hits;
                 missSeconds = 0f;
                 hitThisLevel = true;
+                EndIntro();
                 if (hideOnHit) SetShowing(false, "打中了");
             }
-            else if (emitting) missSeconds += dt;
+            else if (emitting && !introShowing) missSeconds += dt;
             if (!showing && missSeconds >= hintAfterSeconds && !(onlyUntilFirstHit && hitThisLevel)) SetShowing(true, $"噴了 {missSeconds:F1} 秒都沒打中");
         }
 
@@ -158,6 +194,15 @@ public class HeronAimHint : MonoBehaviour
         float maxShown = launcher.driveTongue ? launcher.tongueMaxLength : launcher.tongueMaxLength * launcher.shootTongueLengthMul;
         if (!launcher.driveTongue && launcher.tongueOwner != null) maxShown = Mathf.Min(maxShown, launcher.tongueOwner.maxLength);
         float len = Mathf.Max(shownLen, maxShown * minLengthRatio);
+        // 教學提示:從視野底端(頭下方)往上移到嘴前面,同時長出來
+        if (introShowing)
+        {
+            float e = Mathf.SmoothStep(0f, 1f, introT / introGrowSeconds);
+            float sc = head != null ? head.lossyScale.y : 1f;
+            Vector3 below = (head != null ? head.position : mouthPos) + Vector3.down * (introStartBelowMeters * sc);
+            mouthPos = Vector3.Lerp(below, mouthPos, e);
+            len *= Mathf.Max(0.02f, e);
+        }
 
         if (!hasPose || smoothing <= 0f) { smoothPos = mouthPos; smoothRot = mouthRot; hasPose = true; }
         else
@@ -185,7 +230,7 @@ public class HeronAimHint : MonoBehaviour
         material.color = c;
 
         // 文字:打不到 → 吹大力一點;打得到 → 移動到正確角度
-        if (showing) SayOnce(reachable ? hintLine : weakLine);
+        if (showing) SayOnce(introShowing ? introLine : (reachable ? hintLine : weakLine));
     }
 
     Vector3 TargetPoint()
@@ -272,6 +317,13 @@ public class HeronAimHint : MonoBehaviour
                 level.SayLine(level.targetLine, Mathf.Max(1f, level.TargetSecondsLeft));
             lastSaid = null;
         }
+    }
+
+    void EndIntro()
+    {
+        if (!introShowing) return;
+        introShowing = false;
+        if (logEvents) Debug.Log($"[AimHint] 教學提示結束(顯示 {introT:F1} 秒、噴了 {introShootSeconds:F1} 秒)", this);
     }
 
     void SayOnce(string line)
