@@ -19,8 +19,10 @@ public class AntWander : MonoBehaviour, ITongueEdible
     public Vector2 retargetSeconds = new Vector2(1.5f, 4f);
 
     [Header("逃跑")]
-    public float fleeTipRadius = 0.5f;       // 舌尖靠近多近會逃(水平距離)
-    public float fleeTipHeight = 0.6f;       // 舌尖和螞蟻的高度差在這之內才算靠近
+    public float fleeTipRadius = 0.3f;       // 舌尖靠近多近會逃(水平距離)
+    public float fleeTipHeight = 0.3f;       // 舌尖和螞蟻的高度差在這之內才算靠近(玩家身體也用這個)
+    [Tooltip("玩家身體(CharacterController 外緣)水平距離多近會逃,和舌尖靠近一樣會驚動附近的螞蟻。0 = 身體靠近不逃")]
+    public float fleeBodyRadius = 0.3f;
     public float alarmRadius = 1.0f;         // 一隻逃時,多近的鄰居也逃
     public float eatAlarmRadius = 1.5f;      // 有螞蟻被吃掉時,離牠被抓的地方多近的螞蟻會逃
     public float fleeSpeed = 0.8f;
@@ -146,12 +148,15 @@ public class AntWander : MonoBehaviour, ITongueEdible
         }
 
         // 舌尖靠近 → 自己逃,並通知附近的
+        bool scared = false;
         if (Threat != null)
         {
             float d = Vector3.Distance(FlatPos(Threat.position), FlatPos(transform.position));
             float h = Mathf.Abs(Threat.position.y - transform.position.y);
-            if (h <= fleeTipHeight && d < fleeTipRadius) Scare();
+            if (h <= fleeTipHeight && d < fleeTipRadius) { Scare(); scared = true; }
         }
+        // 玩家身體靠近 → 一樣逃(同一幀舌尖已經嚇到就不用再算)
+        if (!scared && fleeBodyRadius > 0f && PlayerBodyNear()) Scare();
 
         Vector3 pos = transform.position;
         Vector3 move = Vector3.zero;
@@ -495,6 +500,37 @@ public class AntWander : MonoBehaviour, ITongueEdible
             p.y = groundY;
             transform.position = p;
         }
+    }
+
+    // 玩家身體:CharacterController 的膠囊。水平距離從膠囊外緣算,高度差從膠囊上下緣算
+    bool PlayerBodyNear()
+    {
+        var cc = FindPlayerBody();
+        if (cc == null) return false;
+        Transform t = cc.transform;
+        Vector3 s = t.lossyScale;
+        Vector3 c = t.TransformPoint(cc.center);
+        float r = cc.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.z));
+        float halfH = Mathf.Max(cc.height * 0.5f * Mathf.Abs(s.y), r);
+        Vector3 p = transform.position;
+        if (Vector3.Distance(FlatPos(c), FlatPos(p)) - r >= fleeBodyRadius) return false;
+        return Mathf.Abs(p.y - c.y) - halfH <= fleeTipHeight;
+    }
+
+    static CharacterController playerBody;
+    static float nextBodySearch;
+
+    // 沒找到時每 1 秒才搜尋一次(場景很大,不要每幀找)
+    static CharacterController FindPlayerBody()
+    {
+        if (playerBody == null && Time.unscaledTime >= nextBodySearch)
+        {
+            nextBodySearch = Time.unscaledTime + 1f;
+            var loco = FindFirstObjectByType<LizardLocomotion>();
+            playerBody = loco != null ? loco.GetComponent<CharacterController>() : null;
+            if (playerBody == null) playerBody = FindFirstObjectByType<CharacterController>();
+        }
+        return playerBody;
     }
 
     public void Scare()

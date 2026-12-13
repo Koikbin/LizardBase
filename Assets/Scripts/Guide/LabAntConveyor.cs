@@ -9,7 +9,7 @@ using UnityEngine;
 // 讓 TongueTrigger 吃得到:每隻螞蟻掛現有的 AntWander(不改它的程式),用欄位把它自己的行為關掉:
 //   wanderSpeed 0           → 不遊走
 //   wanderRadius 很大       → 不會被「離家太遠」拉回去
-//   fleeTipRadius / alarmRadius / eatAlarmRadius 0 → 不逃跑、不驚動別隻
+//   fleeTipRadius / fleeBodyRadius / alarmRadius / eatAlarmRadius 0 → 不逃跑、不驚動別隻
 //   groundMask Nothing      → 不貼地(AntWander 會印一次「不會貼地」警告,是預期的)
 //   respawnSeconds 很短     → 被吃掉後很快把「已吃掉」狀態清掉;位置由這裡在 LateUpdate 放回起點
 // 位置和方向每幀在 LateUpdate 覆寫(在 AntWander.Update 之後),TongueTrigger 下一幀就用這裡擺的位置判斷。
@@ -177,6 +177,7 @@ public class LabAntConveyor : MonoBehaviour
             w.wanderSpeed = 0f;
             w.wanderRadius = 100000f;
             w.fleeTipRadius = 0f;
+            w.fleeBodyRadius = 0f;
             w.alarmRadius = 0f;
             w.eatAlarmRadius = 0f;
             w.groundMask = 0;

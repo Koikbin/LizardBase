@@ -83,6 +83,9 @@ public class TongueTrigger : MonoBehaviour
     public float catchWidth = 0.3f;
     [Tooltip("抓取範圍的上下總高度(公尺)。")]
     public float catchHeight = 0.3f;
+    [Tooltip("舌頭上的點在螞蟻橢圓體算出來的值小於這個就算抓到。1 = 剛好在 Catch Length/Width/Height 的橢圓體內;" +
+             "1.2 = 每個方向大約放大 1.1 倍(值是距離的平方,√1.2 ≈ 1.095)")]
+    public float catchThreshold = 1.2f;
 
     [Tooltip("沿著舌頭檢查的間隔(公尺,真實大小)。整條舌頭碰到都算,越小越準但越耗效能。")]
     public float catchStep = 0.03f;
@@ -347,7 +350,7 @@ public class TongueTrigger : MonoBehaviour
         return blowLength;
     }
 
-    // 點在螞蟻的橢圓體範圍內時小於 1;橢圓體的長軸沿著身體方向。
+    // 點在螞蟻的抓取範圍內時小於 1(已經除以 catchThreshold,其他地方一律用「小於 1」判斷);橢圓體的長軸沿著身體方向。
     public float CatchValue(AntWander ant, Vector3 point)
     {
         Vector3 off = point - ant.transform.position;
@@ -358,7 +361,7 @@ public class TongueTrigger : MonoBehaviour
         float x = Vector3.Dot(off, forward) / (catchLength * 0.5f * k);
         float y = off.y / (catchHeight * 0.5f * k);
         float z = Vector3.Dot(off, side) / (catchWidth * 0.5f * k);
-        return x * x + y * y + z * z;
+        return (x * x + y * y + z * z) / Mathf.Max(0.0001f, catchThreshold);
     }
 
     // 整條舌頭都算:從嘴巴往舌尖每隔 catchStep 取一個點,第一個碰到東西的點就抓那個東西

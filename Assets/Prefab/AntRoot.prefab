@@ -9043,7 +9043,7 @@ MonoBehaviour:
   wanderRadius: 1
   wanderSpeed: 0.15
   retargetSeconds: {x: 1.5, y: 4}
-  fleeTipRadius: 0.5
+  fleeTipRadius: 0.3
   alarmRadius: 1
   fleeSpeed: 0.8
   fleeSeconds: 1.5
