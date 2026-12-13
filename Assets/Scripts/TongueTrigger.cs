@@ -72,6 +72,10 @@ public class TongueTrigger : MonoBehaviour
     public float strikeWindow = 0.25f;
     [Tooltip("舌頭要縮到比這個值短,下一次伸出才能再出擊。必須小於 Catch Above。")]
     public float rearmBelow = 0.3f;
+    [Tooltip("勾選 = 黏到螞蟻後舌頭自動把牠捲回嘴裡(不管還有沒有在吹),Reel In Seconds 秒捲完就吃掉。不勾 = 舊行為(停止吹、舌頭縮回才吃)")]
+    public bool autoReelIn = true;
+    [Tooltip("捲回嘴裡要幾秒(真實)")]
+    [Min(0.05f)] public float reelInSeconds = 0.5f;
 
     [Tooltip("抓取範圍沿螞蟻身體方向的總長度(公尺)。")]
     public float catchLength = 0.6f;
@@ -96,6 +100,8 @@ public class TongueTrigger : MonoBehaviour
     float prevExtension;
     float windowEnd = -1f;
     float caughtLength;   // 黏住時的舌頭長度
+    bool reeling;         // 正在把黏到的螞蟻捲回嘴裡
+    float reelStart, reelFrom;
     readonly System.Collections.Generic.List<ITongueEdible> candidates = new System.Collections.Generic.List<ITongueEdible>();
 
     void Awake()
@@ -207,8 +213,18 @@ public class TongueTrigger : MonoBehaviour
         else
         {
             RawInput = ReadInput();
-            float k = 1f - Mathf.Exp(-smoothing * Time.deltaTime);
-            Extension = Mathf.Lerp(Extension, RawInput, k);
+            if (reeling && Caught != null)
+            {
+                // 黏到螞蟻:舌頭從黏到的長度捲回嘴裡(先慢後快),螞蟻黏在舌尖跟著回來
+                float u = Mathf.Clamp01((Time.unscaledTime - reelStart) / reelInSeconds);
+                Extension = Mathf.Lerp(reelFrom, 0f, u * u);
+            }
+            else
+            {
+                reeling = false;
+                float k = 1f - Mathf.Exp(-smoothing * Time.deltaTime);
+                Extension = Mathf.Lerp(Extension, RawInput, k);
+            }
         }
 
         float len = Extension * maxLength;
@@ -253,6 +269,7 @@ public class TongueTrigger : MonoBehaviour
     {
         if (Caught is AntWander ant) ant.Release();
         Caught = null;
+        reeling = false;
     }
 
     float ReadInput()
@@ -377,6 +394,12 @@ public class TongueTrigger : MonoBehaviour
             tip.localPosition = new Vector3(tipLocal.x, tipLocal.y, z);
             best.OnCaught(tip);
             Caught = best;
+            if (autoReelIn)
+            {
+                reeling = true;
+                reelStart = Time.unscaledTime;
+                reelFrom = maxLength > 0f ? Mathf.Min(Extension, z / maxLength) : 0f;
+            }
             return;
         }
     }
