@@ -50331,7 +50331,8 @@ MonoBehaviour:
   logWindupExpansion: 1
   windupLogInterval: 0.25
   escapeDistanceInfo: 2.7
-  rangeCheckInfo: "OK:\u9003\u958B\u8DDD\u96E2 2.70 < \u5674\u5C04\u6700\u9060 3.00"
+  rangeCheckInfo: "\u26A0 \u9003\u958B\u8DDD\u96E2 2.70 \u2265 \u5674\u5C04\u6700\u9060
+    2.40,\u56DE\u5230 A \u6BB5\u53EF\u80FD\u6253\u4E0D\u5230"
 --- !u!4 &1157132677
 Transform:
   m_ObjectHideFlags: 0
@@ -62658,12 +62659,13 @@ MonoBehaviour:
   pushOffMinHoldSeconds: 0.3
   pushOffMinDistance: 0.06
   pushOffBlockWhenFacingWall: 1
-  pushOffGazeConeAngle: 20
-  pushOffGazeDistance: 0.4
-  pushOffGazeFacingAngle: 45
+  pushOffGazeConeAngle: 35
+  pushOffGazeDistance: 1.2
+  pushOffGazeFacingAngle: 60
   wallHoldMaxSeconds: 0
   wallHoldHandoverSeconds: 0.3
   climbStickToWall: 1
+  climbReachUpNoPull: 1
   climbStickSearch: 0.6
   climbStickSpeed: 0.6
   climbStickGap: 0.01
