@@ -97,6 +97,8 @@ public class HandInput : MonoBehaviour
         public Vector3 wrist, palm, indexTip;                   // 世界座標
         public Vector3 wristLocal, palmLocal, indexTipLocal;    // TrackingSpace(真實公尺)
         public Vector3 palmNormal;                              // 世界座標,掌心朝外的方向
+        public readonly Vector3[] fingerPoints = new Vector3[10];  // 世界座標:五根指尖 + 五根手指中段(抓牆判定用)
+        public int fingerPointCount;
         public Quaternion palmRotation = Quaternion.identity;   // 手掌座標系(世界):前 = 手掌→中指根部,上 = 手背(和 ControllerHandProbe 量第一人稱手時的定義一樣)
         public float pinchStrength;
         public bool pinching;
@@ -134,6 +136,15 @@ public class HandInput : MonoBehaviour
     public event System.Action<Side> FistClosed;
     public event System.Action<Side> FistOpened;
     public event System.Action<Side> PinchStarted;
+
+    // 抓牆判定用的手指點:五根指尖 + 五根手指中段
+    static readonly OVRSkeleton.BoneId[] FingerGrabBones =
+    {
+        OVRSkeleton.BoneId.XRHand_ThumbTip, OVRSkeleton.BoneId.XRHand_IndexTip, OVRSkeleton.BoneId.XRHand_MiddleTip,
+        OVRSkeleton.BoneId.XRHand_RingTip, OVRSkeleton.BoneId.XRHand_LittleTip,
+        OVRSkeleton.BoneId.XRHand_ThumbDistal, OVRSkeleton.BoneId.XRHand_IndexIntermediate, OVRSkeleton.BoneId.XRHand_MiddleIntermediate,
+        OVRSkeleton.BoneId.XRHand_RingIntermediate, OVRSkeleton.BoneId.XRHand_LittleIntermediate,
+    };
 
     static readonly OVRSkeleton.BoneId[][] FingerChains =
     {
@@ -260,6 +271,12 @@ public class HandInput : MonoBehaviour
         d.wristLocal = ts.InverseTransformPoint(d.wrist);
         d.palmLocal = ts.InverseTransformPoint(d.palm);
         d.indexTipLocal = ts.InverseTransformPoint(d.indexTip);
+        d.fingerPointCount = 0;
+        foreach (var id in FingerGrabBones)
+        {
+            Transform b = Bone(sk, id);
+            if (b != null && d.fingerPointCount < d.fingerPoints.Length) d.fingerPoints[d.fingerPointCount++] = b.position;
+        }
 
         // 掌心方向:手腕→食指根 × 手腕→小指根。左手掌心朝下時這個外積朝下;右手相反。
         if (indexProx != null && littleProx != null)

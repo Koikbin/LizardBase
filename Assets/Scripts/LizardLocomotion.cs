@@ -33,6 +33,20 @@ public class LizardLocomotion : MonoBehaviour
     [Tooltip("手距離地面多遠會放開（公尺），要比 Grab Radius 大，避免在邊界反覆抓放")]
     [SerializeField] private float releaseRadius = 0.18f;
     [SerializeField] private LayerMask surfaceMask = ~0;
+    [Tooltip("用手時:除了掌心,五根手指(指尖 + 中段)碰到牆也算抓住")]
+    [SerializeField] private bool grabWithFingers = true;
+    [Tooltip("手指碰到牆的距離(真實公尺);已經抓著時放開的距離是這個 × (Release Radius / Grab Radius)")]
+    [SerializeField] private float fingerGrabRadius = 0.04f;
+    [Tooltip("在這些範圍裡,手碰到的任何物件都可以抓(不用 Climbable 標籤),例如整個實驗室。手在校準地面高度時照樣算地面(爬行)")]
+    [SerializeField] private GameZone[] grabAnythingZones = new GameZone[0];
+    [Tooltip("就算在上面的範圍裡也不能抓的碰撞體(例如看不見的擋牆)")]
+    [SerializeField] private Collider[] neverClimbable = new Collider[0];
+    [Tooltip("在上面的範圍裡,掌心離牆多近就吸上去抓住(真實公尺;範圍外用 Grab Radius)")]
+    [SerializeField] private float zoneGrabRadius = 0.3f;
+    [Tooltip("在上面的範圍裡,已經抓著時掌心離牆多遠才放開(真實公尺)")]
+    [SerializeField] private float zoneReleaseRadius = 0.4f;
+    [Tooltip("在上面的範圍裡,表面法線的 y 小於這個才算牆(可以抓);大於 = 地板、桌面,照原本爬行的規則")]
+    [Range(0f, 1f)] [SerializeField] private float zoneWallMaxNormalY = 0.7f;
 
     [Header("Movement")]
     [Tooltip("手移動 1 公尺時，身體移動幾公尺")]
@@ -210,6 +224,8 @@ public class LizardLocomotion : MonoBehaviour
         public bool tracked = true;      // 用手時:這隻手有追蹤到(手把模式一律 true)
         public float lostSince = -10f;   // 用手時:開始追蹤不到的時間
         public Vector3 palmNormal;       // 用手時:掌心方向(HandInput)
+        public readonly Vector3[] fingerPoints = new Vector3[10];   // 用手時:指尖 + 手指中段(世界)
+        public int fingerCount;
         // 用手轉向:Idle → Turning(連續轉中)→ Locked(轉完,等手回到起點)→ Idle
         public TurnState turnState;
         public bool turnArmed;           // Idle 時要先有一幀橫向速度低於門檻才能開始(剛解鎖還在往回擺不會反向轉)
@@ -406,12 +422,15 @@ public class LizardLocomotion : MonoBehaviour
             if (hand.tracked) hand.lostSince = Time.time;
             hand.tracked = false;
             hand.hasPreviousPosition = false;   // 追蹤回來那一幀手會跳,不能算成拉動
+            hand.fingerCount = 0;
             if (hand.anchor != null) hand.position = hand.anchor.position;
             return false;
         }
         hand.tracked = true;
         hand.position = d.palm;
         hand.palmNormal = d.palmNormal;
+        hand.fingerCount = Mathf.Min(d.fingerPointCount, hand.fingerPoints.Length);
+        for (int i = 0; i < hand.fingerCount; i++) hand.fingerPoints[i] = d.fingerPoints[i];
         return climbGripWithFist && d.isFist;
     }
 
@@ -715,7 +734,7 @@ public class LizardLocomotion : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             Collider c = overlapResults[i];
-            if (c == null || c.transform.IsChildOf(transform) || !c.CompareTag(ClimbableTag)) continue;
+            if (c == null || c.transform.IsChildOf(transform) || !c.CompareTag(ClimbableTag) || IsNeverClimbable(c)) continue;
             if (SlipperySlope.Instance != null && SlipperySlope.Instance.IsSlippery(c, center)) continue;
             return HoldOnWall(c);
         }
@@ -1084,8 +1103,25 @@ public class LizardLocomotion : MonoBehaviour
             return;
         }
 
+        // 範圍內任何物件都可以抓:手在校準地面高度(爬行)時不算,照樣當地面
+        bool inZone = handMode && grabAnythingZones.Length > 0 && InGrabAnythingZone(hand.position);
+        bool anyClimbable = inZone && !TouchingVirtualGround(hand);
         float radius = (hand.isGrabbing ? releaseRadius : grabRadius) * SizeScale;
         FindSurfaces(hand.position, radius, out bool touchingGround, out bool touchingClimbable);
+        // 實驗室範圍:掌心離任何牆面(不是地板)zoneGrabRadius 內就吸上去
+        if (anyClimbable && !touchingClimbable)
+            touchingClimbable = ZoneWallTouch(hand.position, (hand.isGrabbing ? zoneReleaseRadius : zoneGrabRadius) * SizeScale);
+        // 手指(指尖 + 中段)碰到牆也算抓住
+        if (handMode && grabWithFingers && !touchingClimbable && hand.fingerCount > 0)
+        {
+            float fr = fingerGrabRadius * (hand.isGrabbing && grabRadius > 0f ? releaseRadius / grabRadius : 1f) * SizeScale;
+            for (int i = 0; i < hand.fingerCount && !touchingClimbable; i++)
+            {
+                FindSurfaces(hand.fingerPoints[i], fr, out _, out bool fingerClimb);
+                if (!fingerClimb && anyClimbable) fingerClimb = ZoneWallTouch(hand.fingerPoints[i], fr);
+                if (fingerClimb) touchingClimbable = true;
+            }
+        }
         // 剛往牆推、彈開:一小段時間內手碰到牆不抓
         if (Time.time < noClimbUntil) touchingClimbable = false;
         // 用手:地面改看校準的虛擬平面,不看模型表面
@@ -1144,7 +1180,7 @@ public class LizardLocomotion : MonoBehaviour
             Collider c = rayResults[i].collider;
             if (c == null || c.transform.IsChildOf(transform)) continue;
             if (SlipperySlope.Instance != null && SlipperySlope.Instance.IsSlippery(c, rayResults[i].point)) continue;
-            if (c.CompareTag(ClimbableTag)) return true;
+            if (IsClimbableSurface(c, rayResults[i].point, rayResults[i].normal)) return true;
         }
         return false;
     }
@@ -1164,7 +1200,55 @@ public class LizardLocomotion : MonoBehaviour
         return hand.palmAngle <= palmDownMaxAngle + (alreadyOnGround ? palmDownHysteresis : 0f);
     }
 
-    private void FindSurfaces(Vector3 position, float radius, out bool touchingGround, out bool touchingClimbable)
+    private bool InGrabAnythingZone(Vector3 p)
+    {
+        foreach (var z in grabAnythingZones) if (z != null && z.isActiveAndEnabled && z.Contains(p)) return true;
+        return false;
+    }
+
+    private bool IsNeverClimbable(Collider c)
+    {
+        foreach (var n in neverClimbable) if (n == c) return true;
+        return false;
+    }
+
+    // 可以抓的表面:Climbable 標籤,或在「任何物件都可以抓」的範圍裡的牆面(法線不朝上;排除 Never Climbable)
+    private bool IsClimbableSurface(Collider c, Vector3 at, Vector3 normal)
+    {
+        if (IsNeverClimbable(c)) return false;
+        if (c.CompareTag(ClimbableTag)) return true;
+        return handMode && grabAnythingZones.Length > 0 && normal.y < zoneWallMaxNormalY && InGrabAnythingZone(at);
+    }
+
+    static Vector3[] zoneDirs;
+
+    // 實驗室範圍:從這個點往 18 個方向打射線(長度 radius),打到牆面(法線 y < zoneWallMaxNormalY)或 Climbable 就算碰到
+    private bool ZoneWallTouch(Vector3 p, float radius)
+    {
+        if (zoneDirs == null)
+        {
+            var list = new System.Collections.Generic.List<Vector3>();
+            for (int a = 0; a < 360; a += 45) list.Add(Quaternion.Euler(0f, a, 0f) * Vector3.forward);
+            for (int a = 0; a < 360; a += 90) { list.Add(Quaternion.Euler(-40f, a, 0f) * Vector3.forward); list.Add(Quaternion.Euler(40f, a, 0f) * Vector3.forward); }
+            list.Add(Vector3.up);
+            list.Add(Vector3.down);
+            zoneDirs = list.ToArray();
+        }
+        foreach (var dir in zoneDirs)
+        {
+            int count = Physics.RaycastNonAlloc(p, dir, rayResults, radius, surfaceMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = rayResults[i].collider;
+                if (c == null || c.transform.IsChildOf(transform) || IsNeverClimbable(c)) continue;
+                if (SlipperySlope.Instance != null && SlipperySlope.Instance.IsSlippery(c, rayResults[i].point)) continue;
+                if (c.CompareTag(ClimbableTag) || rayResults[i].normal.y < zoneWallMaxNormalY) return true;
+            }
+        }
+        return false;
+    }
+
+    private void FindSurfaces(Vector3 position, float radius, out bool touchingGround, out bool touchingClimbable, bool anyClimbable = false)
     {
         touchingGround = false;
         touchingClimbable = false;
@@ -1177,7 +1261,8 @@ public class LizardLocomotion : MonoBehaviour
             // 石頭階梯旁、比石頭低的坑壁抓不住
             if (SlipperySlope.Instance != null && SlipperySlope.Instance.IsSlippery(surface, position)) continue;
 
-            if (surface.CompareTag(ClimbableTag))
+            if (IsNeverClimbable(surface)) continue;
+            if (surface.CompareTag(ClimbableTag) || anyClimbable)
                 touchingClimbable = true;
             else
                 touchingGround = true;
