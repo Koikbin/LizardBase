@@ -1,6 +1,7 @@
 using UnityEngine;
 
-// 天敵關 A 段的瞄準提示:噴了一段時間(累計 Hint After Seconds,預設 3 秒)都沒打中,
+// 天敵關 A 段的瞄準提示:一直噴都打不中(累計 Hint After Seconds,預設 6 秒)才出現;
+// Only Until First Hit 勾選 = 這一關打中過一次之後就不再提示(玩家已經會了)。
 // 就在嘴巴前面顯示一條半透明的舌頭,指向「現在這個力道噴出去會打中標靶中心」的方向,
 // 主引導位置顯示「移動到正確角度才打得到」。打中一隻就收起來、重新計時。
 //
@@ -19,7 +20,9 @@ public class HeronAimHint : MonoBehaviour
 
     [Header("什麼時候出現")]
     [Tooltip("標靶倒數中,累計噴了幾秒(真實)都沒打中就出現提示")]
-    [Min(0f)] public float hintAfterSeconds = 3f;
+    [Min(0f)] public float hintAfterSeconds = 6f;
+    [Tooltip("勾選 = 這一關打中過任何一隻之後,就不再出現提示(重新進天敵關才重算)")]
+    public bool onlyUntilFirstHit = true;
     [Tooltip("打中一隻就收起來、重新計時")]
     public bool hideOnHit = true;
 
@@ -36,8 +39,10 @@ public class HeronAimHint : MonoBehaviour
     public Vector2 pitchSearchRange = new Vector2(-60f, 60f);
 
     [Header("外觀")]
-    public Color ghostColor = new Color(1f, 0.55f, 0.6f, 0.35f);
-    public Color alignedColor = new Color(0.35f, 1f, 0.45f, 0.5f);
+    [Tooltip("和實驗室的假螞蟻一樣:半透明白色")]
+    public Color ghostColor = new Color(1f, 1f, 1f, 0.5f);
+    [Tooltip("對準時:一樣白色,亮一點、不閃")]
+    public Color alignedColor = new Color(1f, 1f, 1f, 0.7f);
     [Tooltip("半透明舌頭一明一暗的速度(次/秒,0 = 不閃)")]
     [Min(0f)] public float pulsePerSecond = 1.2f;
     [Tooltip("半透明舌頭的長度至少是噴射模式最長舌頭的幾倍(力道小時舌頭很短,看不清楚);力道夠時 = 這個力道真的舌頭長度")]
@@ -65,6 +70,7 @@ public class HeronAimHint : MonoBehaviour
     // 最近的力道樣本(時間, 力道)
     readonly System.Collections.Generic.Queue<Vector2> samples = new System.Collections.Generic.Queue<Vector2>();
     int lastHits = -1;
+    bool hitThisLevel;
     float alpha;
     Transform ghostPivot, ghostCube;
     Material material;
@@ -121,6 +127,7 @@ public class HeronAimHint : MonoBehaviour
         avgPower = samples.Count > 0 ? sum / samples.Count : fallbackPower;
 
         // 計時:標靶倒數中、在噴、沒打中
+        if (!level.InLevel) hitThisLevel = false;   // 天敵關還沒開始/結束 → 重算
         if (!inTarget) { missSeconds = 0f; lastHits = -1; SetShowing(false, "離開標靶倒數"); }
         else
         {
@@ -129,10 +136,11 @@ public class HeronAimHint : MonoBehaviour
             {
                 lastHits = level.Hits;
                 missSeconds = 0f;
+                hitThisLevel = true;
                 if (hideOnHit) SetShowing(false, "打中了");
             }
             else if (emitting) missSeconds += dt;
-            if (!showing && missSeconds >= hintAfterSeconds) SetShowing(true, $"噴了 {missSeconds:F1} 秒都沒打中");
+            if (!showing && missSeconds >= hintAfterSeconds && !(onlyUntilFirstHit && hitThisLevel)) SetShowing(true, $"噴了 {missSeconds:F1} 秒都沒打中");
         }
 
         alpha = Mathf.MoveTowards(alpha, showing ? 1f : 0f, dt / fadeSeconds);
