@@ -32,6 +32,8 @@ public class GroundCalibrationButton : MonoBehaviour
     public float belowEyeMeters = 0.3f;
     public float sideMeters = 0f;
     public Vector2 sizeMeters = new Vector2(0.16f, 0.07f);
+    [Tooltip("除錯:按鈕顯示時每隔幾秒記錄左右手追蹤狀態與指尖距離。0 = 不記錄")]
+    [Min(0f)] public float logHandsEverySeconds = 0f;
 
     GuidePokeButton button;
     float stepSeenAt = -1f;
@@ -57,6 +59,7 @@ public class GroundCalibrationButton : MonoBehaviour
         button.belowEyeMeters = belowEyeMeters;
         button.sideMeters = sideMeters;
         button.sizeMeters = sizeMeters;
+        button.logHandsEverySeconds = logHandsEverySeconds;
         if (locomotion != null) button.bodyReference = locomotion.transform;
     }
 

@@ -62,6 +62,8 @@ public class GuidePokeButton : MonoBehaviour
     public bool acceptLeftHand = true;
     [Tooltip("右手能按。按鈕掛在右手臂上時要關掉")]
     public bool acceptRightHand = true;
+    [Tooltip("除錯:按鈕顯示時每隔幾秒記錄左右手有沒有追蹤到、指尖離按鈕多遠(實際公尺)。0 = 不記錄")]
+    [Min(0f)] public float logHandsEverySeconds = 0f;
 
     [Header("外觀")]
     [Tooltip("按鈕底圖。留空 = 陽春方塊")]
@@ -270,6 +272,11 @@ public class GuidePokeButton : MonoBehaviour
 
         bool lIn = acceptLeftHand && HandInside(lh, space, true);
         bool rIn = acceptRightHand && HandInside(rh, space, false);
+        if (logHandsEverySeconds > 0f && Now >= nextHandLog)
+        {
+            nextHandLog = Now + logHandsEverySeconds;
+            Debug.Log($"[Guide] 按鈕「{label}」手的距離:左 {HandReport(lh, space, true)} | 右 {HandReport(rh, space, false)} | 要 ≤ {touchRadiusMeters:F2} m");
+        }
         hovering = lIn || rIn;
 
         if (!armed)
@@ -285,6 +292,32 @@ public class GuidePokeButton : MonoBehaviour
 
         if (leftDwell >= dwellSeconds) Press(OVRInput.Controller.LTouch);
         else if (rightDwell >= dwellSeconds) Press(OVRInput.Controller.RTouch);
+    }
+
+    float nextHandLog;
+
+    // 除錯用:這隻手現在的狀態與指尖離按鈕中心的距離(實際公尺)
+    string HandReport(Transform hand, Transform space, bool isLeft)
+    {
+        var hi = useHandTrackingFingertip ? HandInput.Instance : null;
+        Vector3 tipWorld;
+        string src;
+        if (hi != null && hi.UsingHands)
+        {
+            var d = isLeft ? hi.left : hi.right;
+            if (!d.valid) return d.tracked ? "有追蹤但骨架沒資料" : "沒追蹤到";
+            tipWorld = d.indexTip;
+            src = d.highConfidence ? "手" : "手(低信心)";
+        }
+        else
+        {
+            if (hand == null || !hand.gameObject.activeInHierarchy) return "沒有手把錨點";
+            tipWorld = hand.position + hand.forward * (tipForwardMeters * Scale(space));
+            src = "手把";
+        }
+        Vector3 tip = GuideRigUtil.ToLocal(space, tipWorld);
+        Vector3 center = GuideRigUtil.ToLocal(space, transform.position);
+        return $"{src} {(tip - center).magnitude:F2} m";
     }
 
     bool HandInside(Transform hand, Transform space, bool isLeft)

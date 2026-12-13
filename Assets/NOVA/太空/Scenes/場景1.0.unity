@@ -26011,6 +26011,7 @@ MonoBehaviour:
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
+  logHandsEverySeconds: 0
   sprite: {fileID: 0}
   label: "\u91CD\u4F86"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -50300,7 +50301,7 @@ MonoBehaviour:
   logWindupExpansion: 1
   windupLogInterval: 0.25
   escapeDistanceInfo: 3.6000001
-  rangeCheckInfo: "OK:\u9003\u958B\u8DDD\u96E2 3.60 < \u5674\u5C04\u6700\u9060 8.00"
+  rangeCheckInfo: "OK:\u9003\u958B\u8DDD\u96E2 3.60 < \u5674\u5C04\u6700\u9060 4.50"
 --- !u!4 &1157132677
 Transform:
   m_ObjectHideFlags: 0
@@ -56849,6 +56850,7 @@ MonoBehaviour:
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
+  logHandsEverySeconds: 0
   sprite: {fileID: 0}
   label: "\u91CD\u4F86"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -70646,8 +70648,9 @@ MonoBehaviour:
   pressEvent: ground_calibrate_press
   forwardMeters: 0.4
   belowEyeMeters: 0.35
-  sideMeters: -0.25
+  sideMeters: 0.25
   sizeMeters: {x: 0.16, y: 0.07}
+  logHandsEverySeconds: 1
 --- !u!1 &1679380680
 GameObject:
   m_ObjectHideFlags: 0
