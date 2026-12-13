@@ -11061,13 +11061,16 @@ MonoBehaviour:
   hitVolume: {fileID: 0}
   continuousFill: 1
   countsAsHit: 1
-  heightAboveFeet: 0.34
+  heightAboveFeet: 0.5
   towardViewer: 0.12
   diameter: 0.35
   innerRadiusRatio: 0.18
   gapDegrees: 3
   ringWidthRatio: 0.07
   followSmoothing: 12
+  driftFromDefendCount: 1
+  driftAmplitude: 0.25
+  driftCycleSeconds: 5
   filledColor: {r: 1, g: 1, b: 1, a: 0.7}
   emptyColor: {r: 1, g: 1, b: 1, a: 0.2}
   ringColor: {r: 1, g: 1, b: 1, a: 0.6}
@@ -50254,8 +50257,8 @@ MonoBehaviour:
   nearTriggerRadius: 3.5
   heronStart: {fileID: 56172464}
   bufferSeconds: 3
-  aRangeDistance: 6
-  aMinDistance: 4
+  aRangeDistance: 2.5
+  aMinDistance: 2.2
   aSlowScale: 0.02
   aRampSeconds: 1.5
   hitsToFill: 12
@@ -50285,12 +50288,15 @@ MonoBehaviour:
   faceMinAngle: 20
   faceHeronOnAppear: 1
   painSeconds: 3
-  escapeSeconds: 6
+  escapeSeconds: 4.5
   maxHp: 3
   restartCheckpoint: "\u7B2C\u4E09\u95DC\u8D77\u9EDE"
   restartDelay: 2
   blockDefendsLikeFill: 1
   shootThroughChase: 1
+  defendsToOpenWindow: 2
+  returnAfterSeconds: 4
+  aimHint: {fileID: 0}
   warningLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01"
   targetLine: "\u5674\u5C04\u6B98\u9AB8\u5230\u6A19\u9776\u4E0A\uFF01"
   filledLine: "\u6210\u529F\u9632\u79A6\uFF01\u5929\u6575\u66AB\u6642\u5931\u53BB\u653B\u64CA\u80FD\u529B"
@@ -50300,8 +50306,8 @@ MonoBehaviour:
   lineSeconds: 4
   logWindupExpansion: 1
   windupLogInterval: 0.25
-  escapeDistanceInfo: 3.6000001
-  rangeCheckInfo: "OK:\u9003\u958B\u8DDD\u96E2 3.60 < \u5674\u5C04\u6700\u9060 4.50"
+  escapeDistanceInfo: 2.7
+  rangeCheckInfo: "OK:\u9003\u958B\u8DDD\u96E2 2.70 < \u5674\u5C04\u6700\u9060 3.00"
 --- !u!4 &1157132677
 Transform:
   m_ObjectHideFlags: 0
@@ -54359,7 +54365,7 @@ MonoBehaviour:
   minElevationDeg: -60
   maxElevationDeg: 75
   minRange: 0.5
-  maxRange: 4.5
+  maxRange: 3
   gravity: 9.81
   writeLogFile: 0
   burstLogFileName: launch_bursts.txt
@@ -68362,6 +68368,37 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 296154817477932921, guid: 5d6530e8e7c1a1742a7f04ffe87de166, type: 2}
+--- !u!1 &1617640790
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1617640791}
+  m_Layer: 0
+  m_Name: "\u6771\u5317_\u5BA4\u5916\u843D\u9EDE(\u5F9E\u5BA4\u5167\u722C\u51FA\u53BB)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1617640791
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1617640790}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.34861293, z: -0, w: 0.9372668}
+  m_LocalPosition: {x: -26.26, y: 16.45, z: -10.34}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1854721715}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1618553587
 GameObject:
   m_ObjectHideFlags: 0
@@ -68981,6 +69018,11 @@ MonoBehaviour:
   hintAfterSeconds: 6
   onlyUntilFirstHit: 1
   hideOnHit: 1
+  introOnFirstTarget: 1
+  introLine: "\u5674\u5C04\u529F\u80FD\u5DF2\u958B\u555F\uFF0C\u4F7F\u7528\u5B83\u653B\u64CA\u5929\u6575"
+  introGrowSeconds: 1.2
+  introStartBelowMeters: 0.35
+  introHideAfterShootingSeconds: 1
   averageSeconds: 1
   fallbackPower: 0.5
   alignedDegrees: 5
@@ -78323,6 +78365,8 @@ Transform:
   - {fileID: 1641770786}
   - {fileID: 351988779}
   - {fileID: 453518331}
+  - {fileID: 1925119468}
+  - {fileID: 1617640791}
   m_Father: {fileID: 1157132677}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1854721716
@@ -78344,10 +78388,13 @@ MonoBehaviour:
   - name: "\u5357(\u4E00\u63924\u7247)"
     opening: {fileID: 876690485}
     landing: {fileID: 1641770786}
+    outsideLanding: {fileID: 1925119468}
   - name: "\u6771\u5317"
     opening: {fileID: 351988780}
     landing: {fileID: 453518331}
+    outsideLanding: {fileID: 1617640791}
   onlyDuringHeronWindowPhase: 1
+  climbOutAnytime: 1
   handHoldSeconds: 0.2
   maxFeetDistance: 0.3
   climbSeconds: 0.9
@@ -81594,6 +81641,37 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1820013461}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1925119467
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1925119468}
+  m_Layer: 0
+  m_Name: "\u5357_\u5BA4\u5916\u843D\u9EDE(\u5F9E\u5BA4\u5167\u722C\u51FA\u53BB)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1925119468
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1925119467}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.9027186, z: -0, w: 0.4302316}
+  m_LocalPosition: {x: -27.51, y: 16.81, z: -13.84}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1854721715}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1928568933
 GameObject:
