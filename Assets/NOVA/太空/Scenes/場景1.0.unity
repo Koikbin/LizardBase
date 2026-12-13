@@ -11068,9 +11068,9 @@ MonoBehaviour:
   gapDegrees: 3
   ringWidthRatio: 0.07
   followSmoothing: 12
-  filledColor: {r: 1, g: 0.78, b: 0.2, a: 0.95}
-  emptyColor: {r: 0.1, g: 0.1, b: 0.12, a: 0.55}
-  ringColor: {r: 1, g: 0.35, b: 0.25, a: 0.95}
+  filledColor: {r: 1, g: 1, b: 1, a: 0.7}
+  emptyColor: {r: 1, g: 1, b: 1, a: 0.2}
+  ringColor: {r: 1, g: 1, b: 1, a: 0.6}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   fadeSeconds: 0.3
   fillAnimSeconds: 0.3
