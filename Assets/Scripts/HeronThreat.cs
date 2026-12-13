@@ -165,6 +165,10 @@ public class HeronThreat : MonoBehaviour
     public bool showDefenseNet = true;
     [Tooltip("判定時看「預告結束前這麼多秒」內膨脹的最大值,避免手抖一下就失敗。")]
     public float biteGraceSeconds = 0.15f;
+    [Tooltip("勾選 = 預告(慢動作)中,玩家膨脹到擋得住、撐住 Hold Seconds To Strike 秒,天敵馬上咬下去(結果 = 擋下),不用等預告結束;不勾 = 舊行為(預告結束才判定)")]
+    public bool strikeAsSoonAsHeld = false;
+    [Tooltip("膨脹要連續撐住幾秒(真實)天敵才咬下去")]
+    [Min(0f)] public float holdSecondsToStrike = 0.4f;
 
     [Header("咬的節奏")]
     [Tooltip("停下來之後,等幾秒才咬第一口。")]
@@ -1016,8 +1020,29 @@ public class HeronThreat : MonoBehaviour
                 if (WindupSecondsLeft <= biteGraceSeconds)
                     judgeMax = Mathf.Max(judgeMax, ReadExpand());
 
+                // 撐住就馬上咬:膨脹到擋得住、連續撐住 holdSecondsToStrike 秒 → 現在就判定(擋下),天敵關控制器會恢復正常速度
+                if (strikeAsSoonAsHeld && WindupSecondsLeft > 0f)
+                {
+                    float e = ReadExpand();
+                    if (e >= expandThreshold)
+                    {
+                        if (heldSinceReal < 0f) heldSinceReal = Time.time;
+                        if (Time.time - heldSinceReal >= holdSecondsToStrike)
+                        {
+                            judgeMax = Mathf.Max(judgeMax, e);
+                            LogPhase($"玩家撐住膨脹 {holdSecondsToStrike:F1} 秒(膨脹 {e:F2}),不等預告結束,馬上咬下去");
+                            strikeFromOffset = offset; strikeFromTilt = tilt;
+                            ResolveBite(toPlayer.magnitude);
+                            if (CurrentState != State.Attack) return;
+                            break;
+                        }
+                    }
+                    else heldSinceReal = -1f;
+                }
+
                 if (WindupSecondsLeft <= 0f)
                 {
+                    strikeFromOffset = -windupBackDistance; strikeFromTilt = windupTiltDeg;
                     ResolveBite(toPlayer.magnitude);
                     if (CurrentState != State.Attack) return;   // 被抓了,已經停下
                     offset = -windupBackDistance;               // 撞開動畫從預告的位置開始
@@ -1034,8 +1059,8 @@ public class HeronThreat : MonoBehaviour
                 if (t < LungePart)
                 {
                     float u = t / LungePart;
-                    offset = Mathf.Lerp(-windupBackDistance, lungeActual, u * u);
-                    tilt = Mathf.Lerp(windupTiltDeg, -biteLeanDeg, u);   // 從後仰撲到前傾
+                    offset = Mathf.Lerp(strikeFromOffset, lungeActual, u * u);
+                    tilt = Mathf.Lerp(strikeFromTilt, -biteLeanDeg, u);   // 從後仰撲到前傾
                 }
                 else
                 {
@@ -1065,8 +1090,8 @@ public class HeronThreat : MonoBehaviour
                 if (t < LungePart)
                 {
                     float u = t / LungePart;
-                    offset = Mathf.Lerp(-windupBackDistance, lungeActual, u * u);
-                    tilt = Mathf.Lerp(windupTiltDeg, -biteLeanDeg, u);
+                    offset = Mathf.Lerp(strikeFromOffset, lungeActual, u * u);
+                    tilt = Mathf.Lerp(strikeFromTilt, -biteLeanDeg, u);
                 }
                 else
                 {
@@ -1116,6 +1141,7 @@ public class HeronThreat : MonoBehaviour
         windupRealStart = Time.time;
         windupRealLen = windupRealSeconds;
         judgeMax = 0f;
+        heldSinceReal = -1f;
         strikeHit = false;
         PlayClip(windupClip);
         LogPhase($"第 {blockedCount + 1} 口 預告開始");
@@ -1172,6 +1198,9 @@ public class HeronThreat : MonoBehaviour
             else Caught(holdAtFullLunge: false);
         }
     }
+
+    float heldSinceReal = -1f;      // 預告中膨脹到擋得住的那一刻(真實時間);-1 = 沒撐住
+    float strikeFromOffset, strikeFromTilt;   // 撲出去(擋下/咬)動畫從哪個姿勢開始:預告做到哪就從哪開始
 
     const float AttackReachEpsilon = 0.001f;   // 公尺,見 TickApproach
 
@@ -1673,6 +1702,9 @@ public class HeronThreat : MonoBehaviour
     }
 
     // 只轉 Y 軸;tilt > 0 = 往後仰(只在預告/撞開時使用)
+    // 天敵身體面向的水平方向(不含模型的 Model Yaw Offset、前傾、吃痛擺動)
+    public Vector3 FacingDirection => Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+
     void ApplyRotation(float tilt)
     {
         // 吃痛時身體左右擺(繞面向軸滾動;HeronHipLean 會讓腳留在地上)
