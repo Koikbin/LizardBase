@@ -178,7 +178,7 @@ public class HeronLevel : MonoBehaviour
     [Min(0f)] public float nearRecoilDistance = 3.5f;
     [Tooltip("勾選 = 還沒到開窗戶次數的成功防禦後,天敵退開到位了也一直擺動身體吃痛,直到回來")]
     public bool painWhileWaitingReturn = true;
-    [Tooltip("天敵要回來時,離玩家不到這個距離(公尺,世界,水平)就先退到這個距離再走過來;要比噴射殘骸最遠能飛到的距離遠。0 = 不退,直接走過來")]
+    [Tooltip("天敵要回來時,離玩家不到這個距離(公尺,世界,水平)就先吃痛退到這個距離再走過來;要比噴射殘骸最遠能飛到的距離遠。0 = 不退,直接走過來")]
     [Min(0f)] public float returnFromDistance = 2.6f;
     [Tooltip("退到 Return From Distance 最多花幾秒(真實),超過就從現在的位置走過來")]
     [Min(0f)] public float returnRepositionMaxSeconds = 6f;
@@ -396,9 +396,9 @@ public class HeronLevel : MonoBehaviour
                         Vector3 to = ReturnFromTarget();
                         repositioning = true;
                         repositionStart = Time.time;
-                        heron.painAfterRecoilArrived = false;
-                        heron.BeginRecoil(to, false);
-                        Log($"天敵離玩家只有 {FlatDistance():F2},先退到 {returnFromDistance:F2}(噴射打不到)→ {to:F2},再走過來");
+                        heron.painAfterRecoilArrived = true;
+                        heron.BeginRecoil(to);   // 還在吃痛,邊退邊甩
+                        Log($"天敵離玩家只有 {FlatDistance():F2},吃痛退到 {returnFromDistance:F2}(噴射打不到)→ {to:F2},再走過來");
                     }
                     else EnterA();
                 }
