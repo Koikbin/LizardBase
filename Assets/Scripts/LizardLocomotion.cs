@@ -1342,10 +1342,20 @@ public class LizardLocomotion : MonoBehaviour
     // 舌頭黏住(Holding/Locked)、暫停選單時不開始轉。繞頭的位置轉,頭和身體都不會偏移。
     private float lastTurnStartTime = -10f;
 
+    /// 外部暫時關掉用手轉向(例如天敵要啄之前,畫面已經對準天敵)。設回 null = 恢復。
+    public string TurnBlockedBy { get; set; }
+    private string loggedTurnBlock;
+
     private void UpdateSnapTurn(Hand hand)
     {
-        if (!handMode || !enableHandSnapTurn)
+        if (TurnBlockedBy != loggedTurnBlock)
         {
+            if (logFistTurn || logGrabEvents) Debug.Log(TurnBlockedBy != null ? $"[Loco] 用手轉向暫停:{TurnBlockedBy}" : "[Loco] 用手轉向恢復");
+            loggedTurnBlock = TurnBlockedBy;
+        }
+        if (!handMode || !enableHandSnapTurn || TurnBlockedBy != null)
+        {
+            if (TurnBlockedBy != null && handTurnMode == HandTurnMode.Fist) EndFistTurn(hand, "轉向暫停");
             hand.turnState = TurnState.Idle;
             hand.hasTurnPrev = false;
             return;
