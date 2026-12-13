@@ -632,6 +632,7 @@ public class LizardLocomotion : MonoBehaviour
         bodyMove = SmoothClimb(bodyMove, deltaTime);
         // 用手往牆面快速推 → 彈開(這一幀不照手的拉動移動)
         if (TryPushOff(leftHand) || TryPushOff(rightHand)) bodyMove = Vector3.zero;
+        bodyMove = StickToWall(bodyMove, deltaTime);
 
         bodyMove += Glide(bodyMove, deltaTime);
         bodyMove += Swamp(deltaTime);
@@ -862,6 +863,68 @@ public class LizardLocomotion : MonoBehaviour
     }
 
     // 用手爬牆:身體速度做指數平滑,停著時的小跳動不動身體。不是爬牆、拿手把時直接回傳原本的移動
+    [Header("爬牆貼緊:抓著牆時身體貼住牆面,手往牆裡/往外的移動不會把身體推出去拉回來")]
+    [Tooltip("打勾 = 抓著牆時去掉身體往牆裡/往外的移動,只沿著牆面爬,並把身體慢慢貼到牆上")]
+    [SerializeField] private bool climbStickToWall = true;
+    [Tooltip("從身體往外找牆面的距離(真實公尺,從身體表面算)")]
+    [SerializeField] private float climbStickSearch = 0.6f;
+    [Tooltip("往牆面貼過去的速度(真實公尺/秒)")]
+    [SerializeField] private float climbStickSpeed = 0.6f;
+    [Tooltip("貼好之後身體表面離牆多遠(真實公尺)")]
+    [SerializeField] private float climbStickGap = 0.01f;
+    private string loggedStick;
+
+    // 抓著牆:找身體旁邊最近的可抓牆面(朝抓著的手的方向優先),去掉往牆裡/往外的移動,再往牆貼近
+    private Vector3 StickToWall(Vector3 bodyMove, float deltaTime)
+    {
+        if (!climbStickToWall || !IsClimbing || IsBouncing || characterController == null)
+        {
+            if (loggedStick != null) { loggedStick = null; if (logGrabEvents) Debug.Log("[Loco] 爬牆貼緊:結束"); }
+            return bodyMove;
+        }
+        float s = SizeScale;
+        Vector3 scale = transform.lossyScale;
+        float radius = characterController.radius * Mathf.Max(scale.x, scale.z);
+        Vector3 center = transform.TransformPoint(characterController.center);
+        float maxDist = radius + climbStickSearch * s;
+        bool found = false;
+        RaycastHit best = default;
+        foreach (var h in new[] { leftHand, rightHand })
+        {
+            if (!h.onClimbable) continue;
+            Vector3 toHand = h.position - center;
+            if (toHand.sqrMagnitude < 1e-8f) continue;
+            // 往手的方向、手的水平方向各打一條
+            foreach (Vector3 dir in new[] { toHand.normalized, Vector3.ProjectOnPlane(toHand, Vector3.up).normalized })
+            {
+                if (dir.sqrMagnitude < 0.5f) continue;
+                int count = Physics.RaycastNonAlloc(center, dir, rayResults, maxDist, surfaceMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                {
+                    RaycastHit hit = rayResults[i];
+                    if (hit.collider == null || hit.collider.transform.IsChildOf(transform)) continue;
+                    if (!IsClimbableSurface(hit.collider, hit.point, hit.normal)) continue;
+                    if (!found || hit.distance < best.distance) { best = hit; found = true; }
+                }
+            }
+        }
+        if (!found)
+        {
+            if (loggedStick != null) { loggedStick = null; if (logGrabEvents) Debug.Log("[Loco] 爬牆貼緊:身體旁邊找不到牆面"); }
+            return bodyMove;
+        }
+        Vector3 n = best.normal;
+        bodyMove -= n * Vector3.Dot(bodyMove, n);   // 不往牆裡/往外動
+        float gap = best.distance - radius - climbStickGap * s;
+        if (gap > 0f) bodyMove -= n * Mathf.Min(gap, climbStickSpeed * s * deltaTime);
+        if (loggedStick != best.collider.name)
+        {
+            loggedStick = best.collider.name;
+            if (logGrabEvents) Debug.Log($"[Loco] 爬牆貼緊:{best.collider.name},身體離牆 {(best.distance - radius) / s:F2} m(真實)");
+        }
+        return bodyMove;
+    }
+
     private Vector3 climbVelocity;
     private Vector3 SmoothClimb(Vector3 move, float deltaTime)
     {
