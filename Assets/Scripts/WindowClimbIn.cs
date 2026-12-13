@@ -4,7 +4,9 @@ using UnityEngine;
 // 做法:玩家爬到窗戶旁(腳離窗洞夠近),手伸進「窗洞範圍」停一下 → 身體沿著弧線被帶進窗戶、落到室內的落點。
 // 移動中關掉碰撞和移動(不會卡在窗框),到了再打開;不轉頭、不晃鏡頭,只平移。
 // 窗戶旁也會印位置紀錄(腳、頭、手、有沒有在爬、離窗洞多遠),方便查玩家卡在哪。
-// 每一扇窗 = Windows 的一格:窗洞範圍(GameZone,盒子要包住窗洞,往外往內各多一點)+ 室內落點。
+// 每一扇窗 = Windows 的一格:窗洞範圍(GameZone,盒子要包住窗洞,往外往內各多一點)+ 室內落點(+ 室外落點)。
+// 兩個方向:人在窗戶外側 → 帶進室內落點;人在室內側(從實驗室裡面爬到窗戶)→ 帶到室外落點。
+// 哪一側用「腳在窗洞中心的哪一邊」判斷(室內落點那一邊 = 室內)。
 public class WindowClimbIn : MonoBehaviour
 {
     [System.Serializable]
@@ -15,6 +17,8 @@ public class WindowClimbIn : MonoBehaviour
         public GameZone opening;
         [Tooltip("爬進去後落在哪裡(室內地面,箭頭方向 = 落地後面向哪邊;只用水平方向)")]
         public Transform landing;
+        [Tooltip("從室內爬出去後落在哪裡(室外地面)。留空 = 這扇窗不能往外爬")]
+        public Transform outsideLanding;
     }
 
     [Header("連結(留空 = 自動找)")]
@@ -28,6 +32,8 @@ public class WindowClimbIn : MonoBehaviour
     [Header("什麼時候可以用")]
     [Tooltip("勾選 = 只在天敵關「標靶填滿、要逃到窗戶」那段可以用;不勾 = 一直可以用")]
     public bool onlyDuringHeronWindowPhase = true;
+    [Tooltip("勾選 = 從室內往外爬隨時都可以用(實驗室教學要從窗戶爬出去);上面那個只限制往內爬")]
+    public bool climbOutAnytime = true;
 
     [Header("觸發條件")]
     [Tooltip("手要在窗洞範圍裡停多久(秒)才開始爬進去;太短會一碰就被吸進去")]
@@ -58,6 +64,7 @@ public class WindowClimbIn : MonoBehaviour
     float climbStart;
     Vector3 p0, p1, p2, p3;
     Window current;
+    bool goingOutNow;
     float nextLog;
 
     void Awake()
@@ -68,7 +75,36 @@ public class WindowClimbIn : MonoBehaviour
         if (level == null) level = FindFirstObjectByType<HeronLevel>();
     }
 
-    bool Allowed => !onlyDuringHeronWindowPhase || (level != null && level.CurrentPhase == HeronLevel.Phase.AWindow);
+    bool InAllowed => !onlyDuringHeronWindowPhase || (level != null && level.CurrentPhase == HeronLevel.Phase.AWindow);
+    bool Allowed => InAllowed || climbOutAnytime;
+
+    // 腳在室內那一側(室內落點那邊)
+    static bool IsInsideSide(Window w, Vector3 feet)
+    {
+        if (w.landing == null) return false;
+        var box = w.opening.GetComponent<BoxCollider>();
+        Vector3 c = box != null ? box.transform.TransformPoint(box.center) : w.opening.transform.position;
+        Vector3 toIn = w.landing.position - c; toIn.y = 0f;
+        Vector3 toFeet = feet - c; toFeet.y = 0f;
+        return Vector3.Dot(toIn, toFeet) > 0f;
+    }
+
+    bool CanUse(Window w, Vector3 feet, out bool goingOut, out string why)
+    {
+        goingOut = IsInsideSide(w, feet);
+        if (goingOut)
+        {
+            if (w.outsideLanding == null) { why = "這扇窗沒有室外落點"; return false; }
+            if (!climbOutAnytime && !InAllowed) { why = "現在不能往外爬"; return false; }
+        }
+        else
+        {
+            if (w.landing == null) { why = "沒有室內落點"; return false; }
+            if (!InAllowed) { why = "現在不能往內爬(還沒到逃窗戶那段)"; return false; }
+        }
+        why = "";
+        return true;
+    }
 
     void Update()
     {
@@ -96,10 +132,12 @@ public class WindowClimbIn : MonoBehaviour
             if (rt && near.opening.Contains(rp)) { handIn = true; whichHand += (whichHand.Length > 0 ? "+" : "") + "右手"; }
         }
 
-        bool canUse = Allowed && near != null && near.landing != null && nearDist <= maxFeetDistance;
+        bool goingOut = false;
+        string why = "";
+        bool canUse = near != null && CanUse(near, feet, out goingOut, out why) && nearDist <= maxFeetDistance;
         if (handIn && canUse) handInSeconds += Time.deltaTime;
         else handInSeconds = 0f;
-        state = near == null ? "" : $"{near.name} 腳距 {nearDist:F2} 手{(handIn ? "在窗洞(" + whichHand + ")" : "不在窗洞")} {(Allowed ? "" : "(現在不能用)")}";
+        state = near == null ? "" : $"{near.name} {(goingOut ? "室內側(往外)" : "室外側(往內)")} 腳距 {nearDist:F2} 手{(handIn ? "在窗洞(" + whichHand + ")" : "不在窗洞")} {why}";
 
         if (logRadius > 0f && near != null && nearDist <= logRadius && Time.time >= nextLog)
         {
@@ -108,10 +146,10 @@ public class WindowClimbIn : MonoBehaviour
             Debug.Log($"[WindowClimbIn] {near.name}:腳 {feet:F2} 頭 {head:F2} 腳到窗洞 {nearDist:F2}(要 ≤ {maxFeetDistance:F2})"
                 + $" | 左手 {(lt ? lp.ToString("F2") : "沒追蹤")}{(lc ? " 抓牆" : "")}{(lt && near.opening.Contains(lp) ? " 在窗洞" : "")}"
                 + $" | 右手 {(rt ? rp.ToString("F2") : "沒追蹤")}{(rc ? " 抓牆" : "")}{(rt && near.opening.Contains(rp) ? " 在窗洞" : "")}"
-                + $" | 爬牆={locomotion.IsClimbing} 著地={body.isGrounded}{(Allowed ? "" : " | 現在不能用(還沒到逃窗戶那段)")}", this);
+                + $" | 爬牆={locomotion.IsClimbing} 著地={body.isGrounded} | {(goingOut ? "室內側→往外" : "室外側→往內")}{(why.Length > 0 ? " | " + why : "")}", this);
         }
 
-        if (canUse && handIn && handInSeconds >= handHoldSeconds) BeginClimb(near, whichHand);
+        if (canUse && handIn && handInSeconds >= handHoldSeconds) BeginClimb(near, whichHand, goingOut);
     }
 
     static float DistanceToZone(GameZone z, Vector3 p)
@@ -122,9 +160,10 @@ public class WindowClimbIn : MonoBehaviour
         return Vector3.Distance(c, p);
     }
 
-    void BeginClimb(Window w, string hand)
+    void BeginClimb(Window w, string hand, bool goingOut)
     {
         current = w;
+        goingOutNow = goingOut;
         climbing = true;
         climbStart = Time.time;
         handInSeconds = 0f;
@@ -135,7 +174,7 @@ public class WindowClimbIn : MonoBehaviour
         float bottom = b.min.y;
 
         p0 = body.transform.position;
-        Vector3 landing = w.landing.position + Vector3.up * landingLift;
+        Vector3 landing = (goingOut ? w.outsideLanding.position : w.landing.position) + Vector3.up * landingLift;
         // 經過窗洞時腳的高度:窗洞底部 + 一點點(身體膠囊底部在腳的位置)
         float passY = bottom + sillClearance;
         Vector3 outward = p0 - openingCenter; outward.y = 0f;
@@ -146,7 +185,7 @@ public class WindowClimbIn : MonoBehaviour
 
         if (body.enabled) body.enabled = false;
         locomotion.enabled = false;
-        Debug.Log($"[WindowClimbIn] {hand}伸進「{w.name}」窗洞 → 爬進去:{p0:F2} → 窗洞 {p2:F2} → 落點 {p3:F2}({climbSeconds:F1} 秒)", this);
+        Debug.Log($"[WindowClimbIn] {hand}伸進「{w.name}」窗洞 → {(goingOut ? "爬出去" : "爬進去")}:{p0:F2} → 窗洞 {p2:F2} → 落點 {p3:F2}({climbSeconds:F1} 秒)", this);
     }
 
     void TickClimb()
@@ -170,12 +209,13 @@ public class WindowClimbIn : MonoBehaviour
         body.enabled = true;
         locomotion.enabled = true;
         locomotion.ResetMotion();
-        if (faceLandingDirection && current != null && current.landing != null)
+        Transform land = current == null ? null : (goingOutNow ? current.outsideLanding : current.landing);
+        if (faceLandingDirection && land != null)
         {
-            Vector3 f = current.landing.forward; f.y = 0f;
+            Vector3 f = land.forward; f.y = 0f;
             if (f.sqrMagnitude > 1e-6f) locomotion.TurnToFace(body.transform.position + f, 0.4f, 10f);
         }
-        Debug.Log($"[WindowClimbIn] 爬進「{(current != null ? current.name : "?")}」完成,腳 {body.transform.position:F2}", this);
+        Debug.Log($"[WindowClimbIn] {(goingOutNow ? "爬出" : "爬進")}「{(current != null ? current.name : "?")}」完成,腳 {body.transform.position:F2}", this);
         current = null;
     }
 
