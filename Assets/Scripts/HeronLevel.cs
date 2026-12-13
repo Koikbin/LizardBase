@@ -180,6 +180,10 @@ public class HeronLevel : MonoBehaviour
     public bool painWhileWaitingReturn = true;
     [Tooltip("天敵要回來時,離玩家不到這個距離(公尺,世界,水平)就先吃痛退到這個距離再走過來;要比噴射殘骸最遠能飛到的距離遠。0 = 不退,直接走過來")]
     [Min(0f)] public float returnFromDistance = 2.6f;
+    [Tooltip("空曠的地方(場景裡放好的點)。天敵吃痛閃開、第二次遭遇前退開時,從這些點挑離玩家夠遠、方向最接近的,不會躲進葉子裡。留空 = 照距離算位置")]
+    public Transform[] openSpots = new Transform[0];
+    [Tooltip("挑空曠點時,離玩家最多比需要的距離再遠多少(公尺,世界)")]
+    [Min(0f)] public float openSpotExtraRange = 2f;
     [Tooltip("退到 Return From Distance 最多花幾秒(真實),超過就從現在的位置走過來")]
     [Min(0f)] public float returnRepositionMaxSeconds = 6f;
     [Tooltip("勾選 = 天敵停下準備啄到啄完這段時間(畫面已經對準天敵)關掉用手轉向,膨脹的手勢不會被當成握拳轉向")]
@@ -442,6 +446,9 @@ public class HeronLevel : MonoBehaviour
                     {
                         repositioning = false;
                         Log($"天敵{(heron.RecoilArrived ? "退到" : "退不到,停在")}離玩家 {FlatDistance():F2},開始走過來(第 {DefendCount + 1} 次遭遇)");
+                        // 真的要走過來了才轉向、說「天敵來了」(退開途中說會對不上)
+                        if (faceHeronOnAppear) FaceHeronAlways("天敵回來");
+                        Say(warningLine);
                         EnterA();
                     }
                     break;
@@ -453,8 +460,6 @@ public class HeronLevel : MonoBehaviour
                 {
                     Log(byLab ? $"玩家走到實驗室附近(離室內範圍 {nearLab:F2} ≤ {returnNearLabDistance:F2}),等了 {waited:F1} 秒,天敵回來(第 {DefendCount + 1} 次遭遇)"
                               : $"等了 {waited:F1} 秒(玩家離實驗室 {nearLab:F2}),天敵回來(第 {DefendCount + 1} 次遭遇)");
-                    if (faceHeronOnAppear) FaceHeronAlways("天敵回來");
-                    Say(warningLine);
                     if (returnFromDistance > 0f && FlatDistance() < returnFromDistance)
                     {
                         Vector3 to = ReturnFromTarget();
@@ -464,7 +469,12 @@ public class HeronLevel : MonoBehaviour
                         heron.BeginRecoil(to);   // 還在吃痛,邊退邊甩
                         Log($"天敵離玩家只有 {FlatDistance():F2},吃痛退到 {returnFromDistance:F2}(噴射打不到)→ {to:F2},再走過來");
                     }
-                    else EnterA();
+                    else
+                    {
+                        if (faceHeronOnAppear) FaceHeronAlways("天敵回來");
+                        Say(warningLine);
+                        EnterA();
+                    }
                 }
                 break;
             }
@@ -1000,8 +1010,31 @@ public class HeronLevel : MonoBehaviour
     Vector3 HeadPos => heron.player != null ? heron.player.position : (playerFeet != null ? playerFeet.position : Vector3.zero);
 
     // 第二次遭遇前退開的位置:從玩家往天敵現在的方向、離玩家 returnFromDistance;那邊不好走就左右各試 30°、60°
+    // 空曠點:離玩家 [minDist, minDist + openSpotExtraRange] 之間,方向最接近天敵現在所在方向的那個;都沒有就回傳 false
+    bool PickOpenSpot(float minDist, out Vector3 spot)
+    {
+        spot = Vector3.zero;
+        if (openSpots == null || openSpots.Length == 0) return false;
+        Vector3 center = HeadPos;
+        Vector3 dir = heron.transform.position - center; dir.y = 0f;
+        float best = float.MaxValue;
+        bool found = false;
+        foreach (var t in openSpots)
+        {
+            if (t == null) continue;
+            Vector3 d = t.position - center; d.y = 0f;
+            float dist = d.magnitude;
+            if (dist < minDist || dist > minDist + openSpotExtraRange) continue;
+            float ang = dir.sqrMagnitude > 1e-6f ? Vector3.Angle(dir, d) : 0f;
+            float score = ang + (dist - minDist) * 20f;   // 方向接近優先,其次不要太遠
+            if (score < best) { best = score; spot = t.position; found = true; }
+        }
+        return found;
+    }
+
     Vector3 ReturnFromTarget()
     {
+        if (PickOpenSpot(returnFromDistance, out Vector3 open)) { Log($"退到空曠點 {open:F2}"); return open; }
         Vector3 center = HeadPos; center.y = heron.transform.position.y;
         Vector3 dir = heron.transform.position - center; dir.y = 0f;
         if (dir.sqrMagnitude < 1e-6f) dir = -heron.FacingDirection;
@@ -1022,6 +1055,7 @@ public class HeronLevel : MonoBehaviour
     Vector3 NearRecoilTarget()
     {
         float r = nearRecoilDistance > 0f ? nearRecoilDistance : aMinDistance;
+        if (PickOpenSpot(r, out Vector3 open)) { Log($"往旁邊閃開:空曠點 {open:F2}(離玩家 ≥ {r:F2})"); return open; }
         Vector3 center = HeadPos; center.y = heron.transform.position.y;
         Vector3 dir = heron.transform.position - center; dir.y = 0f;
         if (dir.sqrMagnitude < 1e-6f) dir = -heron.FacingDirection;
