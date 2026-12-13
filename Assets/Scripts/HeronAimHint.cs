@@ -48,6 +48,10 @@ public class HeronAimHint : MonoBehaviour
     [Range(0.5f, 30f)] public float alignedDegrees = 5f;
     [Tooltip("掃描頭的俯仰角的範圍(度,往上為正)")]
     public Vector2 pitchSearchRange = new Vector2(-60f, 60f);
+    [Tooltip("勾選 = 有兩個角度都打得到時,提示高的那個(拋物線比較高);不勾 = 提示低的(比較平)")]
+    public bool preferHighArc = true;
+    [Tooltip("高拋時發射仰角最多幾度(頭不用抬到快朝天)")]
+    [Range(30f, 85f)] public float highArcMaxLaunchDeg = 75f;
 
     [Header("外觀")]
     [Tooltip("和實驗室的假螞蟻一樣:半透明白色")]
@@ -258,6 +262,30 @@ public class HeronAimHint : MonoBehaviour
 
         float lo = pitchSearchRange.x, hi = pitchSearchRange.y;
         const float step = 1f;
+        if (preferHighArc)
+        {
+            // 從高往低掃:第一個從「打不到/偏低」變成「夠高」的角度 = 高拋解
+            float top = Mathf.Min(hi, highArcMaxLaunchDeg - launcher.extraElevationDeg);
+            float pp = top, pf = HeightError(flat, top, power, target);
+            for (float p = top - step; p >= lo - 1e-3f; p -= step)
+            {
+                float f = HeightError(flat, p, power, target);
+                if (pf < 0f && f >= 0f)
+                {
+                    float a = p, b = pp;   // a 夠高、b 偏低
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float m = (a + b) * 0.5f;
+                        if (HeightError(flat, m, power, target) >= 0f) a = m; else b = m;
+                    }
+                    hintPitchDeg = (a + b) * 0.5f;
+                    headForward = Dir(flat, hintPitchDeg);
+                    reach = true;
+                    return true;
+                }
+                pp = p; pf = f;
+            }
+        }
         float prevP = lo, prevF = HeightError(flat, lo, power, target);
         for (float p = lo + step; p <= hi + 1e-3f; p += step)
         {
