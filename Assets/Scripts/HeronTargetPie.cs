@@ -54,6 +54,16 @@ public class HeronTargetPie : MonoBehaviour
     [Tooltip("剛打中時,填滿的部分先亮成這個顏色,再慢慢變回 Filled Color")]
     public Color hitFlashColor = Color.white;
 
+    [Header("閃現(真實秒數)")]
+    [Tooltip("勾選 = 標靶顯示一下又淡出,沒打中就隔一段時間再出現;打中那一下馬上再出現。看不到的時候打中天敵頭部一樣算")]
+    public bool blink = true;
+    [Tooltip("每次出現停留幾秒(不含淡入淡出)")]
+    [Min(0.1f)] public float blinkShowSeconds = 1.5f;
+    [Tooltip("消失後隔幾秒再出現(不含淡入淡出)")]
+    [Min(0f)] public float blinkHideSeconds = 2f;
+    [Tooltip("閃現的淡入、淡出秒數")]
+    [Min(0.01f)] public float blinkFadeSeconds = 0.5f;
+
     [Header("動畫(真實秒數)")]
     [Tooltip("出現、消失的淡入淡出秒數")]
     [Min(0.01f)] public float fadeSeconds = 0.3f;
@@ -97,6 +107,7 @@ public class HeronTargetPie : MonoBehaviour
     HeronLevel.Phase lastPhase;
     bool lastActive;
     bool drifting;
+    float blinkT;
     float driftPhase, driftWeight;
     bool hasPos;
     Vector3 smoothPos;
@@ -296,6 +307,7 @@ public class HeronTargetPie : MonoBehaviour
             shownFill = slots > 0 ? (float)hits / slots : 0f;
             fillVel = 0f;
             drifting = false;
+            blinkT = 0f;
             driftPhase = 0f;
             driftWeight = 0f;
         }
@@ -307,6 +319,7 @@ public class HeronTargetPie : MonoBehaviour
             if (hits > shownHits && shownHits >= 0)
             {
                 pulseT = 0f; flashSlot = hits - 1;
+                blinkT = 0f;   // 打中 → 馬上再出現(重新計算)
                 if (active && !drifting && level.DefendCount >= driftFromDefendCount)
                 {
                     drifting = true;
@@ -316,16 +329,27 @@ public class HeronTargetPie : MonoBehaviour
             shownHits = hits;
         }
 
-        bool show = active || Time.unscaledTime < filledUntil;
-        alpha = Mathf.MoveTowards(alpha, show ? 1f : 0f, dt / fadeSeconds);
-        if (alpha <= 0f)
+        // 閃現:出現(淡入 + 停留)→ 淡出 + 隱藏,一直循環;打中時 blinkT 歸零
+        bool blinkOn = true;
+        if (blink && active)
+        {
+            blinkT += dt;
+            float cycle = blinkFadeSeconds + blinkShowSeconds + blinkFadeSeconds + blinkHideSeconds;
+            if (blinkT >= cycle) blinkT -= cycle;
+            blinkOn = blinkT < blinkFadeSeconds + blinkShowSeconds;
+        }
+        bool show = (active && blinkOn) || Time.unscaledTime < filledUntil;
+        float fade = blink && active ? blinkFadeSeconds : fadeSeconds;
+        alpha = Mathf.MoveTowards(alpha, show ? 1f : 0f, dt / fade);
+        blinkHidden = active && alpha <= 0f;
+        if (alpha <= 0f && !active)
         {
             if (meshRenderer.enabled) meshRenderer.enabled = false;
             hasPos = false;
             if (hitVolume != null && hitVolume.DiscActive) hitVolume.SetDisc(false, Vector3.zero, Vector3.forward, 0f);
             return;
         }
-        if (!meshRenderer.enabled) meshRenderer.enabled = true;
+        if (meshRenderer.enabled != !blinkHidden) meshRenderer.enabled = !blinkHidden;
 
         pulseT += dt;
         if (continuousFill)
@@ -345,6 +369,9 @@ public class HeronTargetPie : MonoBehaviour
             hitVolume.SetDisc(on, visual.position, visual.forward, diameter * 0.5f);
         }
     }
+
+    bool blinkHidden;
+    bool active01 => level != null && level.TargetActive && blink;
 
     void Place(float dt)
     {
@@ -373,7 +400,7 @@ public class HeronTargetPie : MonoBehaviour
             if (away.sqrMagnitude > 1e-6f) rot = Quaternion.LookRotation(away, Vector3.up);
         }
         float pulse = pulseT < hitPulseSeconds ? Mathf.Lerp(hitPulseScale, 1f, pulseT / hitPulseSeconds) : 1f;
-        float fadeScale = Mathf.Lerp(0.6f, 1f, alpha);
+        float fadeScale = active01 ? 1f : Mathf.Lerp(0.6f, 1f, alpha);   // 閃現時不縮放,只淡入淡出
         visual.SetPositionAndRotation(smoothPos, rot);
         visual.localScale = Vector3.one * (diameter * pulse * fadeScale);
     }
