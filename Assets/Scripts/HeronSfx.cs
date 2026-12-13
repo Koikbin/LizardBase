@@ -10,7 +10,7 @@ using UnityEngine;
 //   扣血       :低沉「咚」+ 雜音
 //   過關       :明亮和弦
 //   死亡       :往下三個音
-//   天敵吃痛   :沙啞往下滑的鳥叫兩聲(從天敵身上播;放音檔到 Pain Clip 就用音檔)
+//   天敵吃痛   :沙啞往下滑的鳥叫兩聲(2D 播,稍微延遲避開「標靶填滿」;放音檔到 Pain Clip 就用音檔)
 public class HeronSfx : MonoBehaviour
 {
     [Header("連結(留空 = 自動找)")]
@@ -31,7 +31,9 @@ public class HeronSfx : MonoBehaviour
     [Header("音量")]
     [Range(0f, 1f)] public float volume = 0.7f;
     [Range(0f, 1f)] public float targetHitVolume = 0.35f;
-    [Range(0f, 1f)] public float painVolume = 0.9f;
+    [Range(0f, 1f)] public float painVolume = 1f;
+    [Tooltip("吃痛開始後隔幾秒(真實)才叫,避免跟「標靶填滿」的音效疊在一起聽不到")]
+    [Min(0f)] public float painDelay = 0.35f;
     [Tooltip("慘叫最短間隔(秒,真實),避免連續吃痛時一直叫")]
     [Min(0f)] public float painMinInterval = 1.5f;
     [Tooltip("打中標靶的「叮」最短間隔(秒)")]
@@ -46,6 +48,7 @@ public class HeronSfx : MonoBehaviour
     bool started;
     bool lastPain;
     float lastPainSound = -10f;
+    float pendingPainAt = -1f;
 
     void Awake()
     {
@@ -109,12 +112,17 @@ public class HeronSfx : MonoBehaviour
 
         // 天敵開始吃痛 → 慘叫(從天敵身上播,有方向感)
         bool pain = level.heron != null && level.heron.PainShaking;
+        // 之前從天敵身上的 3D 音源播:天敵在 3.5~4.3 外,音量只剩約 1/4,又跟「標靶填滿」同時,聽不到 → 改 2D、延遲一點
         if (pain && !lastPain && Time.unscaledTime - lastPainSound >= painMinInterval)
         {
-            var hs = level.heron.audioSource;
-            if (hs != null && painClip != null) hs.PlayOneShot(painClip, painVolume);
-            else Play(painClip, painVolume);
+            pendingPainAt = Time.unscaledTime + painDelay;
             lastPainSound = Time.unscaledTime;
+        }
+        if (pendingPainAt >= 0f && Time.unscaledTime >= pendingPainAt)
+        {
+            pendingPainAt = -1f;
+            Play(painClip, painVolume);
+            Debug.Log("[HeronSfx] 天敵吃痛慘叫", this);
         }
         lastPain = pain;
 
@@ -211,7 +219,7 @@ public class HeronSfx : MonoBehaviour
                 float harm = Mathf.Sin(phase * 3f * Mathf.PI * 2f) * 0.3f;
                 float noise = (float)(rnd.NextDouble() * 2 - 1);
                 float env = Mathf.Min(1f, i / (0.01f * Rate)) * Mathf.Pow(1f - u, 0.7f);
-                d[off + i] = 0.45f * env * (0.6f * saw + harm + 0.35f * noise);
+                d[off + i] = 0.75f * env * (0.6f * saw + harm + 0.35f * noise);
             }
             off += n + (int)(gap * Rate);
         }
