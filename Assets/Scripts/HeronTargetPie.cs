@@ -39,6 +39,14 @@ public class HeronTargetPie : MonoBehaviour
     [Tooltip("位置跟著天敵的平滑速度(越大越跟手;0 = 直接貼著)")]
     [Min(0f)] public float followSmoothing = 12f;
 
+    [Header("左右飄移(第二次遭遇起)")]
+    [Tooltip("成功防禦過幾次之後,標靶被打中就開始左右飄移(1 = 第二次遭遇起;0 = 第一次就飄)")]
+    [Min(0)] public int driftFromDefendCount = 1;
+    [Tooltip("左右飄移的幅度(世界單位,往左右各這麼多)")]
+    [Min(0f)] public float driftAmplitude = 0.25f;
+    [Tooltip("飄一個來回要幾秒(真實)")]
+    [Min(0.5f)] public float driftCycleSeconds = 5f;
+
     [Header("顏色")]
     public Color filledColor = new Color(1f, 0.78f, 0.2f, 0.95f);
     public Color emptyColor = new Color(0.1f, 0.1f, 0.12f, 0.55f);
@@ -88,6 +96,8 @@ public class HeronTargetPie : MonoBehaviour
     float filledUntil;
     HeronLevel.Phase lastPhase;
     bool lastActive;
+    bool drifting;
+    float driftPhase, driftWeight;
     bool hasPos;
     Vector3 smoothPos;
 
@@ -272,7 +282,7 @@ public class HeronTargetPie : MonoBehaviour
         var phase = level.CurrentPhase;
         bool active = level.TargetActive;   // 標靶倒數中,或(保持噴射)天敵追過來時
         int hits = active ? Mathf.Min(level.Hits, slots) : shownHits;
-        bool justFilled = lastActive && phase == HeronLevel.Phase.AWindow && level.LastDefendWasFill;
+        bool justFilled = lastActive && level.DefendedPhase && level.LastDefendWasFill;
         // 填滿:HeronLevel 馬上切到 AWindow,這裡全亮停一下再淡出
         if (justFilled)
         {
@@ -285,13 +295,24 @@ public class HeronTargetPie : MonoBehaviour
             shownHits = -1;
             shownFill = slots > 0 ? (float)hits / slots : 0f;
             fillVel = 0f;
+            drifting = false;
+            driftPhase = 0f;
+            driftWeight = 0f;
         }
         lastPhase = phase;
         lastActive = active;
 
         if (hits != shownHits)
         {
-            if (hits > shownHits && shownHits >= 0) { pulseT = 0f; flashSlot = hits - 1; }
+            if (hits > shownHits && shownHits >= 0)
+            {
+                pulseT = 0f; flashSlot = hits - 1;
+                if (active && !drifting && level.DefendCount >= driftFromDefendCount)
+                {
+                    drifting = true;
+                    Debug.Log($"[TargetPie] 第 {level.DefendCount + 1} 次遭遇,標靶被打中,開始左右飄移(±{driftAmplitude:F2},{driftCycleSeconds:F1} 秒一個來回)", this);
+                }
+            }
             shownHits = hits;
         }
 
@@ -329,10 +350,18 @@ public class HeronTargetPie : MonoBehaviour
     {
         Transform eye = viewer != null ? viewer : (heron.player != null ? heron.player : (Camera.main != null ? Camera.main.transform : null));
         Vector3 target = heron.transform.position + Vector3.up * heightAboveFeet;
-        if (eye != null && towardViewer > 0f)
+        if (eye != null)
         {
             Vector3 toEye = eye.position - target; toEye.y = 0f;
-            if (toEye.sqrMagnitude > 1e-6f) target += toEye.normalized * towardViewer;
+            if (toEye.sqrMagnitude > 1e-6f)
+            {
+                toEye.Normalize();
+                if (towardViewer > 0f) target += toEye * towardViewer;
+                // 左右飄移:沿著跟玩家視線垂直的水平方向
+                driftWeight = Mathf.MoveTowards(driftWeight, drifting ? 1f : 0f, dt);
+                if (drifting) driftPhase += dt * Mathf.PI * 2f / driftCycleSeconds;
+                if (driftWeight > 0f) target += Vector3.Cross(Vector3.up, toEye) * (driftAmplitude * driftWeight * Mathf.Sin(driftPhase));
+            }
         }
         if (!hasPos || followSmoothing <= 0f) { smoothPos = target; hasPos = true; }
         else smoothPos = Vector3.Lerp(smoothPos, target, 1f - Mathf.Exp(-followSmoothing * dt));
