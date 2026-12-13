@@ -875,7 +875,32 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private float climbStickSpeed = 0.6f;
     [Tooltip("貼好之後身體表面離牆多遠(真實公尺)")]
     [SerializeField] private float climbStickGap = 0.01f;
+    [Tooltip("打勾 = 抓著牆往上爬、頭頂被往外凸的東西擋住時,身體往牆外滑出來繞過去(不再貼牆卡在凸出物下面)")]
+    [SerializeField] private bool climbSlideOutUnderOverhang = true;
+    [Tooltip("頭頂往上多找多遠的凸出物(真實公尺)")]
+    [SerializeField] private float climbOverhangProbe = 0.1f;
+    [Tooltip("偵測到凸出物後,沒有再往上爬這麼多秒就恢復貼牆")]
+    [SerializeField] private float climbOverhangHoldSeconds = 1f;
+    private float overhangLatchUntil, overhangClearY;
     private string loggedStick;
+
+    // 身體膠囊往上掃:碰到朝下的面(凸出物下緣)= 頭頂被擋住
+    private bool OverhangAbove(Vector3 center, float radius, float distance, out RaycastHit hit)
+    {
+        hit = default;
+        float half = Mathf.Max(0f, characterController.height * transform.lossyScale.y * 0.5f - radius);
+        Vector3 p1 = center + Vector3.up * half, p2 = center - Vector3.up * half;
+        var hits = Physics.CapsuleCastAll(p1, p2, radius * 0.95f, Vector3.up, distance, surfaceMask, QueryTriggerInteraction.Ignore);
+        bool found = false;
+        foreach (var h in hits)
+        {
+            if (h.collider == null || h.collider.transform.IsChildOf(transform)) continue;
+            if (h.distance <= 0f && h.point == Vector3.zero) continue;   // 一開始就重疊(貼著的牆):不算
+            if (h.normal.y > -0.1f) continue;   // 不是朝下的面
+            if (!found || h.distance < hit.distance) { hit = h; found = true; }
+        }
+        return found;
+    }
 
     // 抓著牆:找身體旁邊最近的可抓牆面(朝抓著的手的方向優先),去掉往牆裡/往外的移動,再往牆貼近
     private Vector3 StickToWall(Vector3 bodyMove, float deltaTime)
@@ -918,6 +943,31 @@ public class LizardLocomotion : MonoBehaviour
         }
         Vector3 n = best.normal;
         bodyMove -= n * Vector3.Dot(bodyMove, n);   // 不往牆裡/往外動
+        // 往上爬時頭頂被往外凸的東西(窗台下緣等)擋住:不往牆貼,改往牆外滑出來繞過去。
+        // 不然貼牆一直把身體拉回凸出物正下方,往上的移動全被擋掉(南窗下 16.87 的窗台凸出約 5 公分,卡在 16.71)
+        // 凸出物下緣常是斜的:往外滑一點就暫時掃不到,所以偵測到一次就記住,直到腳高過凸出物(或一段時間沒再往上爬)才恢復貼牆
+        bool blockedNow = false;
+        if (climbSlideOutUnderOverhang && bodyMove.y > 0f && OverhangAbove(center, radius, bodyMove.y + climbOverhangProbe * s, out RaycastHit over))
+        {
+            blockedNow = true;
+            if (Time.time >= overhangLatchUntil && logGrabEvents)
+                Debug.Log($"[Loco] 爬牆:頭頂被 {over.collider.name} 擋住(高 {over.point.y:F2}),往牆外滑出來繞過去");
+            overhangClearY = Mathf.Max(Time.time < overhangLatchUntil ? overhangClearY : float.MinValue, over.point.y);
+            overhangLatchUntil = Time.time + climbOverhangHoldSeconds;
+        }
+        if (climbSlideOutUnderOverhang && Time.time < overhangLatchUntil)
+        {
+            if (transform.position.y >= overhangClearY) overhangLatchUntil = 0f;   // 腳已經高過凸出物:恢復貼牆(貼到凸出物上面)
+            else
+            {
+                Vector3 outDir = Vector3.ProjectOnPlane(n, Vector3.up);
+                // 真的被擋住的那幾幀才往外推(推夠繞過去就好,不然離牆太遠手會放開);其他幀只是不往牆貼
+                if (blockedNow && outDir.sqrMagnitude > 1e-6f)
+                    bodyMove += outDir.normalized * Mathf.Max(bodyMove.y, climbStickSpeed * s * deltaTime);
+                if (bodyMove.y > 0f) overhangLatchUntil = Time.time + climbOverhangHoldSeconds;
+                return bodyMove;   // 不往牆貼
+            }
+        }
         float gap = best.distance - radius - climbStickGap * s;
         if (gap > 0f) bodyMove -= n * Mathf.Min(gap, climbStickSpeed * s * deltaTime);
         if (loggedStick != best.collider.name)
