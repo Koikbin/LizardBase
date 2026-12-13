@@ -100,6 +100,18 @@ public class HeronLevel : MonoBehaviour
     [Tooltip("勾選 = A 段標靶、B 段預告時,天敵從正常速度越來越慢、到幾乎靜止(倍率 A/B Slow Scale),靜止時才顯示提示。不勾 = 舊行為(直接切到慢動作倍率,B 段預告 B Windup Real Seconds)")]
     public bool slowRamp = true;
 
+    [Header("被啄之後往後彈開")]
+    [Tooltip("勾選 = 膨脹擋下(天敵啄在身上)後,玩家往後(遠離天敵)彈開一小段")]
+    public bool knockbackOnBlock = true;
+    [Tooltip("勾選 = 沒擋下被戳中時也彈開")]
+    public bool knockbackOnHit = false;
+    [Tooltip("往後彈多遠(真實公尺,會乘上玩家大小)")]
+    [Min(0f)] public float knockbackMeters = 0.6f;
+    [Tooltip("彈開時跳起來多高(真實公尺)")]
+    [Min(0f)] public float knockbackHopMeters = 0.15f;
+    [Tooltip("彈開花幾秒(真實)")]
+    [Min(0.05f)] public float knockbackSeconds = 0.3f;
+
     [Header("強制面向天敵")]
     [Tooltip("勾選 = 天敵停下來時(A 段到幾乎靜止、B 段停下準備咬),玩家的視角轉向天敵")]
     public bool faceHeronWhenStopped = true;
@@ -468,6 +480,7 @@ public class HeronLevel : MonoBehaviour
         SetExpansionBlocked(true);
         Say(blockedLine);
         Log("膨脹成功,天敵咬不下去");
+        if (knockbackOnBlock) StartKnockback(heron.staggerSeconds);
     }
 
     void OnBeakHit()
@@ -476,7 +489,45 @@ public class HeronLevel : MonoBehaviour
         SetExpansionBlocked(true);
         Hp = Mathf.Max(0, Hp - 1);
         Log($"膨脹失敗,被戳,扣血,剩 {Hp}");
+        if (knockbackOnHit) StartKnockback(0f);
         if (Hp <= 0) Die();
+    }
+
+    // 往後彈開:等天敵的嘴撲到最前面(撞開動作的前 StaggerLungePart)那一刻,沿天敵面向的水平方向用 CharacterController 推開(會被牆擋住),加一點小跳
+    Coroutine knockback;
+    void StartKnockback(float lungeHeronSeconds)
+    {
+        if (playerFeet == null || knockbackMeters <= 0f) return;
+        var cc = playerFeet.GetComponent<CharacterController>();
+        if (cc == null) return;
+        if (knockback != null) StopCoroutine(knockback);
+        // 擋下後天敵恢復撲咬速度(B Strike Scale),不是預告時的慢動作
+        float delay = lungeHeronSeconds * HeronThreat.StaggerLungePart / Mathf.Max(0.001f, slowRamp ? bStrikeScale : heron.heronTimeScale);
+        knockback = StartCoroutine(KnockbackRoutine(cc, delay));
+    }
+
+    System.Collections.IEnumerator KnockbackRoutine(CharacterController cc, float delay)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+        // 方向 = 天敵面向的方向(天敵正對玩家啄下來 → 玩家往天敵前方被推開)。
+        // 不用「天敵位置 → 玩家位置」:撲咬時天敵身體離玩家只有十幾公分,位置前後一顛倒就會被推向天敵
+        Vector3 dir = heron.FacingDirection; dir.y = 0f;
+        if (dir.sqrMagnitude < 1e-8f) { dir = playerFeet.position - heron.transform.position; dir.y = 0f; }
+        dir.Normalize();
+        float scale = heron.player != null ? heron.player.lossyScale.x : playerFeet.lossyScale.x;   // 真實公尺 → 世界
+        float dist = knockbackMeters * scale, hop = knockbackHopMeters * scale;
+        Log($"被啄,往後彈開 {knockbackMeters:F2} m(真實)");
+        float u = 0f, lastEase = 0f, lastHop = 0f;
+        while (u < 1f)
+        {
+            u = Mathf.Min(1f, u + Time.deltaTime / knockbackSeconds);
+            float ease = 1f - (1f - u) * (1f - u);           // 一開始快、後面慢
+            float h = hop * Mathf.Sin(u * Mathf.PI);
+            if (cc != null && cc.enabled) cc.Move(dir * (dist * (ease - lastEase)) + Vector3.up * (h - lastHop));
+            lastEase = ease; lastHop = h;
+            yield return null;
+        }
+        knockback = null;
     }
 
     void OnBiteMissed()
