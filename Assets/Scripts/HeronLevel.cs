@@ -204,9 +204,13 @@ public class HeronLevel : MonoBehaviour
     [Min(0.05f)] public float windupLogInterval = 0.25f;
 
     [Header("檢查(唯讀)")]
-    [Tooltip("= 追人速度 × 逃開秒數。要小於噴射最遠距離(AntLauncher.maxRange),不然回到 A 段打不到")]
+    [Tooltip("= 追人速度 × 逃開秒數。要小於全力噴射打得到標靶的距離,不然回到 A 段打不到")]
     [SerializeField] float escapeDistanceInfo;
+    [Tooltip("全力噴射打得到標靶中心時,天敵離玩家最遠多遠(水平,世界)。用 AntLauncher 的噴射公式算,含舌頭長度")]
+    [SerializeField] float pieReachInfo;
     [SerializeField] string rangeCheckInfo;
+    [Tooltip("算射程時假設頭比腳高多少(世界;頭盔實測爬行約 0.1~0.13)")]
+    public float rangeCheckHeadHeight = 0.12f;
 
     // ---- 給標靶、面板、箭頭看 ----
     public Phase CurrentPhase { get; private set; } = Phase.Idle;
@@ -254,10 +258,44 @@ public class HeronLevel : MonoBehaviour
     {
         escapeDistanceInfo = EscapeDistance;
         if (launcher == null) launcher = FindFirstObjectByType<AntLauncher>();
-        float range = launcher != null ? launcher.maxRange : float.NaN;
-        rangeCheckInfo = float.IsNaN(range) ? "找不到 AntLauncher"
-            : EscapeDistance < range ? $"OK:逃開距離 {EscapeDistance:F2} < 噴射最遠 {range:F2}"
-            : $"⚠ 逃開距離 {EscapeDistance:F2} ≥ 噴射最遠 {range:F2},回到 A 段可能打不到";
+        float reach = PieReach();
+        pieReachInfo = reach;
+        if (float.IsNaN(reach)) { rangeCheckInfo = "找不到 AntLauncher 或標靶,沒辦法算"; return; }
+        var warn = new System.Collections.Generic.List<string>();
+        if (EscapeDistance >= reach) warn.Add($"逃開距離 {EscapeDistance:F2} ≥ 打得到 {reach:F2},回到 A 段可能打不到");
+        if (aRangeDistance > reach) warn.Add($"標靶出現距離 {aRangeDistance:F2} > 打得到 {reach:F2},標靶出現時還打不到");
+        if (aMinDistance > reach) warn.Add($"天敵停下距離 {aMinDistance:F2} > 打得到 {reach:F2}");
+        rangeCheckInfo = warn.Count == 0
+            ? $"OK:全力打得到標靶 {reach:F2}(逃開 {EscapeDistance:F2}、標靶出現 {aRangeDistance:F2}、停下 {aMinDistance:F2})"
+            : "⚠ " + string.Join(";", warn);
+    }
+
+    // 全力噴射(力道 1、舌頭全長)時,打得到標靶中心的天敵最遠距離(水平,世界)。
+    // 用 AntLauncher.PredictLaunch(含舌頭長度與補速度),掃頭的仰角 -30°~60°;頭比腳高 rangeCheckHeadHeight,標靶在天敵腳上 heightAboveFeet、往玩家移 towardViewer
+    float PieReach()
+    {
+        var pie = FindFirstObjectByType<HeronTargetPie>();
+        if (launcher == null || pie == null || launcher.aimHead == null) return float.NaN;
+        Transform head = launcher.aimHead;
+        Vector3 flat = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+        if (flat.sqrMagnitude < 1e-6f) flat = Vector3.forward;
+        flat.Normalize();
+        Vector3 side = Vector3.Cross(Vector3.up, flat);
+        float g = launcher.gravity, best = float.NaN;
+        for (float pitch = -30f; pitch <= 60f; pitch += 1f)
+        {
+            Vector3 f = Quaternion.AngleAxis(-pitch, side) * flat;
+            if (!launcher.PredictLaunch(f, 1f, out Vector3 o, out Vector3 v, out _, out _, out _)) return float.NaN;
+            float oy = o.y - head.position.y + rangeCheckHeadHeight;   // 噴出點離腳的高度
+            Vector3 oh = o - head.position; oh.y = 0f;
+            float d0 = Vector3.Dot(oh, flat);
+            float vh = new Vector3(v.x, 0f, v.z).magnitude;
+            float disc = v.y * v.y + 2f * g * (oy - pie.heightAboveFeet);
+            if (disc < 0f) continue;
+            float d = d0 + vh * (v.y + Mathf.Sqrt(disc)) / g + pie.towardViewer;
+            if (float.IsNaN(best) || d > best) best = d;
+        }
+        return best;
     }
 
     void Awake()
@@ -316,7 +354,7 @@ public class HeronLevel : MonoBehaviour
         if (heronStart != null) heron.SetHome(heronStart.position, heronStart.rotation);
         if (font != null) font.TryAddCharacters(speaker + warningLine + targetLine + filledLine + windupLine + blockedLine, out _);
         OnValidate();
-        if (launcher != null && EscapeDistance >= launcher.maxRange) Debug.LogWarning("[HeronLevel] " + rangeCheckInfo, this);
+        if (rangeCheckInfo != null && rangeCheckInfo.StartsWith("⚠")) Debug.LogWarning("[HeronLevel] " + rangeCheckInfo, this);
 
         // 天敵:一開始就打開、站在原位看得到、不自己出發;天敵關的規則交給這裡
         heron.heronEnabled = true;

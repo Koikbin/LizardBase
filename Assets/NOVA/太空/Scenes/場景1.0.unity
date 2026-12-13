@@ -50331,8 +50331,10 @@ MonoBehaviour:
   logWindupExpansion: 1
   windupLogInterval: 0.25
   escapeDistanceInfo: 2.7
-  rangeCheckInfo: "\u26A0 \u9003\u958B\u8DDD\u96E2 2.70 \u2265 \u5674\u5C04\u6700\u9060
-    2.40,\u56DE\u5230 A \u6BB5\u53EF\u80FD\u6253\u4E0D\u5230"
+  pieReachInfo: 3.706202
+  rangeCheckInfo: "OK:\u5168\u529B\u6253\u5F97\u5230\u6A19\u9776 3.71(\u9003\u958B
+    2.70\u3001\u6A19\u9776\u51FA\u73FE 3.50\u3001\u505C\u4E0B 3.00)"
+  rangeCheckHeadHeight: 0.12
 --- !u!4 &1157132677
 Transform:
   m_ObjectHideFlags: 0
