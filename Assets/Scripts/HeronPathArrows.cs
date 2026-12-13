@@ -13,6 +13,8 @@ public class HeronPathArrows : MonoBehaviour
     [Header("什麼時候顯示")]
     [Tooltip("勾選 = 只在天敵關進行中顯示;不勾 = 一直顯示(擺位置用)")]
     public bool showOnlyInLevel = true;
+    [Tooltip("勾選 = 天敵關裡只在該爬進實驗室的時候顯示(第一次成功防禦後到第二次遭遇、第二次成功防禦後的窗戶倒數);天敵走過來、攻擊時不顯示")]
+    public bool onlyWhenClimbTime = true;
 
     [Header("大小(世界單位;玩家是 0.25 倍大,所以 0.1 ≈ 真實 40 公分)")]
     [Min(0.01f)] public float length = 0.12f;
@@ -106,7 +108,7 @@ public class HeronPathArrows : MonoBehaviour
         if (dirty || anchors.Length != transform.childCount) Rebuild();
         if (block == null) block = new MaterialPropertyBlock();
 
-        bool show = !showOnlyInLevel || (level != null && level.InLevel);
+        bool show = !showOnlyInLevel || (level != null && level.InLevel && (!onlyWhenClimbTime || level.ClimbTime));
         alpha = Mathf.MoveTowards(alpha, show ? 1f : 0f, Time.unscaledDeltaTime / fadeSeconds);
         float t = Time.unscaledTime;
         for (int i = 0; i < visuals.Length; i++)

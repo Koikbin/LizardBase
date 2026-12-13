@@ -12,6 +12,8 @@ public class HeronDirectionArrow : MonoBehaviour
     public Transform head;
 
     [Header("什麼時候顯示")]
+    [Tooltip("勾選 = 只在天敵要過來(緩衝、走近、標靶、追人)時顯示;天敵退開、等著回來、開窗戶倒數時不顯示")]
+    public bool onlyWhenComing = true;
     [Tooltip("天敵在視線中心這麼多度以內 = 看得到了,箭頭淡出")]
     [Range(5f, 90f)] public float hideWithinDegrees = 35f;
     [Tooltip("超過這個角度才完全出現(在 Hide Within 和這個之間慢慢變明顯)")]
@@ -128,7 +130,8 @@ public class HeronDirectionArrow : MonoBehaviour
         Vector3 local = head.InverseTransformDirection(target - head.position);
         offAngle = local.sqrMagnitude > 1e-8f ? Vector3.Angle(Vector3.forward, local) : 0f;
 
-        bool show = level.InLevel;
+        // 只在天敵要過來(緩衝、走近、標靶、追人)時出現;天敵退開、等著回來、開窗戶倒數時不顯示
+        bool show = level.InLevel && (!onlyWhenComing || level.HeronComing);
         float want = show ? Mathf.InverseLerp(hideWithinDegrees, Mathf.Max(hideWithinDegrees + 0.01f, fullAtDegrees), offAngle) : 0f;
         alpha = Mathf.MoveTowards(alpha, want, dt / fadeSeconds);
         if (alpha <= 0f) { if (meshRenderer.enabled) meshRenderer.enabled = false; hasAngle = false; return; }

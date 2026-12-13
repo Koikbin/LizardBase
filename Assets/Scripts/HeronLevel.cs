@@ -203,6 +203,14 @@ public class HeronLevel : MonoBehaviour
 
     [Header("台詞")]
     [TextArea(1, 3)] public string warningLine = "小心，天敵來了！";
+    [Tooltip("第二次(之後)遭遇天敵走過來時的字幕")]
+    [TextArea(1, 3)] public string againLine = "小心，天敵又來了！";
+    [Tooltip("第一次成功防禦後(兩次攻擊中間),「成功防禦」說完接著說的字幕;路線箭頭也在這時出現")]
+    [TextArea(1, 3)] public string betweenLine = "趁現在爬進實驗室！";
+    [Tooltip("成功防禦字幕說幾秒後接著說 Between Line")]
+    [Min(0f)] public float betweenLineDelay = 3f;
+    [Tooltip("Between Line 顯示幾秒")]
+    [Min(0.5f)] public float betweenLineSeconds = 6f;
     [TextArea(1, 3)] public string targetLine = "把螞蟻殘骸吹到天敵頭上的標靶！";
     [TextArea(1, 3)] public string filledLine = "成功防禦！天敵暫時失去攻擊能力";
     [TextArea(1, 3)] public string windupLine = "雙手握拳，張開雙臂，讓身體膨脹！";
@@ -439,6 +447,12 @@ public class HeronLevel : MonoBehaviour
 
             case Phase.ARecoil:
             {
+                if (betweenLineAt > 0f && Time.time >= betweenLineAt)
+                {
+                    betweenLineAt = 0f;
+                    Say(betweenLine, betweenLineSeconds);
+                    Log($"兩次攻擊中間:字幕「{betweenLine}」,路線箭頭指向實驗室窗戶");
+                }
                 if (repositioning)
                 {
                     // 先退到噴射打不到的距離,到了才開始第二次遭遇
@@ -448,7 +462,7 @@ public class HeronLevel : MonoBehaviour
                         Log($"天敵{(heron.RecoilArrived ? "退到" : "退不到,停在")}離玩家 {FlatDistance():F2},開始走過來(第 {DefendCount + 1} 次遭遇)");
                         // 真的要走過來了才轉向、說「天敵來了」(退開途中說會對不上)
                         if (faceHeronOnAppear) FaceHeronAlways("天敵回來");
-                        Say(warningLine);
+                        Say(againLine);
                         EnterA();
                     }
                     break;
@@ -472,7 +486,7 @@ public class HeronLevel : MonoBehaviour
                     else
                     {
                         if (faceHeronOnAppear) FaceHeronAlways("天敵回來");
-                        Say(warningLine);
+                        Say(againLine);
                         EnterA();
                     }
                 }
@@ -622,6 +636,14 @@ public class HeronLevel : MonoBehaviour
     bool speedingUp;
     float speedUpFrom, speedUpStart;
     float recoilStartTime;
+    float betweenLineAt;   // > 0 = 這個時間點說 betweenLine(ARecoil 中)
+
+    /// 天敵正在(或準備)走過來攻擊:緩衝、走近、標靶、追人。畫面上的天敵方向箭頭只在這時出現
+    public bool HeronComing => CurrentPhase == Phase.ABuffer || CurrentPhase == Phase.AApproach
+        || CurrentPhase == Phase.ATarget || CurrentPhase == Phase.BChase;
+
+    /// 天敵退開、該爬進實驗室的時候(兩次攻擊中間、開窗戶倒數):路線箭頭只在這時出現
+    public bool ClimbTime => CurrentPhase == Phase.ARecoil || CurrentPhase == Phase.AWindow;
     bool repositioning;
     float repositionStart;
     bool strafing;
@@ -712,6 +734,7 @@ public class HeronLevel : MonoBehaviour
         strafing = false;
         heron.chaseSpeed = chaseSpeed;
         if (!string.IsNullOrEmpty(line)) Say(line);
+        betweenLineAt = !openWindow && !string.IsNullOrWhiteSpace(betweenLine) ? Time.time + betweenLineDelay : 0f;
         if (openWindow) Log($"成功防禦({why}{(fromChase ? ",追人中" : "")},第 {DefendCount} 次)!天敵吃痛退開到 {target:F2},暫時不攻擊,窗戶倒數 {windowSeconds:F0} 秒");
         else Log($"成功防禦({why}{(fromChase ? ",追人中" : "")},第 {DefendCount}/{defendsToOpenWindow} 次)!天敵吃痛退開到 {target:F2},玩家走到實驗室附近(≤ {returnNearLabDistance:F2})或 {returnAfterSeconds:F1} 秒後回來(至少 {returnMinSeconds:F1} 秒)");
     }
