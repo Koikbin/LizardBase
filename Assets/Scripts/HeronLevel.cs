@@ -134,12 +134,18 @@ public class HeronLevel : MonoBehaviour
     [Tooltip("血量歸零後等幾秒才重新載入")]
     public float restartDelay = 2f;
 
+    [Header("成功防禦(標靶填滿 或 膨脹擋下)")]
+    [Tooltip("勾選 = 膨脹擋下一口之後,跟標靶填滿一樣:天敵吃痛跑到退開目標,玩家有 Window Seconds 秒可以進實驗室;不勾 = 舊行為(擋下後天敵原地吃痛,馬上再咬)")]
+    public bool blockDefendsLikeFill = true;
+    [Tooltip("勾選 = 噴射在天敵關一直可以用:標靶時間過了、天敵追人時照樣可以噴,打中的數量累積到填滿就成功防禦;不勾 = 舊行為(只有標靶倒數時能噴)")]
+    public bool shootThroughChase = true;
+
     [Header("台詞")]
     [TextArea(1, 3)] public string warningLine = "小心，天敵來了！";
     [TextArea(1, 3)] public string targetLine = "把螞蟻殘骸吹到天敵頭上的標靶！";
-    [TextArea(1, 3)] public string filledLine = "天敵被干擾了！快從窗戶爬進實驗室！";
+    [TextArea(1, 3)] public string filledLine = "成功防禦！天敵暫時失去攻擊能力";
     [TextArea(1, 3)] public string windupLine = "雙手握拳，張開雙臂，讓身體膨脹！";
-    [TextArea(1, 3)] public string blockedLine = "快逃離天敵！";
+    [TextArea(1, 3)] public string blockedLine = "成功防禦！天敵暫時失去攻擊能力";
     [Tooltip("說話者(空的 = 不顯示)")]
     public string speaker = "";
     [Tooltip("每句顯示幾秒")]
@@ -164,6 +170,8 @@ public class HeronLevel : MonoBehaviour
     public float TargetSecondsLeft => CurrentPhase == Phase.ATarget ? Mathf.Max(0f, phaseEndTime - Time.time) : 0f;
     public float TargetSecondsTotal { get; private set; }
     public float WindowSecondsLeft => CurrentPhase == Phase.AWindow ? Mathf.Max(0f, phaseEndTime - Time.time) : 0f;
+    // 噴射打中算不算數、標靶圓餅要不要顯示:標靶倒數中,或(Shoot Through Chase)天敵追人時
+    public bool TargetActive => CurrentPhase == Phase.ATarget || (shootThroughChase && CurrentPhase == Phase.BChase);
     public bool InLevel => CurrentPhase != Phase.Idle && CurrentPhase != Phase.Passed && CurrentPhase != Phase.Dead;
     public bool ShowThreatArrow => CurrentPhase == Phase.BChase;
     public float EscapeDistance => chaseSpeed * escapeSeconds;
@@ -398,7 +406,7 @@ public class HeronLevel : MonoBehaviour
         SetPhase(Phase.ATarget);
         float still = targetRounds == 0 ? firstTargetSeconds : laterTargetSeconds;
         targetRounds++;
-        Hits = 0;
+        if (!shootThroughChase) Hits = 0;   // 一直可以噴時,追人時打中的數量保留下來
         SetShoot(true);
         if (slowRamp)
         {
@@ -420,7 +428,7 @@ public class HeronLevel : MonoBehaviour
 
     void OnAntHit(Vector3 point)
     {
-        if (CurrentPhase != Phase.ATarget) return;
+        if (!TargetActive) return;
         Hits++;
         Log($"標靶 {Hits}/{hitsToFill}");
         if (Hits >= hitsToFill) Filled();
@@ -428,22 +436,35 @@ public class HeronLevel : MonoBehaviour
 
     void Filled()
     {
+        Defended("標靶填滿", filledLine);
+    }
+
+    // 成功防禦(標靶填滿 / 膨脹擋下):天敵吃痛跑到退開目標、暫時不攻擊,玩家 windowSeconds 秒內進實驗室就過關,沒進去天敵再追過來(B)
+    public bool LastDefendWasFill { get; private set; }
+
+    void Defended(string why, string line)
+    {
+        LastDefendWasFill = why == "標靶填滿";
+        bool fromChase = CurrentPhase == Phase.BChase;
         SetPhase(Phase.AWindow);
-        SetShoot(false);
+        if (!shootThroughChase) SetShoot(false);
         CancelRamp();
+        biteSlow = false;
         heron.heronTimeScale = 1f;
+        SetExpansionBlocked(true);
+        Hits = 0;
         Vector3 target = recoilTarget != null ? recoilTarget.position : heron.transform.position;
         heron.BeginRecoil(target);
         phaseEndTime = Time.time + windowSeconds;
-        Say(filledLine);
-        Log($"填滿!天敵吃痛退開到 {target:F2},慢動作結束,窗戶倒數 {windowSeconds:F0} 秒");
+        if (!string.IsNullOrEmpty(line)) Say(line);
+        Log($"成功防禦({why}{(fromChase ? ",追人中" : "")})!天敵吃痛退開到 {target:F2},暫時不攻擊,窗戶倒數 {windowSeconds:F0} 秒");
     }
 
     void EnterB()
     {
         SetPhase(Phase.BChase);
         escapeArmed = false;
-        SetShoot(false);
+        SetShoot(shootThroughChase);
         CancelRamp();
         heron.heronTimeScale = 1f;
         heron.approachOnly = false;
@@ -480,6 +501,7 @@ public class HeronLevel : MonoBehaviour
         SetExpansionBlocked(true);
         Say(blockedLine);
         Log("膨脹成功,天敵咬不下去");
+        blockedThisBite = true;
         if (knockbackOnBlock) StartKnockback(heron.staggerSeconds);
     }
 
@@ -537,9 +559,18 @@ public class HeronLevel : MonoBehaviour
         Log("膨脹不夠,但天敵咬空,不扣血");
     }
 
+    bool blockedThisBite;
+
     void OnBiteFinished()
     {
         if (CurrentPhase != Phase.BChase) return;
+        if (blockedThisBite && blockDefendsLikeFill)
+        {
+            blockedThisBite = false;
+            Defended("膨脹擋下", null);   // 擋下那一刻已經說過 blockedLine
+            return;
+        }
+        blockedThisBite = false;
         EndBiteSlow();
         Log($"這一口做完,恢復正常速度,天敵原地吃痛 {painSeconds:F1} 秒(距離 {FlatDistance():F2} m)");
     }

@@ -87,6 +87,7 @@ public class HeronTargetPie : MonoBehaviour
     int flashSlot = -1;
     float filledUntil;
     HeronLevel.Phase lastPhase;
+    bool lastActive;
     bool hasPos;
     Vector3 smoothPos;
 
@@ -114,7 +115,7 @@ public class HeronTargetPie : MonoBehaviour
         BuildMesh();
         alpha = 0f;
         meshRenderer.enabled = false;
-        if (level != null) lastPhase = level.CurrentPhase;
+        if (level != null) { lastPhase = level.CurrentPhase; lastActive = level.TargetActive; }
     }
 
     void OnDisable()
@@ -269,15 +270,16 @@ public class HeronTargetPie : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
 
         var phase = level.CurrentPhase;
-        int hits = phase == HeronLevel.Phase.ATarget ? Mathf.Min(level.Hits, slots) : shownHits;
-        bool justFilled = lastPhase == HeronLevel.Phase.ATarget && phase == HeronLevel.Phase.AWindow;
+        bool active = level.TargetActive;   // 標靶倒數中,或(保持噴射)天敵追過來時
+        int hits = active ? Mathf.Min(level.Hits, slots) : shownHits;
+        bool justFilled = lastActive && phase == HeronLevel.Phase.AWindow && level.LastDefendWasFill;
         // 填滿:HeronLevel 馬上切到 AWindow,這裡全亮停一下再淡出
         if (justFilled)
         {
             hits = slots;
             filledUntil = Time.unscaledTime + filledHoldSeconds;
         }
-        if (phase == HeronLevel.Phase.ATarget && lastPhase != HeronLevel.Phase.ATarget)
+        if (active && !lastActive)
         {
             hits = level.Hits;
             shownHits = -1;
@@ -285,6 +287,7 @@ public class HeronTargetPie : MonoBehaviour
             fillVel = 0f;
         }
         lastPhase = phase;
+        lastActive = active;
 
         if (hits != shownHits)
         {
@@ -292,7 +295,7 @@ public class HeronTargetPie : MonoBehaviour
             shownHits = hits;
         }
 
-        bool show = phase == HeronLevel.Phase.ATarget || Time.unscaledTime < filledUntil;
+        bool show = active || Time.unscaledTime < filledUntil;
         alpha = Mathf.MoveTowards(alpha, show ? 1f : 0f, dt / fadeSeconds);
         if (alpha <= 0f)
         {
@@ -317,7 +320,7 @@ public class HeronTargetPie : MonoBehaviour
         // 命中範圍:只在標靶倒數中(填滿後的全亮停留不算)
         if (hitVolume != null)
         {
-            bool on = countsAsHit && phase == HeronLevel.Phase.ATarget;
+            bool on = countsAsHit && active;
             hitVolume.SetDisc(on, visual.position, visual.forward, diameter * 0.5f);
         }
     }
