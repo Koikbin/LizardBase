@@ -54354,11 +54354,11 @@ MonoBehaviour:
   compensateMaxSpeedMul: 1.5
   depthProbe: {fileID: 0}
   tongueFollowsDepth: 1
-  extraElevationDeg: 15
+  extraElevationDeg: 25
   minElevationDeg: -60
   maxElevationDeg: 75
   minRange: 0.5
-  maxRange: 8
+  maxRange: 4.5
   gravity: 9.81
   writeLogFile: 0
   burstLogFileName: launch_bursts.txt
