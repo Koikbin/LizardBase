@@ -31,6 +31,7 @@ public class HeronSfx : MonoBehaviour
     [Header("音量")]
     [Range(0f, 1f)] public float volume = 0.7f;
     [Range(0f, 1f)] public float targetHitVolume = 0.35f;
+    [Tooltip("慘叫音量(聲音本身已經壓縮推到接近滿格)")]
     [Range(0f, 1f)] public float painVolume = 1f;
     [Tooltip("吃痛開始後隔幾秒(真實)才叫,避免跟「標靶填滿」的音效疊在一起聽不到")]
     [Min(0f)] public float painDelay = 0.35f;
@@ -223,6 +224,10 @@ public class HeronSfx : MonoBehaviour
             }
             off += n + (int)(gap * Rate);
         }
+        // 壓縮:tanh 推大聲、再拉到接近滿格(慘叫要比其他音效突出)
+        float peak = 0f;
+        for (int i = 0; i < d.Length; i++) { d[i] = (float)System.Math.Tanh(d[i] * 3f); peak = Mathf.Max(peak, Mathf.Abs(d[i])); }
+        if (peak > 1e-4f) for (int i = 0; i < d.Length; i++) d[i] *= 0.98f / peak;
         return Make(name, d);
     }
 
