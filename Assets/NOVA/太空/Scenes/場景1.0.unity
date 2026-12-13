@@ -7810,7 +7810,7 @@ Transform:
   m_GameObject: {fileID: 212151266}
   serializedVersion: 2
   m_LocalRotation: {x: -0.6380316, y: -0.3048208, z: -0.3048208, w: 0.63803154}
-  m_LocalPosition: {x: -27.900444, y: 17.12, z: -13.205717}
+  m_LocalPosition: {x: -28.526, y: 17.12, z: -13.97}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -38407,8 +38407,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.95, y: 0.35, z: 0.36}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 0.5, y: 0.35, z: 0.36}
+  m_Center: {x: 0.74086845, y: 0, z: 0}
 --- !u!1 &876729851
 GameObject:
   m_ObjectHideFlags: 0
@@ -50261,19 +50261,22 @@ MonoBehaviour:
   nearTriggerRadius: 3.5
   heronStart: {fileID: 56172464}
   bufferSeconds: 3
-  aRangeDistance: 2.5
-  aMinDistance: 2.2
+  aRangeDistance: 3.5
+  aMinDistance: 3
   aSlowScale: 0.02
   aRampSeconds: 1.5
   aSpeedUpAfterHits: 2
   aSpeedUpScale: 0.3
+  laterSlowScale: 0.1
+  laterSpeedUpScale: 0.36
   aSpeedUpSeconds: 2
   aPressDistance: 1.2
   aPressSpeedMul: 2
   strafeFromDefendCount: 1
   strafeAmplitude: 0.5
   strafeCycleSeconds: 4
-  hitsToFill: 12
+  hitsToFill: 16
+  laterHitsToFill: 20
   firstTargetSeconds: 20
   laterTargetSeconds: 20
   windowSeconds: 60
@@ -50312,6 +50315,10 @@ MonoBehaviour:
   returnNearLabDistance: 1.5
   nearRecoilBeforeWindow: 1
   nearRecoilSideDegrees: 35
+  nearRecoilDistance: 4.3
+  painWhileWaitingReturn: 1
+  returnFromDistance: 4.3
+  returnRepositionMaxSeconds: 6
   blockTurnWhileAttacked: 1
   aimHint: {fileID: 0}
   warningLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01"
@@ -54362,7 +54369,7 @@ MonoBehaviour:
   driveTongue: 0
   tongueOwner: {fileID: 1566438435}
   mode: {fileID: 1264147267}
-  emitRate: 15
+  emitRate: 10.5
   spreadAngle: 6
   minPower: 0.05
   tongueMaxLength: 8
@@ -54383,7 +54390,7 @@ MonoBehaviour:
   minElevationDeg: -60
   maxElevationDeg: 75
   minRange: 0.5
-  maxRange: 3
+  maxRange: 2.4
   gravity: 9.81
   writeLogFile: 0
   burstLogFileName: launch_bursts.txt
@@ -62656,6 +62663,10 @@ MonoBehaviour:
   pushOffGazeFacingAngle: 45
   wallHoldMaxSeconds: 0
   wallHoldHandoverSeconds: 0.3
+  climbStickToWall: 1
+  climbStickSearch: 0.6
+  climbStickSpeed: 0.6
+  climbStickGap: 0.01
 --- !u!143 &1463769403
 CharacterController:
   m_ObjectHideFlags: 0
@@ -76894,8 +76905,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.1, y: 0.7, z: 0.6}
-  m_Center: {x: 0, y: 0, z: 0.15}
+  m_Size: {x: 0.5, y: 0.7, z: 0.6}
+  m_Center: {x: 0.7736331, y: 0, z: 0.15}
 --- !u!4 &1818004466
 Transform:
   m_ObjectHideFlags: 0
@@ -78277,8 +78288,11 @@ MonoBehaviour:
   hpLostClip: {fileID: 0}
   passClip: {fileID: 0}
   deadClip: {fileID: 0}
+  painClip: {fileID: 0}
   volume: 0.7
   targetHitVolume: 0.35
+  painVolume: 0.9
+  painMinInterval: 1.5
   targetHitMinInterval: 0.08
   fillHeronClips: 1
 --- !u!1 &1852014015
@@ -83392,6 +83406,7 @@ MonoBehaviour:
   recoilSpeed: 0.6
   painBodySwayDeg: 10
   painBodySwayHz: 2.5
+  painAfterRecoilArrived: 0
   hapticOnBlocked: 1
   hapticAmplitude: 0.7
   hapticSeconds: 0.2
