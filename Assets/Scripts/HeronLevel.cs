@@ -88,6 +88,8 @@ public class HeronLevel : MonoBehaviour
     [Min(0.5f)] public float strafeCycleSeconds = 4f;
     [Tooltip("打中幾隻填滿")]
     [Min(1)] public int hitsToFill = 12;
+    [Tooltip("第二次遭遇起(成功防禦過一次以上)填滿標靶要打中幾格。0 = 跟 Hits To Fill 一樣")]
+    [Min(0)] public int laterHitsToFill = 20;
     [Tooltip("第一次標靶時間(秒)。Slow Ramp 勾選時 = 幾乎靜止之後的秒數(倒數從靜止開始)")]
     public float firstTargetSeconds = 20f;
     [Tooltip("之後每次標靶時間(秒)。Slow Ramp 勾選時 = 幾乎靜止之後的秒數")]
@@ -176,6 +178,10 @@ public class HeronLevel : MonoBehaviour
     [Min(0f)] public float nearRecoilDistance = 3.5f;
     [Tooltip("勾選 = 還沒到開窗戶次數的成功防禦後,天敵退開到位了也一直擺動身體吃痛,直到回來")]
     public bool painWhileWaitingReturn = true;
+    [Tooltip("天敵要回來時,離玩家不到這個距離(公尺,世界,水平)就先退到這個距離再走過來;要比噴射殘骸最遠能飛到的距離遠。0 = 不退,直接走過來")]
+    [Min(0f)] public float returnFromDistance = 2.6f;
+    [Tooltip("退到 Return From Distance 最多花幾秒(真實),超過就從現在的位置走過來")]
+    [Min(0f)] public float returnRepositionMaxSeconds = 6f;
     [Tooltip("勾選 = 天敵停下準備啄到啄完這段時間(畫面已經對準天敵)關掉用手轉向,膨脹的手勢不會被當成握拳轉向")]
     public bool blockTurnWhileAttacked = true;
     [Tooltip("瞄準提示(第一次標靶的教學提示顯示時,不蓋掉它的字幕)。留空 = 自動找")]
@@ -207,7 +213,7 @@ public class HeronLevel : MonoBehaviour
     public int Hp { get; private set; }
     public int MaxHp => maxHp;
     public int Hits { get; private set; }
-    public int HitsToFill => hitsToFill;
+    public int HitsToFill => DefendCount >= 1 && laterHitsToFill > 0 ? laterHitsToFill : hitsToFill;
     public float TargetSecondsLeft => CurrentPhase == Phase.ATarget ? Mathf.Max(0f, phaseEndTime - Time.time) : 0f;
     public float TargetSecondsTotal { get; private set; }
     public float WindowSecondsLeft => CurrentPhase == Phase.AWindow ? Mathf.Max(0f, phaseEndTime - Time.time) : 0f;
@@ -358,13 +364,24 @@ public class HeronLevel : MonoBehaviour
                 TickStrafe();
                 if (Time.time >= phaseEndTime)
                 {
-                    Log($"標靶時間到,沒填滿({Hits}/{hitsToFill})");
+                    Log($"標靶時間到,沒填滿({Hits}/{HitsToFill})");
                     EnterB();
                 }
                 break;
 
             case Phase.ARecoil:
             {
+                if (repositioning)
+                {
+                    // 先退到噴射打不到的距離,到了才開始第二次遭遇
+                    if (heron.RecoilArrived || Time.time - repositionStart >= returnRepositionMaxSeconds)
+                    {
+                        repositioning = false;
+                        Log($"天敵{(heron.RecoilArrived ? "退到" : "退不到,停在")}離玩家 {FlatDistance():F2},開始走過來(第 {DefendCount + 1} 次遭遇)");
+                        EnterA();
+                    }
+                    break;
+                }
                 float waited = Time.time - recoilStartTime;
                 float nearLab = LabDistance();
                 bool byLab = returnNearLabDistance > 0f && waited >= returnMinSeconds && nearLab <= returnNearLabDistance;
@@ -374,7 +391,16 @@ public class HeronLevel : MonoBehaviour
                               : $"等了 {waited:F1} 秒(玩家離實驗室 {nearLab:F2}),天敵回來(第 {DefendCount + 1} 次遭遇)");
                     if (faceHeronOnAppear) FaceHeronAlways("天敵回來");
                     Say(warningLine);
-                    EnterA();
+                    if (returnFromDistance > 0f && FlatDistance() < returnFromDistance)
+                    {
+                        Vector3 to = ReturnFromTarget();
+                        repositioning = true;
+                        repositionStart = Time.time;
+                        heron.painAfterRecoilArrived = false;
+                        heron.BeginRecoil(to, false);
+                        Log($"天敵離玩家只有 {FlatDistance():F2},先退到 {returnFromDistance:F2}(噴射打不到)→ {to:F2},再走過來");
+                    }
+                    else EnterA();
                 }
                 break;
             }
@@ -507,8 +533,8 @@ public class HeronLevel : MonoBehaviour
             strafeLastAngle = 0f;
             Log($"第 {DefendCount + 1} 次遭遇,天敵被打中,開始繞著玩家左右移動(±{strafeAmplitude:F2},{strafeCycleSeconds:F1} 秒一個來回)");
         }
-        Log($"標靶 {Hits}/{hitsToFill}");
-        if (Hits >= hitsToFill) Filled();
+        Log($"標靶 {Hits}/{HitsToFill}");
+        if (Hits >= HitsToFill) Filled();
     }
 
     void Filled()
@@ -522,6 +548,8 @@ public class HeronLevel : MonoBehaviour
     bool speedingUp;
     float speedUpFrom, speedUpStart;
     float recoilStartTime;
+    bool repositioning;
+    float repositionStart;
     bool strafing;
     float strafePhase, strafeLastAngle;   // strafeLastAngle:上一幀的側移量(世界)
 
@@ -606,6 +634,7 @@ public class HeronLevel : MonoBehaviour
         heron.painAfterRecoilArrived = !openWindow && painWhileWaitingReturn;
         phaseEndTime = Time.time + (openWindow ? windowSeconds : returnAfterSeconds);
         recoilStartTime = Time.time;
+        repositioning = false;
         strafing = false;
         heron.chaseSpeed = chaseSpeed;
         if (!string.IsNullOrEmpty(line)) Say(line);
@@ -895,6 +924,24 @@ public class HeronLevel : MonoBehaviour
     }
 
     Vector3 HeadPos => heron.player != null ? heron.player.position : (playerFeet != null ? playerFeet.position : Vector3.zero);
+
+    // 第二次遭遇前退開的位置:從玩家往天敵現在的方向、離玩家 returnFromDistance;那邊不好走就左右各試 30°、60°
+    Vector3 ReturnFromTarget()
+    {
+        Vector3 center = HeadPos; center.y = heron.transform.position.y;
+        Vector3 dir = heron.transform.position - center; dir.y = 0f;
+        if (dir.sqrMagnitude < 1e-6f) dir = -heron.FacingDirection;
+        dir.Normalize();
+        float y0 = heron.transform.position.y;
+        foreach (float a in new[] { 0f, 30f, -30f, 60f, -60f })
+        {
+            Vector3 p = center + Quaternion.Euler(0f, a, 0f) * dir * returnFromDistance;
+            if (!GroundAt(p, y0, out Vector3 g, out float ny)) continue;
+            if (ny < 0.6f || Mathf.Abs(g.y - y0) > 0.3f) continue;
+            return g;
+        }
+        return center + dir * returnFromDistance;
+    }
 
     // 原地附近往旁邊閃開:繞著玩家轉 ±nearRecoilSideDegrees 度、離玩家 aMinDistance。
     // 兩邊都試,選地面高度跟天敵差不多、坡度可以走的那邊;都不行就直接往後退到 aMinDistance。

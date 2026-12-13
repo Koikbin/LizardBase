@@ -512,12 +512,13 @@ public class HeronThreat : MonoBehaviour
 
     // 正在吃痛(退開途中,或一口做完後原地甩頭):HeronNeckAim 照被迫停住的幅度甩頭
     public bool PainShaking =>
-        (CurrentState == State.Recoil && (!recoilArrived || painAfterRecoilArrived)) ||
+        (CurrentState == State.Recoil && recoilPain && (!recoilArrived || painAfterRecoilArrived)) ||
         (CurrentState == State.Attack && CurrentBitePhase == BitePhase.Waiting && HeronTime < painUntil);
     public bool RecoilArrived => CurrentState == State.Recoil && recoilArrived;
 
     Vector3 recoilTarget;
     bool recoilArrived;
+    bool recoilPain = true;   // false = 只是走開(天敵關第二次遭遇前退到噴射打不到的距離),不甩頭擺身體
     float recoilStuckTime;
     float painUntil = float.NegativeInfinity;
     bool strikeHit;            // 這一口撲咬已經碰到玩家(Caught Ends Round 不勾時)
@@ -525,8 +526,9 @@ public class HeronThreat : MonoBehaviour
     float windupRealStart, windupRealLen;
 
     // 吃痛退開:從目前位置走到 target(會被牆擋;卡住 3 秒就停在原地),途中甩頭擺身體,到了停下看著玩家
-    public void BeginRecoil(Vector3 target)
+    public void BeginRecoil(Vector3 target, bool pain = true)
     {
+        recoilPain = pain;
         if (!heronEnabled) return;
         if (CurrentState == State.Attack) transform.position = attackPos;   // 預告的後退位移歸零
         CurrentBitePhase = BitePhase.Waiting;

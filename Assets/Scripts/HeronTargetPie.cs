@@ -287,7 +287,7 @@ public class HeronTargetPie : MonoBehaviour
     void Update()
     {
         if (level == null || heron == null || mesh == null) return;
-        if (builtContinuous != continuousFill) BuildMesh();
+        if (builtContinuous != continuousFill || slots != Mathf.Max(1, level.HitsToFill)) BuildMesh();   // 第二次遭遇格數不同
         float dt = Time.unscaledDeltaTime;
 
         var phase = level.CurrentPhase;
