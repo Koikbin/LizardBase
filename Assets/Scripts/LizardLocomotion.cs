@@ -704,11 +704,11 @@ public class LizardLocomotion : MonoBehaviour
     [Tooltip("打勾 = 正面看著近處的 Climbable 牆面時,往牆推不會彈開(面對牆不會把自己推下去);往下俯瞰、轉頭看別處時照常可以彈開")]
     [SerializeField] private bool pushOffBlockWhenFacingWall = true;
     [Tooltip("視線範圍:以頭的正前方為中心往外張開幾度(錐形的半角)")]
-    [SerializeField] private float pushOffGazeConeAngle = 20f;
+    [SerializeField] private float pushOffGazeConeAngle = 35f;
     [Tooltip("視線範圍:多遠以內(真實公尺)的牆才算")]
-    [SerializeField] private float pushOffGazeDistance = 0.4f;
+    [SerializeField] private float pushOffGazeDistance = 1.2f;
     [Tooltip("視線和牆面的垂直方向相差這麼多度以內才算「正面看著牆」;往下俯瞰時視線貼著牆面往下,角度很斜,不算")]
-    [SerializeField] private float pushOffGazeFacingAngle = 45f;
+    [SerializeField] private float pushOffGazeFacingAngle = 60f;
     private bool wasSupported;          // 上一幀有抓著牆或掛在牆上(印「從牆上放開」用)
     private string lastClimbRelease = "";
     private float noClimbUntil = -10f;
@@ -776,6 +776,7 @@ public class LizardLocomotion : MonoBehaviour
             Debug.Log($"[Loco] {hand.name} 往牆推 {speed:F2} m/s,但正面看著牆 {seen},不彈開");
             return false;
         }
+        if (pushOffBlockWhenFacingWall) Debug.Log($"[Loco] {hand.name} 往牆推:視線 {pushOffGazeDistance:F2} m、{pushOffGazeConeAngle:F0}° 內沒有牆,彈開");
 
         Vector3 away = -dir;
         float pushSpeed = Mathf.Min(speed * pushOffGain, pushOffMaxSpeed) * s;
@@ -807,7 +808,7 @@ public class LizardLocomotion : MonoBehaviour
         return true;
     }
 
-    // 頭的正前方錐形範圍(半角 pushOffGazeConeAngle、距離 pushOffGazeDistance)內,有沒有正面看著的 Climbable 牆面
+    // 頭的正前方錐形範圍(半角 pushOffGazeConeAngle、距離 pushOffGazeDistance)內,有沒有正面看著的可抓牆面(Climbable 或實驗室範圍裡的牆)
     private bool FacingClimbableWall(out string what)
     {
         what = null;
@@ -838,7 +839,7 @@ public class LizardLocomotion : MonoBehaviour
                     best = rayResults[k];
                     found = true;
                 }
-                if (!found || !best.collider.CompareTag(ClimbableTag)) continue;
+                if (!found || !IsClimbableSurface(best.collider, best.point, best.normal)) continue;
                 if (Vector3.Angle(d, -best.normal) > pushOffGazeFacingAngle) continue;   // 斜斜貼著牆看(往下俯瞰)不算
                 what = (best.collider.transform.parent != null ? best.collider.transform.parent.name + "/" : "") + best.collider.name;
                 return true;
@@ -866,6 +867,8 @@ public class LizardLocomotion : MonoBehaviour
     [Header("爬牆貼緊:抓著牆時身體貼住牆面,手往牆裡/往外的移動不會把身體推出去拉回來")]
     [Tooltip("打勾 = 抓著牆時去掉身體往牆裡/往外的移動,只沿著牆面爬,並把身體慢慢貼到牆上")]
     [SerializeField] private bool climbStickToWall = true;
+    [Tooltip("打勾 = 用手爬牆時,手往上伸不會把身體往下拉(像棘輪,只會往上爬;要下去就放手)。左右照舊")]
+    [SerializeField] private bool climbReachUpNoPull = true;
     [Tooltip("從身體往外找牆面的距離(真實公尺,從身體表面算)")]
     [SerializeField] private float climbStickSearch = 0.6f;
     [Tooltip("往牆面貼過去的速度(真實公尺/秒)")]
@@ -1352,7 +1355,10 @@ public class LizardLocomotion : MonoBehaviour
         if (hand.onClimbable)
         {
             if (handMode && handClimbMaxSpeed > 0f && handDelta.magnitude / deltaTime > handClimbMaxSpeed * SizeScale) return Vector3.zero;
-            return -handDelta * climbPullGain;
+            Vector3 climbMove = -handDelta * climbPullGain;
+            // 手往上伸(換位置)不把身體往下拉,只有往下拉手才把身體往上;要下去就放手
+            if (handMode && climbReachUpNoPull && climbMove.y < 0f) climbMove.y = 0f;
+            return climbMove;
         }
 
         // 地面:手主要在上下動(抬手、放手的弧線)時不算拖地
