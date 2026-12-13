@@ -10,6 +10,7 @@ using UnityEngine;
 //   扣血       :低沉「咚」+ 雜音
 //   過關       :明亮和弦
 //   死亡       :往下三個音
+//   天敵吃痛   :沙啞往下滑的鳥叫兩聲(從天敵身上播;放音檔到 Pain Clip 就用音檔)
 public class HeronSfx : MonoBehaviour
 {
     [Header("連結(留空 = 自動找)")]
@@ -24,10 +25,15 @@ public class HeronSfx : MonoBehaviour
     public AudioClip hpLostClip;
     public AudioClip passClip;
     public AudioClip deadClip;
+    [Tooltip("天敵開始吃痛(被打退、啄完甩頭)時的慘叫,從天敵身上播。留空 = 用程式產生的鳥叫")]
+    public AudioClip painClip;
 
     [Header("音量")]
     [Range(0f, 1f)] public float volume = 0.7f;
     [Range(0f, 1f)] public float targetHitVolume = 0.35f;
+    [Range(0f, 1f)] public float painVolume = 0.9f;
+    [Tooltip("慘叫最短間隔(秒,真實),避免連續吃痛時一直叫")]
+    [Min(0f)] public float painMinInterval = 1.5f;
     [Tooltip("打中標靶的「叮」最短間隔(秒)")]
     [Min(0f)] public float targetHitMinInterval = 0.08f;
     [Tooltip("勾選 = 天敵的準備咬/擋下音效欄位是空的時,自動填入這裡的聲音")]
@@ -38,6 +44,8 @@ public class HeronSfx : MonoBehaviour
     int lastHits, lastHp;
     float lastHitSound = -10f;
     bool started;
+    bool lastPain;
+    float lastPainSound = -10f;
 
     void Awake()
     {
@@ -55,6 +63,7 @@ public class HeronSfx : MonoBehaviour
         if (hpLostClip == null) hpLostClip = Thud("扣血");
         if (passClip == null) passClip = Chord("過關", new[] { 523f, 659f, 784f, 1047f }, 1.2f);
         if (deadClip == null) deadClip = Tones("死亡", new[] { 392f, 330f, 262f }, 0.3f, 0.05f, Wave.Triangle, 1f);
+        if (painClip == null) painClip = Squawk("天敵吃痛");
 
     }
 
@@ -97,6 +106,17 @@ public class HeronSfx : MonoBehaviour
         }
         int hp = level.Hp;
         if (hp < lastHp && (level.InLevel || phase == HeronLevel.Phase.Dead)) Play(hpLostClip, volume);
+
+        // 天敵開始吃痛 → 慘叫(從天敵身上播,有方向感)
+        bool pain = level.heron != null && level.heron.PainShaking;
+        if (pain && !lastPain && Time.unscaledTime - lastPainSound >= painMinInterval)
+        {
+            var hs = level.heron.audioSource;
+            if (hs != null && painClip != null) hs.PlayOneShot(painClip, painVolume);
+            else Play(painClip, painVolume);
+            lastPainSound = Time.unscaledTime;
+        }
+        lastPain = pain;
 
         lastPhase = phase;
         lastHits = hits;
@@ -163,6 +183,37 @@ public class HeronSfx : MonoBehaviour
             // 加一點顫音,比較像警告
             float trem = 0.75f + 0.25f * Mathf.Sin(u * seconds * 18f * Mathf.PI * 2f);
             d[i] = 0.4f * env * trem * (Osc(Wave.Square, phase) * 0.5f + Osc(Wave.Sine, phase) * 0.5f);
+        }
+        return Make(name, d);
+    }
+
+    // 沙啞的鳥叫:鋸齒波從高往下滑 + 顫音 + 雜音,叫兩聲(第二聲短一點、低一點)
+    static AudioClip Squawk(string name)
+    {
+        float[] lens = { 0.42f, 0.3f };
+        float[] f0s = { 1500f, 1250f }, f1s = { 650f, 600f };
+        float gap = 0.08f;
+        int total = (int)((lens[0] + gap + lens[1]) * Rate);
+        var d = new float[total];
+        var rnd = new System.Random(11);
+        int off = 0;
+        for (int k = 0; k < 2; k++)
+        {
+            int n = (int)(lens[k] * Rate);
+            float phase = 0f;
+            for (int i = 0; i < n && off + i < total; i++)
+            {
+                float u = i / (float)n, t = i / (float)Rate;
+                float f = Mathf.Lerp(f0s[k], f1s[k], Mathf.Sqrt(u)) * (1f + 0.06f * Mathf.Sin(t * 38f * Mathf.PI * 2f));
+                phase += f / Rate;
+                float p = phase - Mathf.Floor(phase);
+                float saw = 2f * p - 1f;
+                float harm = Mathf.Sin(phase * 3f * Mathf.PI * 2f) * 0.3f;
+                float noise = (float)(rnd.NextDouble() * 2 - 1);
+                float env = Mathf.Min(1f, i / (0.01f * Rate)) * Mathf.Pow(1f - u, 0.7f);
+                d[off + i] = 0.45f * env * (0.6f * saw + harm + 0.35f * noise);
+            }
+            off += n + (int)(gap * Rate);
         }
         return Make(name, d);
     }
