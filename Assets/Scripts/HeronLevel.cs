@@ -65,6 +65,12 @@ public class HeronLevel : MonoBehaviour
     [Range(0.001f, 1f)] public float aSlowScale = 0.02f;
     [Tooltip("A 段:從正常速度越來越慢、到幾乎靜止要幾秒(真實)。Slow Ramp 勾選才用")]
     [Min(0f)] public float aRampSeconds = 1.5f;
+    [Tooltip("標靶段打中幾格之後,天敵的慢動作開始逐漸加快(0 = 不加快,一直維持 A Slow Scale)")]
+    [Min(0)] public int aSpeedUpAfterHits = 2;
+    [Tooltip("加快到多少倍(只影響天敵)")]
+    [Range(0.001f, 1f)] public float aSpeedUpScale = 0.3f;
+    [Tooltip("從現在的慢動作加快到 A Speed Up Scale 要幾秒(真實)")]
+    [Min(0.01f)] public float aSpeedUpSeconds = 2f;
     [Tooltip("打中幾隻填滿")]
     [Min(1)] public int hitsToFill = 12;
     [Tooltip("第一次標靶時間(秒)。Slow Ramp 勾選時 = 幾乎靜止之後的秒數(倒數從靜止開始)")]
@@ -143,6 +149,10 @@ public class HeronLevel : MonoBehaviour
     [Min(1)] public int defendsToOpenWindow = 2;
     [Tooltip("還沒到開窗戶的次數時:成功防禦後天敵吃痛退開幾秒(真實)就回來")]
     [Min(0f)] public float returnAfterSeconds = 4f;
+    [Tooltip("勾選 = 還沒到開窗戶次數的成功防禦,天敵不跑去「退開目標」,而是在原地附近往旁邊閃開:繞著玩家轉 Near Recoil Side Degrees 度,離玩家保持 A Min Distance")]
+    public bool nearRecoilBeforeWindow = true;
+    [Tooltip("往旁邊閃開的角度(繞著玩家,度)")]
+    [Range(0f, 90f)] public float nearRecoilSideDegrees = 35f;
     [Tooltip("瞄準提示(第一次標靶的教學提示顯示時,不蓋掉它的字幕)。留空 = 自動找")]
     public HeronAimHint aimHint;
 
@@ -317,6 +327,7 @@ public class HeronLevel : MonoBehaviour
                 break;
 
             case Phase.ATarget:
+                TickTargetSpeedUp();
                 if (Time.time >= phaseEndTime)
                 {
                     Log($"標靶時間到,沒填滿({Hits}/{hitsToFill})");
@@ -425,6 +436,7 @@ public class HeronLevel : MonoBehaviour
     void EnterATarget()
     {
         SetPhase(Phase.ATarget);
+        speedingUp = false;
         float still = targetRounds == 0 ? firstTargetSeconds : laterTargetSeconds;
         targetRounds++;
         if (!shootThroughChase) Hits = 0;   // 一直可以噴時,追人時打中的數量保留下來
@@ -463,6 +475,25 @@ public class HeronLevel : MonoBehaviour
     // 成功防禦(標靶填滿 / 膨脹擋下):天敵吃痛跑到退開目標、暫時不攻擊,玩家 windowSeconds 秒內進實驗室就過關,沒進去天敵再追過來(B)
     public bool LastDefendWasFill { get; private set; }
 
+    bool speedingUp;
+    float speedUpFrom, speedUpStart;
+
+    // 標靶段:打中 aSpeedUpAfterHits 格之後,天敵從幾乎靜止逐漸加快到 aSpeedUpScale(看得出在動)
+    void TickTargetSpeedUp()
+    {
+        if (aSpeedUpAfterHits <= 0 || Hits < aSpeedUpAfterHits) return;
+        if (!speedingUp)
+        {
+            speedingUp = true;
+            CancelRamp();
+            speedUpFrom = heron.heronTimeScale;
+            speedUpStart = Time.time;
+            Log($"標靶打中 {Hits} 格,天敵從 x{speedUpFrom:F3} 在 {aSpeedUpSeconds:F1} 秒內加快到 x{aSpeedUpScale:F2}");
+        }
+        float u = Mathf.Clamp01((Time.time - speedUpStart) / aSpeedUpSeconds);
+        heron.heronTimeScale = Mathf.Lerp(speedUpFrom, aSpeedUpScale, Mathf.SmoothStep(0f, 1f, u));
+    }
+
     void Defended(string why, string line)
     {
         LastDefendWasFill = why == "標靶填滿";
@@ -476,7 +507,8 @@ public class HeronLevel : MonoBehaviour
         heron.heronTimeScale = 1f;
         SetExpansionBlocked(true);
         Hits = 0;
-        Vector3 target = recoilTarget != null ? recoilTarget.position : heron.transform.position;
+        Vector3 target = !openWindow && nearRecoilBeforeWindow ? NearRecoilTarget()
+            : (recoilTarget != null ? recoilTarget.position : heron.transform.position);
         heron.BeginRecoil(target);
         phaseEndTime = Time.time + (openWindow ? windowSeconds : returnAfterSeconds);
         if (!string.IsNullOrEmpty(line)) Say(line);
@@ -764,6 +796,44 @@ public class HeronLevel : MonoBehaviour
     }
 
     Vector3 HeadPos => heron.player != null ? heron.player.position : (playerFeet != null ? playerFeet.position : Vector3.zero);
+
+    // 原地附近往旁邊閃開:繞著玩家轉 ±nearRecoilSideDegrees 度、離玩家 aMinDistance。
+    // 兩邊都試,選地面高度跟天敵差不多、坡度可以走的那邊;都不行就直接往後退到 aMinDistance。
+    Vector3 NearRecoilTarget()
+    {
+        Vector3 center = HeadPos; center.y = heron.transform.position.y;
+        Vector3 dir = heron.transform.position - center; dir.y = 0f;
+        if (dir.sqrMagnitude < 1e-6f) dir = -heron.FacingDirection;
+        dir.Normalize();
+        float y0 = heron.transform.position.y;
+        Vector3 best = center + dir * aMinDistance;
+        float bestScore = float.MaxValue;
+        foreach (float sign in new[] { 1f, -1f, 0f })
+        {
+            Vector3 p = center + Quaternion.Euler(0f, sign * nearRecoilSideDegrees, 0f) * dir * aMinDistance;
+            if (!GroundAt(p, y0, out Vector3 g, out float ny)) continue;
+            float dy = Mathf.Abs(g.y - y0);
+            if (ny < 0.6f || dy > 0.3f) continue;
+            float score = dy + (sign == 0f ? 1f : 0f);   // 優先往旁邊閃
+            if (score < bestScore) { bestScore = score; best = g; }
+        }
+        Log($"往旁邊閃開:離玩家 {aMinDistance:F2}、{(bestScore == float.MaxValue ? "兩邊都不好走,直接往後退" : "選地面高度最接近的那邊")} → {best:F2}");
+        return best;
+    }
+
+    bool GroundAt(Vector3 p, float y0, out Vector3 ground, out float normalY)
+    {
+        ground = p; normalY = 0f;
+        var hits = Physics.RaycastAll(new Vector3(p.x, y0 + 1f, p.z), Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore);
+        float bestD = float.MaxValue;
+        foreach (var h in hits)
+        {
+            if (h.collider.transform.IsChildOf(heron.transform)) continue;
+            if (playerFeet != null && h.collider.transform.IsChildOf(playerFeet.root)) continue;
+            if (h.distance < bestD) { bestD = h.distance; ground = h.point; normalY = h.normal.y; }
+        }
+        return bestD < float.MaxValue;
+    }
 
     float FlatDistance()
     {
