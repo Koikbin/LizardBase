@@ -85,11 +85,12 @@ public class HeronSfx : MonoBehaviour
             if (lastPhase == HeronLevel.Phase.Idle && phase != HeronLevel.Phase.Idle) Play(appearClip, volume);
             if (phase == HeronLevel.Phase.Passed) Play(passClip, volume);
             if (phase == HeronLevel.Phase.Dead) Play(deadClip, volume);
-            if (lastPhase == HeronLevel.Phase.ATarget && level.Hits >= level.HitsToFill) Play(targetFullClip, volume);
+            // 標靶填滿 → 成功防禦(Hits 已經歸零,改看 LastDefendWasFill)
+            if (level.DefendedPhase && !(lastPhase == HeronLevel.Phase.AWindow || lastPhase == HeronLevel.Phase.ARecoil) && level.LastDefendWasFill) Play(targetFullClip, volume);
         }
 
         int hits = level.Hits;
-        if (hits > lastHits && phase == HeronLevel.Phase.ATarget && Time.unscaledTime - lastHitSound >= targetHitMinInterval)
+        if (hits > lastHits && level.TargetActive && Time.unscaledTime - lastHitSound >= targetHitMinInterval)
         {
             Play(targetHitClip, targetHitVolume);
             lastHitSound = Time.unscaledTime;

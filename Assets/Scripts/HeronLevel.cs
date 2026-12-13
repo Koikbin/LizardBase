@@ -22,7 +22,7 @@ using UnityEngine;
 public class HeronLevel : MonoBehaviour
 {
     // ABuffer = 觸發後天敵停在原地盯著玩家(緩衝)
-    public enum Phase { Idle, ABuffer, AApproach, ATarget, AWindow, BChase, Passed, Dead }
+    public enum Phase { Idle, ABuffer, AApproach, ATarget, AWindow, BChase, Passed, Dead, ARecoil }   // ARecoil 加在最後:成功防禦但還沒到開窗戶的次數,天敵退開一下再回來
 
     [Header("連結(留空 = 自動找)")]
     public HeronThreat heron;
@@ -139,6 +139,12 @@ public class HeronLevel : MonoBehaviour
     public bool blockDefendsLikeFill = true;
     [Tooltip("勾選 = 噴射在天敵關一直可以用:標靶時間過了、天敵追人時照樣可以噴,打中的數量累積到填滿就成功防禦;不勾 = 舊行為(只有標靶倒數時能噴)")]
     public bool shootThroughChase = true;
+    [Tooltip("要成功防禦幾次才開放爬進實驗室(窗戶倒數)。還沒到次數時,天敵退開 Return After Seconds 秒後馬上回來,再跑一次標靶流程")]
+    [Min(1)] public int defendsToOpenWindow = 2;
+    [Tooltip("還沒到開窗戶的次數時:成功防禦後天敵吃痛退開幾秒(真實)就回來")]
+    [Min(0f)] public float returnAfterSeconds = 4f;
+    [Tooltip("瞄準提示(第一次標靶的教學提示顯示時,不蓋掉它的字幕)。留空 = 自動找")]
+    public HeronAimHint aimHint;
 
     [Header("台詞")]
     [TextArea(1, 3)] public string warningLine = "小心，天敵來了！";
@@ -172,6 +178,9 @@ public class HeronLevel : MonoBehaviour
     public float WindowSecondsLeft => CurrentPhase == Phase.AWindow ? Mathf.Max(0f, phaseEndTime - Time.time) : 0f;
     // 噴射打中算不算數、標靶圓餅要不要顯示:標靶倒數中,或(Shoot Through Chase)天敵追人時
     public bool TargetActive => CurrentPhase == Phase.ATarget || (shootThroughChase && CurrentPhase == Phase.BChase);
+    public int DefendCount { get; private set; }   // 這次天敵關成功防禦了幾次
+    public int TargetRound => targetRounds;         // 第幾次標靶(進標靶段時 +1)
+    public bool DefendedPhase => CurrentPhase == Phase.AWindow || CurrentPhase == Phase.ARecoil;
     public bool InLevel => CurrentPhase != Phase.Idle && CurrentPhase != Phase.Passed && CurrentPhase != Phase.Dead;
     public bool ShowThreatArrow => CurrentPhase == Phase.BChase;
     public float EscapeDistance => chaseSpeed * escapeSeconds;
@@ -216,6 +225,7 @@ public class HeronLevel : MonoBehaviour
         if (font == null) font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
 #endif
         if (heron == null) heron = FindFirstObjectByType<HeronThreat>();
+        if (aimHint == null) aimHint = FindFirstObjectByType<HeronAimHint>();
         if (heron != null)
         {
             if (hitVolume == null) hitVolume = heron.GetComponent<AntHitVolume>();
@@ -314,6 +324,16 @@ public class HeronLevel : MonoBehaviour
                 }
                 break;
 
+            case Phase.ARecoil:
+                if (Time.time >= phaseEndTime)
+                {
+                    Log($"天敵吃痛 {returnAfterSeconds:F1} 秒結束,馬上回來(第 {DefendCount + 1} 次遭遇)");
+                    if (faceHeronOnAppear) FaceHeronAlways("天敵回來");
+                    Say(warningLine);
+                    EnterA();
+                }
+                break;
+
             case Phase.AWindow:
                 if (PlayerAtWindow(out string which)) { Pass(which); break; }
                 if (Time.time >= phaseEndTime)
@@ -366,6 +386,7 @@ public class HeronLevel : MonoBehaviour
         HideShootButton(true);
         Hp = maxHp;
         targetRounds = 0;
+        DefendCount = 0;
         EnterBuffer();
     }
 
@@ -446,7 +467,9 @@ public class HeronLevel : MonoBehaviour
     {
         LastDefendWasFill = why == "標靶填滿";
         bool fromChase = CurrentPhase == Phase.BChase;
-        SetPhase(Phase.AWindow);
+        DefendCount++;
+        bool openWindow = DefendCount >= defendsToOpenWindow;
+        SetPhase(openWindow ? Phase.AWindow : Phase.ARecoil);
         if (!shootThroughChase) SetShoot(false);
         CancelRamp();
         biteSlow = false;
@@ -455,9 +478,10 @@ public class HeronLevel : MonoBehaviour
         Hits = 0;
         Vector3 target = recoilTarget != null ? recoilTarget.position : heron.transform.position;
         heron.BeginRecoil(target);
-        phaseEndTime = Time.time + windowSeconds;
+        phaseEndTime = Time.time + (openWindow ? windowSeconds : returnAfterSeconds);
         if (!string.IsNullOrEmpty(line)) Say(line);
-        Log($"成功防禦({why}{(fromChase ? ",追人中" : "")})!天敵吃痛退開到 {target:F2},暫時不攻擊,窗戶倒數 {windowSeconds:F0} 秒");
+        if (openWindow) Log($"成功防禦({why}{(fromChase ? ",追人中" : "")},第 {DefendCount} 次)!天敵吃痛退開到 {target:F2},暫時不攻擊,窗戶倒數 {windowSeconds:F0} 秒");
+        else Log($"成功防禦({why}{(fromChase ? ",追人中" : "")},第 {DefendCount}/{defendsToOpenWindow} 次)!天敵吃痛退開到 {target:F2},{returnAfterSeconds:F1} 秒後回來");
     }
 
     void EnterB()
@@ -657,8 +681,9 @@ public class HeronLevel : MonoBehaviour
         rampDone = true;
         if (ramp == RampKind.A)
         {
-            Say(targetLine, Mathf.Max(lineSeconds, phaseEndTime - Time.time));
-            Log($"A 段:幾乎靜止(x{rampMin:F3}),提示「{targetLine}」,剩 {phaseEndTime - Time.time:F1} 秒");
+            bool intro = aimHint != null && aimHint.IntroShowing;
+            if (!intro) Say(targetLine, Mathf.Max(lineSeconds, phaseEndTime - Time.time));
+            Log($"A 段:幾乎靜止(x{rampMin:F3}),{(intro ? "教學提示顯示中,不換字幕" : $"提示「{targetLine}」")},剩 {phaseEndTime - Time.time:F1} 秒");
             FaceHeron("A 段幾乎靜止");
         }
         else if (ramp == RampKind.B)
