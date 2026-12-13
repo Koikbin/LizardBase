@@ -11069,7 +11069,7 @@ MonoBehaviour:
   ringWidthRatio: 0.07
   followSmoothing: 12
   driftFromDefendCount: 1
-  driftAmplitude: 0.5
+  driftAmplitude: 0
   driftCycleSeconds: 4
   filledColor: {r: 1, g: 1, b: 1, a: 0.7}
   emptyColor: {r: 1, g: 1, b: 1, a: 0.2}
@@ -50268,6 +50268,11 @@ MonoBehaviour:
   aSpeedUpAfterHits: 2
   aSpeedUpScale: 0.3
   aSpeedUpSeconds: 2
+  aPressDistance: 1.2
+  aPressSpeedMul: 2
+  strafeFromDefendCount: 1
+  strafeAmplitude: 0.5
+  strafeCycleSeconds: 4
   hitsToFill: 12
   firstTargetSeconds: 20
   laterTargetSeconds: 20
@@ -50302,9 +50307,12 @@ MonoBehaviour:
   blockDefendsLikeFill: 1
   shootThroughChase: 1
   defendsToOpenWindow: 2
-  returnAfterSeconds: 4
+  returnAfterSeconds: 10
+  returnMinSeconds: 3
+  returnNearLabDistance: 1.5
   nearRecoilBeforeWindow: 1
   nearRecoilSideDegrees: 35
+  blockTurnWhileAttacked: 1
   aimHint: {fileID: 0}
   warningLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01"
   targetLine: "\u5674\u5C04\u6B98\u9AB8\u5230\u6A19\u9776\u4E0A\uFF01"
