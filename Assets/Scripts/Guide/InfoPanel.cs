@@ -1,0 +1,212 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.Events;
+
+// 關卡說明面板(可重複使用):HUD 面板(上方動畫插圖)+ 下方中文說明 +「開始」按鈕。
+// 出現的那一刻擺到玩家眼前(只看頭的水平方向),之後固定在世界裡不動,不會跟著視線或身體晃。
+// 按「開始」→ 面板收起、發出 GuideEvents.Raise(Start Event),並呼叫 On Start。
+//
+// 怎麼叫出來:
+//   - Show On Start 打勾 = 場景開始(頭部追蹤穩定後)就出現
+//   - Show On Event 填事件名稱 = 收到這個 GuideEvents 事件時出現(例如引導步驟或選關按鈕發的)
+//   - 程式呼叫 Show()
+//
+// 物件結構(prefab):InfoPanel(這個元件,縮放 = 玩家縮放)→ Canvas(HUD 面板,World Space)。按鈕執行時自動建立。
+// 尺寸都用「實際公尺」,會乘上玩家縮放(rig 的縮放,含膨脹),所以蜥蜴大小的玩家看起來一樣大。
+public class InfoPanel : MonoBehaviour
+{
+    [Header("內容")]
+    [Tooltip("標題文字物件(面板左上角)")]
+    public TMP_Text titleText;
+    [Tooltip("標題。留空 = 保留 prefab 原本的標題")]
+    public string title = "";
+    [Tooltip("下方說明文字物件")]
+    public TMP_Text bodyText;
+    [Tooltip("下方說明。留空 = 保留 prefab 原本的說明")]
+    [TextArea(2, 6)] public string body = "";
+
+    [Header("開始按鈕")]
+    public string startLabel = "開始";
+    [Tooltip("按下開始時發出的事件。留空 = info_start")]
+    public string startEvent = "info_start";
+    public TMP_FontAsset font;
+    public Vector2 buttonSizeMeters = new Vector2(0.16f, 0.06f);
+    [Tooltip("按鈕離眼睛往前幾公尺。面板比較遠(手碰不到),按鈕要擺在伸手碰得到的地方")]
+    public float buttonForwardMeters = 0.45f;
+    [Tooltip("按鈕比眼睛低幾公尺(胸口高度)")]
+    public float buttonBelowEyeMeters = 0.3f;
+    [Tooltip("出現後幾秒才能按,避免伸手時誤觸")]
+    public float buttonDelaySeconds = 1.0f;
+    public UnityEvent onStart;
+
+    [Header("什麼時候出現")]
+    public bool showOnStart = false;
+    [Tooltip("收到這個事件時出現。留空 = 不用事件")]
+    public string showOnEvent = "";
+    [Tooltip("引導走到這一步時出現(從 1 開始算)。0 = 不用引導步驟。這一步的完成事件填 Start Event,按開始就進下一步")]
+    [Min(0)] public int showAtStepNumber = 0;
+    public GuideRunner runner;
+    [Tooltip("開始時要等頭部追蹤穩定幾秒才擺位置(頭還在原點時擺會放錯地方)")]
+    public float showOnStartDelay = 0.8f;
+
+    [Header("位置與大小(實際公尺)")]
+    [Tooltip("離眼睛多遠")]
+    public float distanceMeters = 0.85f;
+    [Tooltip("面板中心比眼睛高多少(負數 = 低)。放低一點,上方留給引導字幕")]
+    public float heightMeters = -0.12f;
+    [Tooltip("面板寬度")]
+    public float widthMeters = 0.7f;
+    [Tooltip("面板往上仰幾度(正數 = 下緣靠近玩家)")]
+    public float tiltDegrees = 5f;
+
+    [Header("玩家(留空 = 自動找 OVRCameraRig)")]
+    public OVRCameraRig rig;
+    public Transform head;
+
+    public bool IsShown { get; private set; }
+
+    RectTransform canvasRect;
+    GuidePokeButton button;
+    float pendingShowAt = -1f;
+
+    string StartEventName => string.IsNullOrWhiteSpace(startEvent) ? "info_start" : startEvent.Trim();
+
+    void Awake()
+    {
+        var canvas = GetComponentInChildren<Canvas>(true);
+        if (canvas != null) canvasRect = canvas.GetComponent<RectTransform>();
+        SetContentVisible(false);
+    }
+
+    void OnEnable() => GuideEvents.Raised += OnGuideEvent;
+    void OnDisable() => GuideEvents.Raised -= OnGuideEvent;
+
+    void Start()
+    {
+        if (showOnStart) pendingShowAt = Time.time + showOnStartDelay;
+    }
+
+    int lastStep = -1;
+
+    void Update()
+    {
+        if (showAtStepNumber > 0 && runner != null && runner.IsRunning && runner.StepIndex != lastStep)
+        {
+            lastStep = runner.StepIndex;
+            if (runner.StepIndex + 1 == showAtStepNumber) pendingShowAt = Time.time + 0.3f;
+            else if (IsShown) Hide();
+        }
+        if (pendingShowAt >= 0f && Time.time >= pendingShowAt && HeadReady())
+        {
+            pendingShowAt = -1f;
+            Show();
+        }
+    }
+
+    void OnGuideEvent(string ev)
+    {
+        if (!string.IsNullOrWhiteSpace(showOnEvent) && ev == showOnEvent.Trim() && !IsShown) Show();
+        else if (IsShown && ev == StartEventName) Press();
+    }
+
+    bool HeadReady()
+    {
+        ResolvePlayer();
+        if (head == null) return false;
+        // 追蹤還沒開始時頭在原點;最多等 2 秒(Editor 沒接頭盔時頭一直在原點)
+        return head.localPosition.sqrMagnitude > 0.0001f || Time.time > pendingShowAt + 2f;
+    }
+
+    void ResolvePlayer()
+    {
+        if (rig == null) rig = GuideRigUtil.FindRig();
+        if (head == null) head = GuideRigUtil.ResolveHead(null, rig);
+    }
+
+    float PlayerScale()
+    {
+        if (rig != null && rig.trackingSpace != null) return rig.trackingSpace.lossyScale.x;
+        return rig != null ? rig.transform.lossyScale.x : 1f;
+    }
+
+    // 擺到眼前並顯示。之後不會再移動,要換位置就再呼叫一次 Show()。
+    public void Show()
+    {
+        ResolvePlayer();
+        if (head == null) { Debug.LogWarning("[InfoPanel] 找不到頭(OVRCameraRig),面板不會出現。", this); return; }
+        if (!string.IsNullOrEmpty(title) && titleText != null) titleText.text = title;
+        if (!string.IsNullOrEmpty(body) && bodyText != null) bodyText.text = body;
+
+        float s = PlayerScale();
+        Vector3 fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+        if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up);
+        fwd.Normalize();
+
+        // 根物件:縮放 = 玩家縮放,底下的東西都用實際公尺
+        transform.SetParent(null, true);
+        transform.position = head.position + fwd * (distanceMeters * s) + Vector3.up * (heightMeters * s);
+        transform.rotation = Quaternion.LookRotation(fwd, Vector3.up) * Quaternion.Euler(-tiltDegrees, 0f, 0f);
+        transform.localScale = Vector3.one * s;
+
+        if (canvasRect != null)
+        {
+            float w = Mathf.Max(1f, canvasRect.rect.width);
+            float k = widthMeters / w;                  // 畫布 1 單位 = 幾公尺
+            canvasRect.localPosition = Vector3.zero;
+            canvasRect.localRotation = Quaternion.identity;
+            canvasRect.localScale = Vector3.one * k;
+        }
+
+        // 按鈕:伸手碰得到的胸口前方,面向眼睛
+        EnsureButton();
+        Vector3 buttonPos = head.position + fwd * (buttonForwardMeters * s) - Vector3.up * (buttonBelowEyeMeters * s);
+        Vector3 toButton = buttonPos - head.position;
+        button.transform.position = buttonPos;
+        button.transform.rotation = Quaternion.LookRotation(toButton, Vector3.up);
+
+        SetContentVisible(true);
+        button.gameObject.SetActive(false);
+        CancelInvoke(nameof(EnableButton));
+        Invoke(nameof(EnableButton), buttonDelaySeconds);
+        IsShown = true;
+    }
+
+    public void Hide()
+    {
+        CancelInvoke(nameof(EnableButton));
+        SetContentVisible(false);
+        if (button != null) button.gameObject.SetActive(false);
+        IsShown = false;
+    }
+
+    void EnableButton() { if (IsShown && button != null) button.gameObject.SetActive(true); }
+
+    void Press()
+    {
+        Hide();
+        onStart?.Invoke();
+    }
+
+    void EnsureButton()
+    {
+        if (button != null) return;
+        var go = new GameObject("開始按鈕");
+        go.SetActive(false);                       // 先設好欄位,啟用時 GuidePokeButton.Awake 才建外觀
+        go.transform.SetParent(transform, false);
+        button = go.AddComponent<GuidePokeButton>();
+        button.eventName = StartEventName;
+        button.label = startLabel;
+        button.font = font;
+        button.runner = null;
+        button.placement = GuidePokeButton.Placement.Manual;
+        button.sizeMeters = buttonSizeMeters;
+        button.touchRadiusMeters = Mathf.Min(buttonSizeMeters.x, buttonSizeMeters.y) * 0.9f;
+        button.rig = rig;
+        button.head = head;
+    }
+
+    void SetContentVisible(bool on)
+    {
+        if (canvasRect != null) canvasRect.gameObject.SetActive(on);
+    }
+}

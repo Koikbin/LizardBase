@@ -12,6 +12,8 @@ public class GuideSceneTransition : MonoBehaviour
     public GuideRunner runner;
     [Tooltip("下一個場景的路徑(要在 Build Settings 或打包清單裡)。空的 = 不換場景")]
     public string nextScenePath = "Assets/NOVA/太空/Scenes/場景1.0.unity";
+    [Tooltip("下一個場景要從哪個起點開始(LevelCheckpoints 的起點名稱,例如「火箭內」)。空的 = 場景預設起點")]
+    public string nextCheckpoint = "";
     [Tooltip("淡出完成後再保持全黑幾秒才開始載入")]
     [Min(0f)] public float holdBlackSeconds = 0.2f;
 
@@ -51,6 +53,7 @@ public class GuideSceneTransition : MonoBehaviour
             return;
         }
         started = true;   // 只換一次場景
+        if (!string.IsNullOrWhiteSpace(nextCheckpoint)) GameProgress.PendingCheckpoint = nextCheckpoint.Trim();
         StartCoroutine(FadeOutAndLoad(nextScenePath, holdBlackSeconds));
     }
 

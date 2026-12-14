@@ -10,6 +10,8 @@ using UnityEngine;
 public class TongueFood : MonoBehaviour, ITongueEdible
 {
     public static readonly List<TongueFood> All = new List<TongueFood>();
+    // 任何一顆被吃了一口(水珠一口就吃完)。參數 = 被吃的那顆。給關卡計數用(例如 MissionHub 森林關數水珠)
+    public static event System.Action<TongueFood> AnyEaten;
 
     [Header("資源")]
     public ResourceKind kind = ResourceKind.Water;
@@ -257,6 +259,7 @@ public class TongueFood : MonoBehaviour, ITongueEdible
         holder = null;
         bitesLeft--;
         LizardResources.Add(kind, amountPerBite, where);
+        AnyEaten?.Invoke(this);
         if (swallowWhole && bitesLeft > 0) return;   // 大水珠還沒喝完:已經縮小了,留在原地
 
         if (swallowWhole && !shrinkInPlace)
