@@ -29,5 +29,9 @@ public static class MicTestBootstrap
             new GameObject("BlowMicDetector (MicTestBootstrap)").AddComponent<BlowMicDetector>();
             Debug.Log("[MicTestBootstrap] 已建立 BlowMicDetector");
         }
+
+        // 舌頭動畫（只用來看偵測效果，不會黏東西）
+        if (Object.FindAnyObjectByType<MicTestTongueViz>() == null)
+            new GameObject("MicTestTongueViz (MicTestBootstrap)").AddComponent<MicTestTongueViz>();
     }
 }

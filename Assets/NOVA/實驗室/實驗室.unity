@@ -12079,7 +12079,7 @@ MonoBehaviour:
   absThresholdDb: -55
   marginDb: 15
   ratioDb: 0
-  tonalThresholdDb: 28
+  tonalThresholdDb: 25
   tonalWindowSeconds: 0.15
   onsetSeconds: 0.1
   releaseSeconds: 0.3
