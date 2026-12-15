@@ -550,7 +550,9 @@ public class HeronLevel : MonoBehaviour
                 : heron != null && heron.CurrentState == HeronThreat.State.Attack && !heron.PainShaking;
             bool freeze = freezeWhenAttacked && InLevel && heron != null && (attackFreeze || CounterRunning);
             string why = !freeze ? null : Stunned ? "被天敵攻擊,暫時動不了" : "天敵要啄,嚇呆了";
-            if (why != loco.MoveBlockedBy)
+            // 只收自己設的「不能移動」;別的系統設的(例如關卡說明面板顯示中)不要清掉
+            bool othersLock = loco.MoveBlockedBy != null && loco.MoveBlockedBy != "被天敵攻擊,暫時動不了" && loco.MoveBlockedBy != "天敵要啄,嚇呆了";
+            if (why != loco.MoveBlockedBy && !(why == null && othersLock))
             {
                 if (why != null && !Stunned && freezeLine.Length > 0 && Time.time >= nextFreezeLineAt) { Say(freezeLine, 2f); nextFreezeLineAt = Time.time + 6f; }
                 Log(why != null ? $"玩家不能移動({why})" : "玩家可以移動了");

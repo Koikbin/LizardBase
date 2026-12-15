@@ -45,7 +45,7 @@ public class GuidePokeButton : MonoBehaviour
     [Tooltip("左右偏移(公尺),正數往右")]
     public float sideMeters = 0f;
     [Tooltip("按鈕不會埋進地裡:下緣至少離地面幾公尺(實際公尺)")]
-    public float groundClearanceMeters = 0.03f;
+    public float groundClearanceMeters = 0.05f;
     [Tooltip("前面有牆時,按鈕擺在牆前面幾公尺(實際公尺)")]
     public float wallMarginMeters = 0.06f;
     [Tooltip("頭離按鈕出現時的位置超過幾公尺,或身體轉超過 Recenter Angle,就重新擺位置")]
@@ -345,7 +345,7 @@ public class GuidePokeButton : MonoBehaviour
         }
         Vector3 w = space != null ? space.TransformPoint(pos) : pos;
         float clearance = (sizeMeters.y * 0.5f + groundClearanceMeters) * s;
-        Vector3 lifted = GuideRigUtil.KeepAboveGround(w, h.position.y, clearance);
+        Vector3 lifted = GuideRigUtil.KeepAboveGround(w, h.position.y, clearance, (sizeMeters.x * 0.5f + 0.02f) * s);
         if (lifted.y != w.y) pos = space != null ? space.InverseTransformPoint(lifted) : lifted;
         return pos;
     }

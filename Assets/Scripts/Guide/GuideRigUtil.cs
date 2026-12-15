@@ -86,12 +86,25 @@ public static class GuideRigUtil
         return best < float.MaxValue;
     }
 
-    // 把世界座標的點往上抬,讓它離下方地面至少 clearance(世界公尺)。從 eyeY 高度往下找地面
-    public static Vector3 KeepAboveGround(Vector3 point, float eyeY, float clearance)
+    // 把世界座標的點往上抬,讓它離下方地面至少 clearance(世界公尺)。從 eyeY 高度往下找地面。
+    // radius > 0 = 地面凹凸不平:在點周圍一圈(半徑 radius)多取幾個點,取最高的地面
+    public static Vector3 KeepAboveGround(Vector3 point, float eyeY, float clearance, float radius = 0f)
     {
         float fromY = Mathf.Max(point.y, eyeY) + 0.01f;
-        if (GroundHeight(point, fromY, fromY - point.y + clearance + 1f, out float gy) && point.y < gy + clearance)
-            point.y = gy + clearance;
+        float search = fromY - point.y + clearance + 1f;
+        float top = float.MinValue;
+        int n = radius > 0f ? 9 : 1;
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 q = point;
+            if (i > 0)
+            {
+                float a = (i - 1) * Mathf.PI * 0.25f;
+                q += new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius;
+            }
+            if (GroundHeight(q, fromY, search, out float gy) && gy > top) top = gy;
+        }
+        if (top > float.MinValue && point.y < top + clearance) point.y = top + clearance;
         return point;
     }
 

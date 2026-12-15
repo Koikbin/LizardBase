@@ -62,6 +62,9 @@ public class InfoPanel : MonoBehaviour
     public float minDistanceMeters = 0.3f;
     [Tooltip("面板下方還有多少畫布單位(說明欄掛在面板下面),檢查埋進地裡時要算進去")]
     public float belowPanelUnits = 280f;
+    [Tooltip("打勾 = 面板跟著目光:頭轉超過 Follow Angle 度,面板才平滑轉到頭前方(位置也跟著頭)。不打勾 = 出現後固定在世界裡")]
+    public bool followHead = true;
+    [Range(1f, 90f)] public float followAngleDegrees = 20f;
     [Tooltip("面板往上仰幾度(正數 = 下緣靠近玩家)")]
     public float tiltDegrees = 5f;
 
@@ -88,6 +91,11 @@ public class InfoPanel : MonoBehaviour
     }
 
     void OnEnable() => GuideEvents.Raised += OnGuideEvent;
+    void OnDestroy()
+    {
+        if (button != null) Destroy(button.gameObject);
+    }
+
     void OnDisable()
     {
         GuideEvents.Raised -= OnGuideEvent;
@@ -150,10 +158,52 @@ public class InfoPanel : MonoBehaviour
         if (!string.IsNullOrEmpty(title) && titleText != null) titleText.text = title;
         if (!string.IsNullOrEmpty(body) && bodyText != null) bodyText.text = body;
 
+        currentYaw = targetYaw = HeadYaw();
+        yawVelocity = 0f;
+        following = false;
+        EnsureButton();
+        Place(true);
+
+        SetContentVisible(true);
+        button.gameObject.SetActive(false);
+        CancelInvoke(nameof(EnableButton));
+        Invoke(nameof(EnableButton), buttonDelaySeconds);
+        IsShown = true;
+        SetMovementLock(true);
+    }
+
+    float currentYaw, targetYaw, yawVelocity, buttonYaw;
+    bool following;
+
+    float HeadYaw()
+    {
+        Vector3 f = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+        if (f.sqrMagnitude < 1e-6f) f = Vector3.ProjectOnPlane(head.up, Vector3.up);
+        return f.sqrMagnitude < 1e-6f ? currentYaw : Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+    }
+
+    // 跟著目光:頭轉超過 Follow Angle 度,面板(和按鈕)才平滑轉到頭前方;位置跟著頭
+    void LateUpdate()
+    {
+        if (!IsShown || !followHead || head == null) return;
+        float hy = HeadYaw();
+        float diff = Mathf.Abs(Mathf.DeltaAngle(currentYaw, hy));
+        if (!following && diff > followAngleDegrees) following = true;
+        if (following)
+        {
+            targetYaw = hy;
+            if (diff < 2f) following = false;
+        }
+        currentYaw = Mathf.SmoothDampAngle(currentYaw, targetYaw, ref yawVelocity, 0.35f);
+        // 按鈕只在面板轉向時跟著移(手伸過去碰時頭會動,按鈕不要跟著晃)
+        Place(Mathf.Abs(Mathf.DeltaAngle(buttonYaw, currentYaw)) > 1f);
+    }
+
+    // 依 currentYaw 把面板擺到頭前方;placeButton = 按鈕也重擺
+    void Place(bool placeButton)
+    {
         float s = PlayerScale();
-        Vector3 fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up);
-        if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up);
-        fwd.Normalize();
+        Vector3 fwd = Quaternion.Euler(0f, currentYaw, 0f) * Vector3.forward;
 
         // 前面有牆:拉近到牆前,整塊等比例縮小(看起來一樣大)
         float clear = GuideRigUtil.ClearDistance(head.position, fwd, (distanceMeters + wallMarginMeters) * s) / s;
@@ -161,7 +211,7 @@ public class InfoPanel : MonoBehaviour
         float f = dist / distanceMeters;
 
         // 根物件:縮放 = 玩家縮放,底下的東西都用實際公尺
-        transform.SetParent(null, true);
+        if (transform.parent != null) transform.SetParent(null, true);
         transform.position = head.position + fwd * (dist * s) + Vector3.up * (heightMeters * f * s);
         transform.rotation = Quaternion.LookRotation(fwd, Vector3.up) * Quaternion.Euler(-tiltDegrees, 0f, 0f);
         transform.localScale = Vector3.one * (s * f);
@@ -174,33 +224,23 @@ public class InfoPanel : MonoBehaviour
             canvasRect.localPosition = Vector3.zero;
             canvasRect.localRotation = Quaternion.identity;
             canvasRect.localScale = Vector3.one * k;
-        }
 
-        // 下緣(含下方說明欄)不要埋進地裡:玩家趴在地上、前面是上坡時往上抬
-        if (canvasRect != null)
-        {
+            // 下緣(含下方說明欄)不要埋進地裡:玩家趴在地上、前面是上坡時往上抬
             float below = (canvasRect.rect.height * 0.5f + belowPanelUnits) * k * s * f;
             Vector3 bottom = transform.position - transform.up * below;
-            Vector3 lifted = GuideRigUtil.KeepAboveGround(bottom, head.position.y, 0.02f * s);
+            Vector3 lifted = GuideRigUtil.KeepAboveGround(bottom, head.position.y, 0.02f * s, widthMeters * 0.4f * s * f);
             transform.position += Vector3.up * (lifted.y - bottom.y);
         }
 
-        // 按鈕:伸手碰得到的胸口前方,面向眼睛(按鈕自己會避開地面)
-        EnsureButton();
+        if (!placeButton || button == null) return;
+        // 按鈕:伸手碰得到的胸口前方,面向眼睛,不埋進地裡(按鈕不掛在面板底下,面板移動時不會跟著晃)
+        buttonYaw = currentYaw;
         float bf = Mathf.Min(buttonForwardMeters, Mathf.Max(0.15f, clear - wallMarginMeters));
         Vector3 buttonPos = head.position + fwd * (bf * s) - Vector3.up * (buttonBelowEyeMeters * s);
-        buttonPos = GuideRigUtil.KeepAboveGround(buttonPos, head.position.y, (buttonSizeMeters.y * 0.5f + 0.03f) * s);
-        Vector3 toButton = buttonPos - head.position;
+        buttonPos = GuideRigUtil.KeepAboveGround(buttonPos, head.position.y, (buttonSizeMeters.y * 0.5f + 0.05f) * s, (buttonSizeMeters.x * 0.5f + 0.02f) * s);
         button.transform.position = buttonPos;
-        button.transform.localScale = Vector3.one / f;   // 面板縮小時按鈕維持原本大小
-        button.transform.rotation = Quaternion.LookRotation(toButton, Vector3.up);
-
-        SetContentVisible(true);
-        button.gameObject.SetActive(false);
-        CancelInvoke(nameof(EnableButton));
-        Invoke(nameof(EnableButton), buttonDelaySeconds);
-        IsShown = true;
-        SetMovementLock(true);
+        button.transform.localScale = Vector3.one * s;
+        button.transform.rotation = Quaternion.LookRotation(buttonPos - head.position, Vector3.up);
     }
 
     const string LockReason = "說明面板顯示中";
@@ -237,7 +277,6 @@ public class InfoPanel : MonoBehaviour
         if (button != null) return;
         var go = new GameObject("開始按鈕");
         go.SetActive(false);                       // 先設好欄位,啟用時 GuidePokeButton.Awake 才建外觀
-        go.transform.SetParent(transform, false);
         button = go.AddComponent<GuidePokeButton>();
         button.eventName = StartEventName;
         button.label = startLabel;

@@ -91,6 +91,8 @@ public class MissionHub : MonoBehaviour
     public string labScenePath = "Assets/NOVA/實驗室/實驗室.unity";
 
     [Header("選單按鈕排列(實際公尺)")]
+    [Tooltip("任務按鈕比眼睛低幾公尺(實際公尺)。玩家趴在地上,太低會埋進地裡")]
+    public float menuButtonBelowEyeMeters = 0.15f;
     public float buttonSpacingMeters = 0.17f;
 
     [Header("傳送")]
@@ -215,6 +217,7 @@ public class MissionHub : MonoBehaviour
             b.label = open[i].displayName;
             b.SetLabel(open[i].displayName);
             b.sideMeters = x0 + i * buttonSpacingMeters;
+            b.belowEyeMeters = menuButtonBelowEyeMeters;
             b.gameObject.SetActive(true);
         }
         Log("跳出任務選單:" + string.Join("、", open.ConvertAll(l => l.displayName)));
@@ -244,6 +247,9 @@ public class MissionHub : MonoBehaviour
     {
         busy = true;
         Log($"選了「{l.displayName}」");
+        // 先離開上一關(那一關的傳送門收起來)、傳送到這一關的起點,再在起點看訓練面板
+        if (active != null && active.portal != null) active.portal.SetActive(false);
+        if (l.start != null) yield return Teleport(l.start);
         if (l.panels != null)
         {
             foreach (var p in l.panels)
@@ -255,9 +261,6 @@ public class MissionHub : MonoBehaviour
                 while (p.IsShown) yield return null;
             }
         }
-        // 離開上一關:那一關的傳送門收起來
-        if (active != null && active.portal != null) active.portal.SetActive(false);
-        if (l.start != null) yield return Teleport(l.start);
         busy = false;
         BeginLevel(l);
     }
