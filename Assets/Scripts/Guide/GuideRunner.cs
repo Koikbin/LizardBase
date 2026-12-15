@@ -311,6 +311,7 @@ public class GuideRunner : MonoBehaviour
     // ---------- 額外的操作說明(例如場景1 沒校準地面時提醒按右手 B) ----------
 
     string extraInstruction = string.Empty;
+    public string ExtraInstruction => extraInstruction;
 
     // 每一步的操作說明下面再多顯示一行;空字串 = 拿掉
     public void SetExtraInstruction(string text)

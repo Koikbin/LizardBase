@@ -12,6 +12,26 @@ public class GuideCrawlRelay : MonoBehaviour
     [Tooltip("要爬多遠才算完成(實際公尺。玩家 0.25 倍大時,實際 1 公尺 = 世界 0.25)")]
     [Min(0.1f)] public float crawlMeters = 1.5f;
     public string eventName = "crawled";
+    [Tooltip("打勾 = 引導還沒走到爬行練習這一步之前,玩家不能爬也不能跳(只能轉頭看)。走到這一步才放開")]
+    public bool lockMovementBeforeStep = true;
+
+    const string LockReason = "訓練基地:還沒到爬行練習";
+    LizardLocomotion locomotion;
+
+    void UpdateLock()
+    {
+        if (!lockMovementBeforeStep) return;
+        if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
+        if (locomotion == null) return;
+        bool before = runner != null && runner.IsRunning && runner.StepIndex + 1 < stepNumber;
+        if (before && locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = LockReason;
+        else if (!before && locomotion.MoveBlockedBy == LockReason) locomotion.MoveBlockedBy = null;
+    }
+
+    void OnDisable()
+    {
+        if (locomotion != null && locomotion.MoveBlockedBy == LockReason) locomotion.MoveBlockedBy = null;
+    }
 
     bool active;
     bool done;
@@ -20,6 +40,7 @@ public class GuideCrawlRelay : MonoBehaviour
 
     void Update()
     {
+        UpdateLock();
         bool inStep = runner != null && runner.IsRunning && runner.StepIndex + 1 == stepNumber && runner.IsLastPage && !runner.IsShowingCompleteLine;
         if (inStep != active)
         {

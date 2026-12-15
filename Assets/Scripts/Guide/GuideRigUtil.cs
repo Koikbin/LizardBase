@@ -47,6 +47,54 @@ public static class GuideRigUtil
         return f.sqrMagnitude < 1e-6f ? 0f : Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
     }
 
+    // ---------- 避開地面和牆(面板、按鈕不要埋進地裡或牆裡)----------
+
+    static Transform playerRoot;
+
+    static bool IsPlayer(Collider c)
+    {
+        if (playerRoot == null)
+        {
+            var loco = Object.FindFirstObjectByType<LizardLocomotion>();
+            if (loco != null) playerRoot = loco.transform.root;
+        }
+        var rig = FindRig();
+        Transform t = c.transform;
+        return (playerRoot != null && t.IsChildOf(playerRoot)) || (rig != null && t.IsChildOf(rig.transform.root));
+    }
+
+    // 從 from 往 dir 看,最近的牆/地(不含玩家自己、不含 Trigger)多遠;沒擋到 = maxDistance
+    public static float ClearDistance(Vector3 from, Vector3 dir, float maxDistance)
+    {
+        if (dir.sqrMagnitude < 1e-8f || maxDistance <= 0f) return maxDistance;
+        float best = maxDistance;
+        var hits = Physics.RaycastAll(from, dir.normalized, maxDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        foreach (var h in hits)
+            if (h.distance < best && !IsPlayer(h.collider)) best = h.distance;
+        return best;
+    }
+
+    // 從 (point.x, fromY, point.z) 往下找地面高度;找不到 = false
+    public static bool GroundHeight(Vector3 point, float fromY, float searchDown, out float groundY)
+    {
+        groundY = 0f;
+        Vector3 start = new Vector3(point.x, fromY, point.z);
+        float best = float.MaxValue;
+        var hits = Physics.RaycastAll(start, Vector3.down, searchDown, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        foreach (var h in hits)
+            if (h.distance < best && !IsPlayer(h.collider)) { best = h.distance; groundY = h.point.y; }
+        return best < float.MaxValue;
+    }
+
+    // 把世界座標的點往上抬,讓它離下方地面至少 clearance(世界公尺)。從 eyeY 高度往下找地面
+    public static Vector3 KeepAboveGround(Vector3 point, float eyeY, float clearance)
+    {
+        float fromY = Mathf.Max(point.y, eyeY) + 0.01f;
+        if (GroundHeight(point, fromY, fromY - point.y + clearance + 1f, out float gy) && point.y < gy + clearance)
+            point.y = gy + clearance;
+        return point;
+    }
+
     public static Vector3 ToLocal(Transform space, Vector3 world) => space != null ? space.InverseTransformPoint(world) : world;
 
     public static void WarnIfNonUniform(Transform space, Object context, string who)

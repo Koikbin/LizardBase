@@ -6074,7 +6074,7 @@ MonoBehaviour:
   locomotion: {fileID: 0}
   velocitySmoothSeconds: 0.05
   requestHighBodyFidelity: 1
-  showDebugPanel: 1
+  showDebugPanel: 0
   debugFont: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
   debugPanelOffset: {x: -0.12, y: -0.05, z: 0.55}
   debugFontSize: 0.12

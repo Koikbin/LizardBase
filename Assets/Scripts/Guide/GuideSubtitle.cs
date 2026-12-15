@@ -9,7 +9,8 @@ using UnityEngine.UI;
 //   也可以改指定場景裡已有的面板(Panel Instance),優先使用。兩個都沒有 → 自己做一塊半透明底板。
 // - 面板掛在 TrackingSpace 底下,位置和大小都用「實際公尺」計算,
 //   TrackingSpace 的縮放(rig 縮放,實驗室是 0.25)會自動乘上去,不寫死。
-// - 跟隨:頭轉超過 Follow Angle 度,面板才平滑轉到頭前方;只跟水平方向,高度跟眼睛,再往上偏 Pitch Offset 度。
+// - 位置:預設出現時擺在眼前後固定不動(不跟頭晃);換新台詞時面板不在視線內才重新擺。
+//   Follow Head 打勾 = 舊做法:頭轉超過 Follow Angle 度,面板才平滑轉到頭前方。高度跟眼睛,再往上偏 Pitch Offset 度。
 // - 台詞用 Assets/Fonts/NotoSansTC SDF.asset,開始時預先載入整份台詞的字並回報缺字。
 // - 不改 Render Mode、不用 Overlay shader、不用 OVROverlayCanvas、不改 Layer 設定。
 public class GuideSubtitle : MonoBehaviour
@@ -55,7 +56,19 @@ public class GuideSubtitle : MonoBehaviour
     [Tooltip("上下角度偏移(度),正數往上")]
     [Range(-45f, 45f)] public float pitchOffsetDegrees = 10f;
 
+    [Header("避開牆壁")]
+    [Tooltip("面板和眼睛中間有牆時,拉近到牆前、等比例縮小,不會穿進牆裡")]
+    public bool avoidWalls = true;
+    [Tooltip("離牆幾公尺(實際公尺)")]
+    public float wallMarginMeters = 0.1f;
+    [Tooltip("最近離眼睛幾公尺")]
+    public float minDistanceMeters = 0.35f;
+
     [Header("跟隨")]
+    [Tooltip("不打勾(預設)= 面板出現時擺在眼前,之後固定不動,頭轉來轉去不會晃;換一句新台詞時,如果面板已經不在視線範圍內(超過 Replace Angle)才重新擺到眼前。\n打勾 = 舊做法:頭轉超過 Follow Angle 就平滑跟上")]
+    public bool followHead = false;
+    [Tooltip("固定模式:換新台詞時,頭和面板的水平角度差超過幾度才重新擺到眼前")]
+    [Range(5f, 120f)] public float replaceAngleDegrees = 40f;
     [Tooltip("頭和面板的水平角度差超過幾度,面板才開始跟上")]
     [Range(1f, 90f)] public float followAngleDegrees = 20f;
     [Tooltip("跟上時角度差小於幾度就停下來")]
@@ -85,6 +98,8 @@ public class GuideSubtitle : MonoBehaviour
     public Color hintColor = new Color(1f, 0.85f, 0.3f, 1f);
     [Tooltip("操作說明的字級(相對台詞)")]
     [Range(0.4f, 1.2f)] public float instructionScale = 0.8f;
+    [Tooltip("面板底色的不透明度(0~1)。原本的 HUD 面板只有 0.23,後面的場景會透出來干擾閱讀")]
+    [Range(0f, 1f)] public float backgroundAlpha = 0.92f;
     [Tooltip("沒指定面板時,自建底板的顏色")]
     public Color fallbackBackground = new Color(0f, 0.18f, 0.27f, 0.6f);
 
@@ -119,6 +134,9 @@ public class GuideSubtitle : MonoBehaviour
     Vector3 anchorPos, anchorVelocity;
     bool warnedNoSpace;
     RectTransform progressRoot, progressFill;
+    string lastMain;
+    float currentDist;
+    bool checkReplace;
 
     void Reset()
     {
@@ -200,6 +218,9 @@ public class GuideSubtitle : MonoBehaviour
             var c = panelRoot.Find(contentChildName);
             if (c != null) content = c;
         }
+
+        var bgImage = content.GetComponent<Image>();
+        if (bgImage != null) { var c = bgImage.color; c.a = Mathf.Max(c.a, backgroundAlpha); bgImage.color = c; }
 
         if (hideOriginalContent && originalContentNames != null)
         {
@@ -324,7 +345,9 @@ public class GuideSubtitle : MonoBehaviour
         }
         if (!string.IsNullOrEmpty(instr)) AppendColored(sb, instr, instructionColor, instructionScale);
 
-        text.text = sb.ToString();
+        string newText = sb.ToString();
+        if (newText != text.text && !string.IsNullOrEmpty(main) && main != lastMain) { lastMain = main; checkReplace = true; }
+        text.text = newText;
         SetVisible(!Suppressed && runner.IsRunning && (!hideWhenEmpty || sb.Length > 0));
     }
 
@@ -389,6 +412,13 @@ public class GuideSubtitle : MonoBehaviour
             anchorPos = headPos;
             anchorVelocity = Vector3.zero;
         }
+        else if (!followHead)
+        {
+            // 固定模式:不跟頭轉、不跟頭平移。只有換新台詞且面板不在視線內,或頭離太遠(傳送、重設視角)才重新擺
+            float diff = Mathf.Abs(Mathf.DeltaAngle(currentYaw, headYaw));
+            if (checkReplace && diff > replaceAngleDegrees) currentYaw = headYaw;
+            if ((headPos - anchorPos).magnitude > snapDistanceMeters) { anchorPos = headPos; currentYaw = headYaw; }
+        }
         else
         {
             float diff = Mathf.Abs(Mathf.DeltaAngle(currentYaw, headYaw));
@@ -404,8 +434,23 @@ public class GuideSubtitle : MonoBehaviour
             else anchorPos = Vector3.SmoothDamp(anchorPos, headPos, ref anchorVelocity, positionSmoothTime, Mathf.Infinity, dt);
         }
 
+        checkReplace = false;
         Quaternion rot = Quaternion.Euler(-pitchOffsetDegrees, currentYaw, 0f);
-        panelRoot.localPosition = anchorPos + rot * Vector3.forward * distanceMeters;
+        // 前面有牆:拉近到牆前、等比例縮小(看起來一樣大),離開牆邊再慢慢回到原本距離
+        float wantDist = distanceMeters;
+        if (avoidWalls && space != null)
+        {
+            float s = Mathf.Max(1e-4f, space.lossyScale.x);
+            Vector3 dirW = space.TransformDirection(rot * Vector3.forward);
+            Vector3 fromW = space.TransformPoint(anchorPos);
+            float clear = GuideRigUtil.ClearDistance(fromW, dirW, (distanceMeters + wallMarginMeters) * s) / s;
+            wantDist = Mathf.Clamp(clear - wallMarginMeters, minDistanceMeters, distanceMeters);
+        }
+        // 變近要馬上(不然會先穿進牆),變遠慢慢來
+        currentDist = currentDist <= 0f || wantDist < currentDist ? wantDist : Mathf.MoveTowards(currentDist, wantDist, dt * 0.8f);
+        float f = currentDist / distanceMeters;
+        panelRoot.localScale = Vector3.one * (panelWidthMeters / unitsWide * f);
+        panelRoot.localPosition = anchorPos + rot * Vector3.forward * currentDist;
         panelRoot.localRotation = rot;   // Canvas 的正面朝 -Z,所以 +Z 朝外 = 面向玩家
     }
 }

@@ -44,6 +44,10 @@ public class GuidePokeButton : MonoBehaviour
     public float belowEyeMeters = 0.3f;
     [Tooltip("左右偏移(公尺),正數往右")]
     public float sideMeters = 0f;
+    [Tooltip("按鈕不會埋進地裡:下緣至少離地面幾公尺(實際公尺)")]
+    public float groundClearanceMeters = 0.03f;
+    [Tooltip("前面有牆時,按鈕擺在牆前面幾公尺(實際公尺)")]
+    public float wallMarginMeters = 0.06f;
     [Tooltip("頭離按鈕出現時的位置超過幾公尺,或身體轉超過 Recenter Angle,就重新擺位置")]
     public float recenterDistanceMeters = 0.35f;
     public float recenterAngleDegrees = 45f;
@@ -80,6 +84,22 @@ public class GuidePokeButton : MonoBehaviour
     [Tooltip("按下效果持續幾秒")]
     public float pressedFeedbackSeconds = 0.25f;
 
+    [Header("新手提示")]
+    [Tooltip("按鈕上方顯示上下跳動的「伸手碰這裡 ▼」,按鈕一閃一閃。玩家總共按過 Hint Until Presses 次按鈕後就不再顯示(整個 App 共用)")]
+    public bool showTouchHint = true;
+    public string touchHintText = "伸手碰這裡";
+    [Min(0)] public int hintUntilPresses = 2;
+    [Tooltip("大於 0 = 不看全部按鈕的次數,改成這顆按鈕自己被按過幾次以前都顯示提示(例如每關的說明面板「開始」各提醒一次)")]
+    [Min(0)] public int hintUntilOwnPresses = 0;
+    public Color touchHintColor = new Color(1f, 0.85f, 0.3f, 1f);
+    [Tooltip("有指定 Runner 時,新手提示期間在字幕下方多顯示這一行(字幕在上面,玩家不一定會低頭看到按鈕)。留空 = 不顯示")]
+    public string touchHintInstruction = "低頭看胸前的按鈕　伸手碰一下";
+
+    // 這次開 App 以來,所有按鈕總共被按了幾次(超過就不再顯示新手提示)
+    public static int TotalPresses { get; private set; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPresses() => TotalPresses = 0;
+
     [Header("震動")]
     [Range(0f, 1f)] public float hapticAmplitude = 0.6f;
     public float hapticSeconds = 0.08f;
@@ -105,6 +125,8 @@ public class GuidePokeButton : MonoBehaviour
     RectTransform faceRect;     // 會往裡陷的部分
     Image face;
     TextMeshProUGUI labelText;
+    RectTransform hintRect;
+    TextMeshProUGUI hintText;
     bool shown;
     float showAllowedAt = -1f;
     int lastStepIndex = -2;
@@ -182,6 +204,25 @@ public class GuidePokeButton : MonoBehaviour
         labelText.fontSizeMax = sizeMeters.y * MillimetersPerMeter * 0.55f;
         labelText.textWrappingMode = TextWrappingModes.NoWrap;
         labelText.raycastTarget = false;
+
+        // 新手提示:按鈕上方「伸手碰這裡 ▼」
+        var hintGo = new GameObject("新手提示", typeof(RectTransform));
+        hintGo.layer = 5;
+        hintRect = (RectTransform)hintGo.transform;
+        hintRect.SetParent(visualRoot, false);
+        hintRect.anchorMin = hintRect.anchorMax = new Vector2(0.5f, 1f);
+        hintRect.pivot = new Vector2(0.5f, 0f);
+        hintRect.sizeDelta = new Vector2(Mathf.Max(sizeMeters.x, 0.16f) * MillimetersPerMeter, 70f);
+        hintText = hintGo.AddComponent<TextMeshProUGUI>();
+        if (font != null) hintText.font = font;
+        hintText.text = touchHintText + "\n▼";
+        hintText.color = touchHintColor;
+        hintText.alignment = TextAlignmentOptions.Bottom;
+        hintText.fontSize = 24f;
+        hintText.lineSpacing = -20f;
+        hintText.fontStyle = FontStyles.Bold;
+        hintText.textWrappingMode = TextWrappingModes.NoWrap;
+        hintText.raycastTarget = false;
     }
 
     void SetShown(bool v)
@@ -199,6 +240,7 @@ public class GuidePokeButton : MonoBehaviour
     void Update()
     {
         UpdateVisibility();
+        UpdateHintInstruction();
         if (!shown) return;
 
         if (rig == null) rig = GuideRigUtil.FindRig();
@@ -209,6 +251,28 @@ public class GuidePokeButton : MonoBehaviour
 
         UpdateTouch(space);
         UpdateFeedback();
+    }
+
+    bool ownsInstruction;
+
+    int ownPresses;
+    bool HintActive => showTouchHint && (hintUntilOwnPresses > 0 ? ownPresses < hintUntilOwnPresses : TotalPresses < hintUntilPresses);
+
+    // 新手提示期間,在字幕下方說明按鈕在哪(只在字幕下方沒有別的額外說明時才放,收的時候只收自己放的)
+    void UpdateHintInstruction()
+    {
+        if (runner == null || string.IsNullOrEmpty(touchHintInstruction)) return;
+        bool want = shown && HintActive && runner.IsRunning;
+        if (want && !ownsInstruction && string.IsNullOrEmpty(runner.ExtraInstruction))
+        {
+            runner.SetExtraInstruction(touchHintInstruction);
+            ownsInstruction = true;
+        }
+        else if (!want && ownsInstruction)
+        {
+            if (runner.ExtraInstruction == touchHintInstruction) runner.SetExtraInstruction("");
+            ownsInstruction = false;
+        }
     }
 
     void UpdateVisibility()
@@ -258,11 +322,32 @@ public class GuidePokeButton : MonoBehaviour
 
         Quaternion yawRot = Quaternion.Euler(0f, placedYaw, 0f);
         Vector3 pos = headPos + yawRot * new Vector3(sideMeters, 0f, forwardMeters) + Vector3.down * belowEyeMeters;
+        pos = AvoidWorld(space, h, headPos, pos);
         transform.localPosition = pos;
         // 面向頭:按鈕正面(-Z)朝眼睛,會往上斜
         Vector3 toButton = pos - headPos;
         transform.localRotation = toButton.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(toButton, Vector3.up) : yawRot;
         transform.localScale = Vector3.one;
+    }
+
+    // 前面有牆 → 拉近到牆前;下面是地(玩家趴在地上、前方是上坡)→ 往上抬。pos、headPos 是 TrackingSpace 本地(實際公尺)
+    Vector3 AvoidWorld(Transform space, Transform h, Vector3 headPos, Vector3 pos)
+    {
+        float s = Scale(space);
+        Vector3 toBtn = pos - headPos;
+        Vector3 flat = new Vector3(toBtn.x, 0f, toBtn.z);
+        if (space != null && flat.sqrMagnitude > 1e-6f)
+        {
+            Vector3 dirW = space.TransformDirection(flat.normalized);
+            float clear = GuideRigUtil.ClearDistance(h.position, dirW, (flat.magnitude + wallMarginMeters) * s) / s;
+            float allowed = Mathf.Max(0.15f, clear - wallMarginMeters);
+            if (allowed < flat.magnitude) pos = headPos + flat.normalized * allowed + Vector3.up * toBtn.y;
+        }
+        Vector3 w = space != null ? space.TransformPoint(pos) : pos;
+        float clearance = (sizeMeters.y * 0.5f + groundClearanceMeters) * s;
+        Vector3 lifted = GuideRigUtil.KeepAboveGround(w, h.position.y, clearance);
+        if (lifted.y != w.y) pos = space != null ? space.InverseTransformPoint(lifted) : lifted;
+        return pos;
     }
 
     void UpdateTouch(Transform space)
@@ -349,6 +434,8 @@ public class GuidePokeButton : MonoBehaviour
         armed = false;   // 要放開再碰一次才會再按
         pressedUntil = Now + pressedFeedbackSeconds;
         Debug.Log($"[Guide] 按鈕「{label}」被{(controller == OVRInput.Controller.LTouch ? "左" : "右")}手按下,發出 {eventName}");
+        TotalPresses++;
+        ownPresses++;
         StartCoroutine(Haptic(controller));
         GuideEvents.Raise(eventName);
     }
@@ -364,13 +451,23 @@ public class GuidePokeButton : MonoBehaviour
     {
         if (face == null) return;
         bool pressed = pressedUntil >= Now;
-        face.color = pressed ? pressedColor : hovering && armed ? hoverColor : normalColor;
+        bool hint = HintActive && !hovering && !pressed;
+        if (hintRect != null)
+        {
+            if (hintRect.gameObject.activeSelf != hint) hintRect.gameObject.SetActive(hint);
+            if (hint) hintRect.anchoredPosition = new Vector2(0f, 6f + 8f * Mathf.Abs(Mathf.Sin(Now * 4f)));
+        }
+        Color idle = normalColor;
+        if (hint) idle = Color.Lerp(normalColor, hoverColor, 0.5f + 0.5f * Mathf.Sin(Now * 5f));
+        face.color = pressed ? pressedColor : hovering && armed ? hoverColor : idle;
         // 往裡陷:畫布的 +Z 朝外(離開玩家),本地單位是公釐
         faceRect.localPosition = new Vector3(0f, 0f, pressed ? pressDepthMeters * MillimetersPerMeter : 0f);
     }
 
     void OnDisable()
     {
+        if (ownsInstruction && runner != null && runner.ExtraInstruction == touchHintInstruction) runner.SetExtraInstruction("");
+        ownsInstruction = false;
         // 協程被停掉時,確保不會一直震
         OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.LTouch);
         OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.RTouch);

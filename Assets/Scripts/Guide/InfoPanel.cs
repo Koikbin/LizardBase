@@ -56,8 +56,17 @@ public class InfoPanel : MonoBehaviour
     public float heightMeters = -0.12f;
     [Tooltip("面板寬度")]
     public float widthMeters = 0.7f;
+    [Tooltip("前面有牆時,面板擺在牆前面幾公尺;整塊會等比例縮小,看起來一樣大")]
+    public float wallMarginMeters = 0.08f;
+    [Tooltip("面板最近離眼睛幾公尺")]
+    public float minDistanceMeters = 0.3f;
+    [Tooltip("面板下方還有多少畫布單位(說明欄掛在面板下面),檢查埋進地裡時要算進去")]
+    public float belowPanelUnits = 280f;
     [Tooltip("面板往上仰幾度(正數 = 下緣靠近玩家)")]
     public float tiltDegrees = 5f;
+
+    [Tooltip("面板出現時不能移動(爬行),按「開始」才恢復。避免還沒看完就爬過去穿過面板")]
+    public bool lockMovementWhileShown = true;
 
     [Header("玩家(留空 = 自動找 OVRCameraRig)")]
     public OVRCameraRig rig;
@@ -79,7 +88,11 @@ public class InfoPanel : MonoBehaviour
     }
 
     void OnEnable() => GuideEvents.Raised += OnGuideEvent;
-    void OnDisable() => GuideEvents.Raised -= OnGuideEvent;
+    void OnDisable()
+    {
+        GuideEvents.Raised -= OnGuideEvent;
+        if (IsShown) SetMovementLock(false);
+    }
 
     void Start()
     {
@@ -142,26 +155,44 @@ public class InfoPanel : MonoBehaviour
         if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up);
         fwd.Normalize();
 
+        // 前面有牆:拉近到牆前,整塊等比例縮小(看起來一樣大)
+        float clear = GuideRigUtil.ClearDistance(head.position, fwd, (distanceMeters + wallMarginMeters) * s) / s;
+        float dist = Mathf.Clamp(clear - wallMarginMeters, minDistanceMeters, distanceMeters);
+        float f = dist / distanceMeters;
+
         // 根物件:縮放 = 玩家縮放,底下的東西都用實際公尺
         transform.SetParent(null, true);
-        transform.position = head.position + fwd * (distanceMeters * s) + Vector3.up * (heightMeters * s);
+        transform.position = head.position + fwd * (dist * s) + Vector3.up * (heightMeters * f * s);
         transform.rotation = Quaternion.LookRotation(fwd, Vector3.up) * Quaternion.Euler(-tiltDegrees, 0f, 0f);
-        transform.localScale = Vector3.one * s;
+        transform.localScale = Vector3.one * (s * f);
 
+        float k = 0f;
         if (canvasRect != null)
         {
             float w = Mathf.Max(1f, canvasRect.rect.width);
-            float k = widthMeters / w;                  // 畫布 1 單位 = 幾公尺
+            k = widthMeters / w;                  // 畫布 1 單位 = 幾公尺
             canvasRect.localPosition = Vector3.zero;
             canvasRect.localRotation = Quaternion.identity;
             canvasRect.localScale = Vector3.one * k;
         }
 
-        // 按鈕:伸手碰得到的胸口前方,面向眼睛
+        // 下緣(含下方說明欄)不要埋進地裡:玩家趴在地上、前面是上坡時往上抬
+        if (canvasRect != null)
+        {
+            float below = (canvasRect.rect.height * 0.5f + belowPanelUnits) * k * s * f;
+            Vector3 bottom = transform.position - transform.up * below;
+            Vector3 lifted = GuideRigUtil.KeepAboveGround(bottom, head.position.y, 0.02f * s);
+            transform.position += Vector3.up * (lifted.y - bottom.y);
+        }
+
+        // 按鈕:伸手碰得到的胸口前方,面向眼睛(按鈕自己會避開地面)
         EnsureButton();
-        Vector3 buttonPos = head.position + fwd * (buttonForwardMeters * s) - Vector3.up * (buttonBelowEyeMeters * s);
+        float bf = Mathf.Min(buttonForwardMeters, Mathf.Max(0.15f, clear - wallMarginMeters));
+        Vector3 buttonPos = head.position + fwd * (bf * s) - Vector3.up * (buttonBelowEyeMeters * s);
+        buttonPos = GuideRigUtil.KeepAboveGround(buttonPos, head.position.y, (buttonSizeMeters.y * 0.5f + 0.03f) * s);
         Vector3 toButton = buttonPos - head.position;
         button.transform.position = buttonPos;
+        button.transform.localScale = Vector3.one / f;   // 面板縮小時按鈕維持原本大小
         button.transform.rotation = Quaternion.LookRotation(toButton, Vector3.up);
 
         SetContentVisible(true);
@@ -169,6 +200,19 @@ public class InfoPanel : MonoBehaviour
         CancelInvoke(nameof(EnableButton));
         Invoke(nameof(EnableButton), buttonDelaySeconds);
         IsShown = true;
+        SetMovementLock(true);
+    }
+
+    const string LockReason = "說明面板顯示中";
+    LizardLocomotion locomotion;
+
+    void SetMovementLock(bool on)
+    {
+        if (!lockMovementWhileShown) return;
+        if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
+        if (locomotion == null) return;
+        if (on) { if (locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = LockReason; }
+        else if (locomotion.MoveBlockedBy == LockReason) locomotion.MoveBlockedBy = null;
     }
 
     public void Hide()
@@ -177,6 +221,7 @@ public class InfoPanel : MonoBehaviour
         SetContentVisible(false);
         if (button != null) button.gameObject.SetActive(false);
         IsShown = false;
+        SetMovementLock(false);
     }
 
     void EnableButton() { if (IsShown && button != null) button.gameObject.SetActive(true); }
@@ -201,6 +246,7 @@ public class InfoPanel : MonoBehaviour
         button.placement = GuidePokeButton.Placement.Manual;
         button.sizeMeters = buttonSizeMeters;
         button.touchRadiusMeters = Mathf.Min(buttonSizeMeters.x, buttonSizeMeters.y) * 0.9f;
+        button.hintUntilOwnPresses = 1;   // 每塊說明面板的「開始」都提醒一次
         button.rig = rig;
         button.head = head;
     }
