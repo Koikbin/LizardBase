@@ -42021,6 +42021,7 @@ MonoBehaviour:
   continueIgnoreSeconds: 0.5
   hintReplacesLine: 1
   logEvents: 1
+  waitForVoice: 1
   onFinished:
     m_PersistentCalls:
       m_Calls: []
@@ -45246,6 +45247,79 @@ MonoBehaviour:
   water: 0
   oreEnergy: 0
   waterDrainPerSecond: 0
+--- !u!1 &1018672585
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1018672587}
+  - component: {fileID: 1018672586}
+  m_Layer: 0
+  m_Name: "\u914D\u97F3"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1018672586
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1018672585}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aebcb0c185fff36429ff9b9ba598826f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VoiceGuide
+  bank: {fileID: 11400000, guid: d536f35e2092e614a9101455ba10a07a, type: 2}
+  runners:
+  - runner: {fileID: 616079930399701973}
+    priority: 0
+    subtitle: {fileID: 616079930399701974}
+    guardMic: 1
+  - runner: {fileID: 1896516292}
+    priority: 1
+    subtitle: {fileID: 1896516293}
+    guardMic: 1
+  - runner: {fileID: 933810417}
+    priority: 2
+    subtitle: {fileID: 933810416}
+    guardMic: 1
+  - runner: {fileID: 1766437467}
+    priority: 3
+    subtitle: {fileID: 1766437468}
+    guardMic: 1
+  - runner: {fileID: 2019712121}
+    priority: 3
+    subtitle: {fileID: 2019712122}
+    guardMic: 1
+  volume: 1
+  speakMain: 1
+  speakCompleteLine: 1
+  speakHints: 1
+  micGuard: 1
+  micGuardTailSeconds: 0.25
+  logVoice: 1
+--- !u!4 &1018672587
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1018672585}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1018828363
 GameObject:
   m_ObjectHideFlags: 0
@@ -75975,6 +76049,7 @@ MonoBehaviour:
   continueIgnoreSeconds: 0.5
   hintReplacesLine: 1
   logEvents: 1
+  waitForVoice: 1
   onFinished:
     m_PersistentCalls:
       m_Calls: []
@@ -82956,6 +83031,7 @@ MonoBehaviour:
   continueIgnoreSeconds: 0.5
   hintReplacesLine: 1
   logEvents: 1
+  waitForVoice: 1
   onFinished:
     m_PersistentCalls:
       m_Calls: []
@@ -87920,6 +87996,7 @@ MonoBehaviour:
   continueIgnoreSeconds: 0.5
   hintReplacesLine: 1
   logEvents: 1
+  waitForVoice: 1
   onFinished:
     m_PersistentCalls:
       m_Calls: []
@@ -491930,4 +492007,5 @@ SceneRoots:
   - {fileID: 543450652003907171}
   - {fileID: 612809948}
   - {fileID: 1157132677}
+  - {fileID: 1018672587}
   - {fileID: 2079091284}

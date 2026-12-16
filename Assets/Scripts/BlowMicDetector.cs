@@ -196,6 +196,7 @@ public class BlowMicDetector : MonoBehaviour
     float _quietTime;
     float _stuckShownUntil = -1f;
     string _closeReason = "normal";
+    bool _voiceBlockLogged;
 
     // 底噪
     float[] _noiseHist;
@@ -419,14 +420,22 @@ public class BlowMicDetector : MonoBehaviour
             tmax = Mathf.Max(tmax, _tonalHist[(_tonalHead - i + _tonalHist.Length) % _tonalHist.Length]);
         TonalRecentMaxDb = tmax;
 
-        // 底噪：閘門關閉時才更新
-        if (!GateOpen) PushNoise(HiDb, dt);
+        // 底噪：閘門關閉時才更新；配音播放中也不更新（不要把配音當成底噪）
+        bool voiceGuard = VoiceGuide.MicGuardActive;
+        if (!GateOpen && !voiceGuard) PushNoise(HiDb, dt);
         ThresholdDb = Mathf.Max(absThresholdDb, NoiseFloorDb + marginDb);
 
         // 開門要過 ThresholdDb、尖銳度 tonalThresholdDb；已經開著只要過 HoldThresholdDb、TonalHoldDb
         float tonalNeed = GateOpen ? TonalHoldDb : tonalThresholdDb;
         bool cond = HiDb > (GateOpen ? HoldThresholdDb : ThresholdDb) && (HiDb - LoDb) > ratioDb
                     && (tonalThresholdDb <= 0f || tonalNeed <= 0f || TonalRecentMaxDb > tonalNeed);
+        // 配音播放中不開新的閘門（已經開著的照常維持，玩家正在吹不會被切斷）
+        if (voiceGuard && !GateOpen && cond)
+        {
+            cond = false;
+            if (!_voiceBlockLogged) { AddEvent("voice_block"); _voiceBlockLogged = true; }
+        }
+        if (!voiceGuard) _voiceBlockLogged = false;
         if (Rearming)
         {
             // 卡住保護後：要先安靜一段時間才能再開
