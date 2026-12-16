@@ -37,6 +37,10 @@ public class ExpansionInput : MonoBehaviour
     [Tooltip("用手時:雙手都握拳,原本的手勢(雙手距離 + 手肘)才算數;放開拳頭 = 膨脹 0。" +
              "上面的 Require Grip Buttons 打勾時,用手一律改成握拳(不用另外勾這個)。預設關 = 用手時只要張開手臂")]
     public bool requireFistWithHands = false;
+    [Tooltip("用手時:兩手的握拳程度(0~1)各到這個值,膨脹就算有握拳(比 HandInput 的 0.7 寬鬆,不影響握拳轉向)。" +
+             "握住後要鬆到 HandInput 的 Fist Open Threshold(0.3)以下才算放開")]
+    [Range(0.3f, 1f)] public float expansionFistAt = 0.6f;
+    bool leftFistHeld, rightFistHeld;
     public bool fistsHeld;              // 用手時兩手都握拳(給 Inspector 看)
 
     // 目前是用手(不是手把)
@@ -364,9 +368,11 @@ public class ExpansionInput : MonoBehaviour
         // 中指按鈕模式:兩隻手都按著中指按鈕,手勢才算數;放開 = 0(衰退也會把它當成收手)
         if (hands)
         {
-            // 用手:握拳取代中指按鈕(HandInput 的握拳判定,有遲滯)
+            // 用手:握拳取代中指按鈕(門檻用自己的 expansionFistAt,比 HandInput 寬鬆)
             var hi = HandInput.Instance;
-            fistsHeld = hi.left.valid && hi.right.valid && hi.left.isFist && hi.right.isFist;
+            leftFistHeld = FistHeld(hi.left, leftFistHeld, hi.fistOpenThreshold);
+            rightFistHeld = FistHeld(hi.right, rightFistHeld, hi.fistOpenThreshold);
+            fistsHeld = leftFistHeld && rightFistHeld;
             gripsHeld = fistsHeld;
             if (NeedHold && !fistsHeld) gestureT = 0f;
         }
@@ -383,7 +389,7 @@ public class ExpansionInput : MonoBehaviour
         if (hands && NeedHold && !fistsHeld)
         {
             var hi = HandInput.Instance;
-            reasonSb.Append($"沒雙手握拳(左 {(hi.left.valid ? (hi.left.isFist ? "拳" : "開") + hi.left.fist01.ToString("F2") : "追蹤不到")} 右 {(hi.right.valid ? (hi.right.isFist ? "拳" : "開") + hi.right.fist01.ToString("F2") : "追蹤不到")}) ");
+            reasonSb.Append($"沒雙手握拳(左 {(hi.left.valid ? (leftFistHeld ? "拳" : "開") + hi.left.fist01.ToString("F2") : "追蹤不到")} 右 {(hi.right.valid ? (rightFistHeld ? "拳" : "開") + hi.right.fist01.ToString("F2") : "追蹤不到")}) ");
         }
         if (useElbow && Required && !(ElbowReady && elbowCalibrated)) reasonSb.Append(ElbowReady ? "手肘沒校準 " : "手肘追蹤不到 ");
 
@@ -455,6 +461,10 @@ public class ExpansionInput : MonoBehaviour
             + (NeedHold ? "  " + charge + (isStill ? "" : " MOVING") : "\neyes " + RenderedSeparation().ToString("F3"))
             + ElbowStatus());
     }
+
+    // 膨脹用的握拳:到 expansionFistAt 算握住,鬆到 openAt 以下才算放開;追蹤不到 = 沒握
+    bool FistHeld(HandInput.Hand h, bool held, float openAt)
+        => h.valid && (h.fist01 >= expansionFistAt || (held && h.fist01 > openAt));
 
     float RenderedSeparation()
     {
