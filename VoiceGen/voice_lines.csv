@@ -26,7 +26,7 @@ LabGuideScript_s01_p2_v2,科學團隊已在你身上植入各種蜥蜴的特殊�
 LabGuideScript_s02,為了讓你能在外星成功生存\n我們已在你身上植入各種蜥蜴的特殊基因,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 植入基因)
 LabGuideScript_s02_p1,到了 Nova7 星球　你有三個任務,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 三個任務) 第1頁
 LabGuideScript_s02_p2,① 蒐集足夠的水和螞蟻\n② 探查地下洞穴\n③ 拿回人類遺失的 USB,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 三個任務) 第2頁
-LabGuideScript_s02_p3,三個任務可以照你喜歡的順序完成\n全部完成後　回到太空艙回報,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 三個任務) 第3頁
+LabGuideScript_s02_p3,先到叢林收集水和螞蟻\n另外兩個任務可以自己選順序\n全部完成後　回到太空艙回報,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 三個任務) 第3頁
 LabGuideScript_s03,為了適應外星的重力場\n現在我們要調整你的表皮質量,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第4步(地面校準)
 LabGuideScript_s03_done,調整完成,2,,,,Assets/Scripts/Guide/LabGuideScript.asset 第4步(地面校準) 完成句
 LabGuideScript_s03_done_v2,設定完成,1.5,,,,Assets/Scripts/Guide/LabGuideScript.asset 第3步(3 選擇手把或徒手(InputModeChoice)) 完成句

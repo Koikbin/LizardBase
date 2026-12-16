@@ -43000,8 +43000,8 @@ MonoBehaviour:
   sideMeters: 0
   recenterDistanceMeters: 0.35
   recenterAngleDegrees: 45
-  sizeMeters: {x: 0.14, y: 0.07}
-  touchRadiusMeters: 0.07
+  sizeMeters: {x: 0.14, y: 0.05}
+  touchRadiusMeters: 0.085
   tipForwardMeters: 0.05
   useHandTrackingFingertip: 1
   dwellSeconds: 0.2
@@ -43017,6 +43017,11 @@ MonoBehaviour:
   labelColor: {r: 1, g: 1, b: 1, a: 1}
   pressDepthMeters: 0.015
   pressedFeedbackSeconds: 0.25
+  iconPrefab: {fileID: 1189656246928702360, guid: 5436cdecb7144a4f96304fd4d34f95e1, type: 3}
+  iconSizeMeters: {x: 0.17, y: 0.14}
+  iconGapMeters: 0.01
+  iconYaw: 180
+  iconHoverScale: 1.1
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
@@ -57706,7 +57711,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GuideHudButtonSkin
   buttons:
   - {fileID: 762823262}
-  - {fileID: 1383031601}
   - {fileID: 2134275443}
   - {fileID: 951418132}
   pauseMenu: {fileID: 667216512}
@@ -61309,7 +61313,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1383031600}
   - {fileID: 2134275442}
   - {fileID: 951418133}
   m_Father: {fileID: 2079091284}
@@ -61484,85 +61487,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2127660673}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1383031599
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1383031600}
-  - component: {fileID: 1383031601}
-  m_Layer: 0
-  m_Name: "\u6309\u9215_\u68EE\u6797"
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!4 &1383031600
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1383031599}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1378361564}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1383031601
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1383031599}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f8bddc063e1788c42bb2b21b322238c8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GuidePokeButton
-  eventName: continue
-  runner: {fileID: 0}
-  appearDelay: 0.5
-  rig: {fileID: 0}
-  head: {fileID: 0}
-  trackingSpace: {fileID: 0}
-  leftHand: {fileID: 0}
-  rightHand: {fileID: 0}
-  bodyReference: {fileID: 0}
-  placement: 0
-  forwardMeters: 0.4
-  belowEyeMeters: 0.3
-  sideMeters: 0
-  recenterDistanceMeters: 0.35
-  recenterAngleDegrees: 45
-  sizeMeters: {x: 0.14, y: 0.07}
-  touchRadiusMeters: 0.07
-  tipForwardMeters: 0.05
-  useHandTrackingFingertip: 1
-  dwellSeconds: 0.2
-  acceptLeftHand: 1
-  acceptRightHand: 1
-  logHandsEverySeconds: 0
-  sprite: {fileID: 0}
-  label: "\u68EE\u6797"
-  font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
-  normalColor: {r: 0.1, g: 0.55, b: 0.75, a: 0.9}
-  hoverColor: {r: 0.2, g: 0.8, b: 1, a: 0.95}
-  pressedColor: {r: 0.3, g: 1, b: 0.5, a: 1}
-  labelColor: {r: 1, g: 1, b: 1, a: 1}
-  pressDepthMeters: 0.015
-  pressedFeedbackSeconds: 0.25
-  hapticAmplitude: 0.6
-  hapticSeconds: 0.08
-  useUnscaledTime: 0
 --- !u!1 &1385485107
 GameObject:
   m_ObjectHideFlags: 0
@@ -90589,7 +90513,7 @@ MonoBehaviour:
   levels:
   - id: forest
     displayName: "\u68EE\u6797"
-    button: {fileID: 1383031601}
+    button: {fileID: 0}
     panels:
     - {fileID: 1046808350}
     start: {fileID: 1802829884}
@@ -90638,6 +90562,7 @@ MonoBehaviour:
   checkpoints: {fileID: 1802829885}
   rocketSpawn: {fileID: 918228690}
   exitRocketMeters: 1.2
+  firstLevelId: forest
   arriveLine: "\u4F60\u5DF2\u7D93\u62B5\u9054 Nova7 \u661F\u7403\n\u722C\u4E0B\u659C\u5761\u3000\u96E2\u958B\u592A\u7A7A\u8259"
   firstMenuLine: "\u9078\u64C7\u4F60\u8981\u5148\u9032\u884C\u7684\u4EFB\u52D9\n\u4E09\u500B\u4EFB\u52D9\u90FD\u8981\u5B8C\u6210"
   nextMenuLine: "\u9078\u64C7\u4E0B\u4E00\u500B\u4EFB\u52D9"
@@ -90648,7 +90573,7 @@ MonoBehaviour:
   reportLine: "\u56DE\u5831\u592A\u7A7A\u8259\n\u4E09\u500B\u4EFB\u52D9\u5168\u90E8\u5B8C\u6210\uFF01"
   reportSeconds: 4
   labScenePath: "Assets/NOVA/\u5BE6\u9A57\u5BA4/\u5BE6\u9A57\u5BA4.unity"
-  buttonSpacingMeters: 0.17
+  buttonSpacingMeters: 0.2
   fadeSeconds: 0.6
   holdDarkSeconds: 0.3
   logEvents: 1
@@ -92812,8 +92737,8 @@ MonoBehaviour:
   sideMeters: 0
   recenterDistanceMeters: 0.35
   recenterAngleDegrees: 45
-  sizeMeters: {x: 0.14, y: 0.07}
-  touchRadiusMeters: 0.07
+  sizeMeters: {x: 0.14, y: 0.05}
+  touchRadiusMeters: 0.085
   tipForwardMeters: 0.05
   useHandTrackingFingertip: 1
   dwellSeconds: 0.2
@@ -92829,6 +92754,11 @@ MonoBehaviour:
   labelColor: {r: 1, g: 1, b: 1, a: 1}
   pressDepthMeters: 0.015
   pressedFeedbackSeconds: 0.25
+  iconPrefab: {fileID: 1189656246928702360, guid: 0ce36cd828a14644afd3a285a0a76094, type: 3}
+  iconSizeMeters: {x: 0.17, y: 0.14}
+  iconGapMeters: 0.01
+  iconYaw: 180
+  iconHoverScale: 1.1
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0

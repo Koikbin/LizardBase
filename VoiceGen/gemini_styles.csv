@@ -60,7 +60,7 @@ LabGuideScript_s01_p1_v2,你是人類最後的希望，一隻即將被派往太�
 LabGuideScript_s01_p2_v2,科學團隊已在你身上植入各種蜥蜴的特殊基因，讓你能在 Nova7 星球上生存,"Calm, a little proud, like revealing a secret.","Our science team has implanted you with special genes from many lizard species, so you can survive on planet Nova7."
 LabGuideScript_s02_p1,到了 Nova7 星球，你有三個任務,"Steady and serious, like a mission briefing.","Once you reach Nova7, you have three missions."
 LabGuideScript_s02_p2,① 蒐集足夠的水和螞蟻，② 探查地下洞穴，③ 拿回人類遺失的 USB,"Clear and measured, listing objectives.",One: gather enough water and ants. <short pause> Two: explore the underground cave. <short pause> Three: recover the USB drive that humans lost.
-LabGuideScript_s02_p3,三個任務可以照你喜歡的順序完成，全部完成後，回到太空艙回報,Clear and reassuring.,"You can do them in any order. When all three are done, report back to the space capsule."
+LabGuideScript_s02_p3,先到叢林收集水和螞蟻，另外兩個任務可以自己選順序，全部完成後，回到太空艙回報,Clear and reassuring.,"First, go to the jungle to collect water and ants. You can do the other two missions in any order. When all three are done, report back to the space capsule."
 LabGuideScript_s03_v2,出發前，先決定你要怎麼操作,Friendly and clear.,"Before you leave, choose how you want to play."
 LabGuideScript_s03_done_v2,設定完成,"Short, confident, satisfied.",All set.
 LabGuideScript_s05,接下來，學會怎麼在地上爬行,"Patient coach, inviting.","Next, let's learn how to crawl."

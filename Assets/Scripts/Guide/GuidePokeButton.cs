@@ -84,6 +84,18 @@ public class GuidePokeButton : MonoBehaviour
     [Tooltip("按下效果持續幾秒")]
     public float pressedFeedbackSeconds = 0.25f;
 
+    [Header("立體圖示(任務選單的傳送門)")]
+    [Tooltip("指定 = 文字按鈕上方多放一個縮小的模型(例如傳送門),整組(模型 + 文字)的中心是碰觸判定的中心。留空 = 只有文字按鈕")]
+    public GameObject iconPrefab;
+    [Tooltip("模型等比例縮放到塞得進這個寬 x 高(實際公尺)")]
+    public Vector2 iconSizeMeters = new Vector2(0.17f, 0.14f);
+    [Tooltip("模型下緣和文字按鈕之間的空隙(實際公尺)")]
+    public float iconGapMeters = 0.01f;
+    [Tooltip("模型繞垂直軸轉幾度才會正面朝玩家")]
+    public float iconYaw = 180f;
+    [Tooltip("手碰到時模型放大幾倍")]
+    public float iconHoverScale = 1.1f;
+
     [Header("新手提示")]
     [Tooltip("按鈕上方顯示上下跳動的「伸手碰這裡 ▼」,按鈕一閃一閃。玩家總共按過 Hint Until Presses 次按鈕後就不再顯示(整個 App 共用)")]
     public bool showTouchHint = true;
@@ -125,6 +137,7 @@ public class GuidePokeButton : MonoBehaviour
     RectTransform faceRect;     // 會往裡陷的部分
     Image face;
     TextMeshProUGUI labelText;
+    Transform iconRoot;         // 立體圖示的中心(碰到時放大)
     RectTransform hintRect;
     TextMeshProUGUI hintText;
     bool shown;
@@ -223,6 +236,56 @@ public class GuidePokeButton : MonoBehaviour
         hintText.fontStyle = FontStyles.Bold;
         hintText.textWrappingMode = TextWrappingModes.NoWrap;
         hintText.raycastTarget = false;
+
+        if (iconPrefab != null) BuildIcon();
+    }
+
+    // 圖示加上空隙的高度(實際公尺);沒有圖示 = 0
+    float IconBlockHeight => iconPrefab != null ? iconSizeMeters.y + iconGapMeters : 0f;
+    float TotalHeight => sizeMeters.y + IconBlockHeight;
+    float TotalWidth => iconPrefab != null ? Mathf.Max(sizeMeters.x, iconSizeMeters.x) : sizeMeters.x;
+
+    // 文字按鈕往下移、模型放在上面,整組以這個物件為中心
+    void BuildIcon()
+    {
+        visualRoot.localPosition = Vector3.down * (IconBlockHeight * 0.5f);
+        labelText.margin = new Vector4(12f, 0f, 12f, 0f);   // 長的名稱(拿取 USB)不要頂到框邊(公釐)
+
+        iconRoot = new GameObject("立體圖示").transform;
+        iconRoot.SetParent(visualRoot, false);
+        iconRoot.localPosition = Vector3.up * ((sizeMeters.y * 0.5f + iconGapMeters + iconSizeMeters.y * 0.5f) * MillimetersPerMeter);
+
+        var fit = new GameObject("縮放").transform;
+        fit.SetParent(iconRoot, false);
+        fit.localRotation = Quaternion.Euler(0f, iconYaw, 0f);
+        Instantiate(iconPrefab, fit, false);
+
+        // 用 fit 座標量模型的範圍,再縮放、置中
+        var renderers = fit.GetComponentsInChildren<Renderer>(true);
+        bool any = false;
+        Bounds b = default;
+        foreach (var r in renderers)
+        {
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Matrix4x4 m = fit.worldToLocalMatrix * r.transform.localToWorldMatrix;
+            Bounds lb = r.localBounds;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = lb.center + Vector3.Scale(lb.extents, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                Vector3 c = m.MultiplyPoint3x4(corner);
+                if (!any) { b = new Bounds(c, Vector3.zero); any = true; }
+                else b.Encapsulate(c);
+            }
+        }
+        if (!any || b.size.x < 1e-6f || b.size.y < 1e-6f)
+        {
+            Debug.LogWarning($"[Guide] 按鈕「{label}」的立體圖示沒有可見的模型", this);
+            return;
+        }
+        float scale = Mathf.Min(iconSizeMeters.x / b.size.x, iconSizeMeters.y / b.size.y) * MillimetersPerMeter;
+        fit.localScale = Vector3.one * scale;
+        fit.localPosition = -(fit.localRotation * (b.center * scale));
+        foreach (var t in iconRoot.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = visualRoot.gameObject.layer;
     }
 
     void SetShown(bool v)
@@ -344,8 +407,8 @@ public class GuidePokeButton : MonoBehaviour
             if (allowed < flat.magnitude) pos = headPos + flat.normalized * allowed + Vector3.up * toBtn.y;
         }
         Vector3 w = space != null ? space.TransformPoint(pos) : pos;
-        float clearance = (sizeMeters.y * 0.5f + groundClearanceMeters) * s;
-        Vector3 lifted = GuideRigUtil.KeepAboveGround(w, h.position.y, clearance, (sizeMeters.x * 0.5f + 0.02f) * s);
+        float clearance = (TotalHeight * 0.5f + groundClearanceMeters) * s;
+        Vector3 lifted = GuideRigUtil.KeepAboveGround(w, h.position.y, clearance, (TotalWidth * 0.5f + 0.02f) * s);
         if (lifted.y != w.y) pos = space != null ? space.InverseTransformPoint(lifted) : lifted;
         return pos;
     }
@@ -455,11 +518,12 @@ public class GuidePokeButton : MonoBehaviour
         if (hintRect != null)
         {
             if (hintRect.gameObject.activeSelf != hint) hintRect.gameObject.SetActive(hint);
-            if (hint) hintRect.anchoredPosition = new Vector2(0f, 6f + 8f * Mathf.Abs(Mathf.Sin(Now * 4f)));
+            if (hint) hintRect.anchoredPosition = new Vector2(0f, IconBlockHeight * MillimetersPerMeter + 6f + 8f * Mathf.Abs(Mathf.Sin(Now * 4f)));
         }
         Color idle = normalColor;
         if (hint) idle = Color.Lerp(normalColor, hoverColor, 0.5f + 0.5f * Mathf.Sin(Now * 5f));
         face.color = pressed ? pressedColor : hovering && armed ? hoverColor : idle;
+        if (iconRoot != null) iconRoot.localScale = Vector3.one * (pressed ? 0.92f : hovering && armed ? iconHoverScale : 1f);
         // 往裡陷:畫布的 +Z 朝外(離開玩家),本地單位是公釐
         faceRect.localPosition = new Vector3(0f, 0f, pressed ? pressDepthMeters * MillimetersPerMeter : 0f);
     }
