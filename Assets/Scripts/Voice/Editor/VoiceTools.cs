@@ -10,6 +10,7 @@ using UnityEngine;
 // 選單 LizardBase/語音:
 //   1. 收集台詞:所有 GuideScript 資產 + 「目前開著的場景」裡台詞元件的 *Line 欄位 → VoiceBank + VoiceGen/voice_lines.csv
 //      實驗室和場景1.0 各開一次跑一次(會累加,不會清掉另一個場景的台詞)。
+//      編號(id)不會重複使用:台詞改過就給新編號(_v2、_v3…),舊的句子和語音留著,所以不會把舊語音配到新字幕。
 //   2. 連結語音檔:Assets/Audio/Voice/Clips/<id>.wav → VoiceBank 的 clip,並列出還沒配音、太長的句子。
 //   3. 列出狀態:只檢查不改。
 //
@@ -25,6 +26,7 @@ public static class VoiceTools
     static readonly string[] SceneComponents =
     {
         "HeronLevel", "HeronAimHint", "SwampVitality", "MissionEndSequence", "HeronGuideLines", "CaveColdController",
+        "MissionHub", "LabMissionSuccess",
     };
 
     // 這些元件的台詞預設講快一點(有時間壓力)
@@ -40,6 +42,7 @@ public static class VoiceTools
         var csvOverrides = ReadCsvOverrides();
         int added = 0, changed = 0, same = 0, skippedDup = 0;
         var log = new StringBuilder();
+        var seen = new HashSet<string>();   // 這次收集用到的編號
 
         void Add(string id, string text, string source, float seconds, string defaultRate)
         {
@@ -47,33 +50,39 @@ public static class VoiceTools
             text = text.Replace("\r", "").Trim();
             string key = VoiceBank.Normalize(text);
 
-            var byId = bank.FindById(id);
-            if (byId != null)
-            {
-                if (VoiceBank.Normalize(byId.text) != key)
-                {
-                    log.AppendLine($"台詞改過:{id}\n  舊:{byId.text.Replace("\n", " / ")}\n  新:{text.Replace("\n", " / ")}");
-                    byId.text = text;
-                    byId.clip = null;   // 舊語音不對了,重新產生後再連結
-                    changed++;
-                }
-                else same++;
-                byId.source = source;
-                byId.seconds = seconds;
-                return;
-            }
-            // 別的 id 已經有一模一樣的文字 → 共用那個語音
+            // 先找一模一樣的文字 → 共用那個語音(步驟順序改了、編號不同也沿用)
             var byText = bank.entries.FirstOrDefault(e => VoiceBank.Normalize(e.text) == key);
             if (byText != null)
             {
-                byText.source ??= "";
-                if (!byText.source.Contains(source)) byText.source += " ; " + source;
-                byText.seconds = byText.seconds <= 0f ? seconds : (seconds <= 0f ? byText.seconds : Mathf.Min(byText.seconds, seconds));
-                skippedDup++;
+                byText.text = text;
+                if (!seen.Add(byText.id))
+                {
+                    // 這次收集裡另一個地方也用同一句:來源都列出來,秒數取短的
+                    if (!byText.source.Contains(source)) byText.source += " ; " + source;
+                    byText.seconds = byText.seconds <= 0f ? seconds : (seconds <= 0f ? byText.seconds : Mathf.Min(byText.seconds, seconds));
+                    skippedDup++;
+                    return;
+                }
+                byText.source = source;
+                byText.seconds = seconds;
+                same++;
                 return;
             }
+
+            // 編號已經給了別的句子 → 換新編號,舊語音檔不會被誤用
+            var old = bank.FindById(id);
+            if (old != null)
+            {
+                int v = 2;
+                while (bank.FindById($"{id}_v{v}") != null) v++;
+                string newId = $"{id}_v{v}";
+                log.AppendLine($"台詞改過:{id} → 新編號 {newId}\n  舊:{old.text.Replace("\n", " / ")}\n  新:{text.Replace("\n", " / ")}");
+                id = newId;
+                changed++;
+            }
+            else added++;
+            seen.Add(id);
             bank.entries.Add(new VoiceBank.Entry { id = id, text = text, source = source, seconds = seconds, rate = defaultRate ?? "" });
-            added++;
         }
 
         // GuideScript 資產
@@ -127,11 +136,17 @@ public static class VoiceTools
                 bool enter = true;
                 while (it.NextVisible(enter))
                 {
-                    enter = false;
+                    enter = it.propertyType == SerializedPropertyType.Generic;   // 清單裡的台詞也要收(MissionHub 的 levels)
                     if (it.propertyType != SerializedPropertyType.String || !it.name.EndsWith("Line")) continue;
                     float secs = FindSeconds(so, it.name);
-                    Add($"{type}_{it.name}", it.stringValue, $"{scene.name} / {GetPath(mb.transform)} . {it.name}", secs,
-                        UrgentComponents.Contains(type) ? UrgentRate : null);
+                    string lineId = $"{type}_{LineKey(so, it)}";
+                    string src = $"{scene.name} / {GetPath(mb.transform)} . {it.propertyPath}";
+                    string rate = UrgentComponents.Contains(type) ? UrgentRate : null;
+                    // 和 GuideStep 一樣用 || 分頁
+                    var parts = it.stringValue.Split(new[] { GuideStep.PageSeparator }, System.StringSplitOptions.None);
+                    for (int p = 0; p < parts.Length; p++)
+                        Add(parts.Length > 1 ? $"{lineId}_p{p + 1}" : lineId, parts[p],
+                            parts.Length > 1 ? $"{src} 第{p + 1}頁" : src, secs, rate);
                 }
             }
         }
@@ -151,10 +166,24 @@ public static class VoiceTools
         Selection.activeObject = bank;
     }
 
-    // 秒數:先找「欄位名 + Seconds」(例如 stunLineSeconds),再找 lineSeconds。找不到 = 0
+    // 清單裡的台詞:用那一項的 id 欄位當名稱(例如 levels 裡的 forest → forest_startLine),沒有 id 就用第幾項
+    static string LineKey(SerializedObject so, SerializedProperty line)
+    {
+        string path = line.propertyPath;
+        int dot = path.LastIndexOf('.');
+        if (dot < 0) return line.name;
+        string parent = path.Substring(0, dot);
+        var id = so.FindProperty(parent + ".id");
+        string name = id != null && id.propertyType == SerializedPropertyType.String && !string.IsNullOrWhiteSpace(id.stringValue)
+            ? id.stringValue.Trim()
+            : parent.Replace(".Array.data[", "").Replace("]", "").Replace(".", "_");
+        return $"{name}_{line.name}";
+    }
+
+    // 秒數:先找「欄位名 + Seconds」(例如 stunLineSeconds),再找 lineSeconds,最後找 reportLine → reportSeconds。找不到 = 0
     static float FindSeconds(SerializedObject so, string lineField)
     {
-        foreach (var n in new[] { lineField + "Seconds", "lineSeconds" })
+        foreach (var n in new[] { lineField + "Seconds", "lineSeconds", lineField.Substring(0, lineField.Length - "Line".Length) + "Seconds" })
         {
             var p = so.FindProperty(n);
             if (p != null && p.propertyType == SerializedPropertyType.Float) return p.floatValue;

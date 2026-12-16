@@ -56,3 +56,29 @@ SwampVitality_leaveLine,成功離開沼澤，太空船就在前方，趕快回�
 SwampDeathGuideScript_s01,你的身體活力已經耗盡，無法移動,"Low, regretful, slow.",Your energy is completely drained. You can't move.
 ColdDeathGuideScript_s01,你的身體已經失溫，無法移動,"Low, weak, slow.",Your body has lost too much heat. You can't move.
 MissionEndSequence_completeLine,你成功完成任務，準備返航,"Warm, proud and moved.",You did it. Mission complete. Time to head home.
+LabGuideScript_s01_p1_v2,你是人類最後的希望，一隻即將被派往太空的蜥蜴,"Calm, low and weighty, like revealing someone's destiny.","You are humanity's last hope. <short pause> A lizard, about to be sent into space."
+LabGuideScript_s01_p2_v2,科學團隊已在你身上植入各種蜥蜴的特殊基因，讓你能在 Nova7 星球上生存,"Calm, a little proud, like revealing a secret.","Our science team has implanted you with special genes from many lizard species, so you can survive on planet Nova7."
+LabGuideScript_s02_p1,到了 Nova7 星球，你有三個任務,"Steady and serious, like a mission briefing.","Once you reach Nova7, you have three missions."
+LabGuideScript_s02_p2,① 蒐集足夠的水和螞蟻，② 探查地下洞穴，③ 拿回人類遺失的 USB,"Clear and measured, listing objectives.",One: gather enough water and ants. <short pause> Two: explore the underground cave. <short pause> Three: recover the USB drive that humans lost.
+LabGuideScript_s02_p3,三個任務可以照你喜歡的順序完成，全部完成後，回到太空艙回報,Clear and reassuring.,"You can do them in any order. When all three are done, report back to the space capsule."
+LabGuideScript_s03_v2,出發前，先決定你要怎麼操作,Friendly and clear.,"Before you leave, choose how you want to play."
+LabGuideScript_s03_done_v2,設定完成,"Short, confident, satisfied.",All set.
+LabGuideScript_s05,接下來，學會怎麼在地上爬行,"Patient coach, inviting.","Next, let's learn how to crawl."
+LabGuideScript_s06,試著往前爬一段距離,"Encouraging, inviting the player to try.",Try crawling forward a little.
+LabGuideScript_s06_hint,手要碰到地面再往後拉，才會前進,"Gentle reminder, patient, not scolding.","Touch the ground first, then pull back. That's what moves you forward."
+LabGuideScript_s06_done,很好！你已經學會爬行了,Pleased and encouraging.,Great! You've learned to crawl.
+LabGuideScript_s07,準備完成，太空船正在等你，出發吧！,"Steady, trusting and hopeful, sending someone off.",You're ready. Your ship is waiting. Let's go!
+LabMissionSuccess_successLine_p1,任務成功！,Triumphant and proud.,Mission accomplished!
+LabMissionSuccess_successLine_p2,你蒐集了足夠的水和螞蟻，探查了地下洞穴，也拿回了人類遺失的 USB,"Warm and proud, looking back on the journey.","You gathered enough water and ants, explored the underground cave, and brought back the USB drive that humans lost."
+LabMissionSuccess_successLine_p3,人類的希望，靠你延續下去了,"Warm, moved and hopeful. Slightly slow.","Because of you, humanity's hope lives on."
+MissionHub_arriveLine,你已經抵達 Nova7 星球，爬下斜坡，離開太空艙,"Quiet, with suspense, just landed on a strange planet.",You've arrived on planet Nova7. Climb down the ramp and leave the capsule.
+MissionHub_firstMenuLine,選擇你要先進行的任務，三個任務都要完成,Clear and inviting.,Choose your first mission. You'll need to complete all three.
+MissionHub_nextMenuLine,選擇下一個任務,Clear and inviting.,Choose your next mission.
+MissionHub_forest_startLine,森林任務：收集水和螞蟻，先吃掉太空艙旁的螞蟻，再到南邊的樹叢喝水珠,Light and practical.,"Forest mission: gather water and ants. Eat the ants near the capsule first, then head to the bushes in the south and drink the water drops."
+MissionHub_forest_completeLine,水和螞蟻都收集夠了！走進傳送門，前往下一個任務,"Happy and relieved, then clear directions.",You've got enough water and ants! Step into the portal to go to your next mission.
+MissionHub_cave_startLine,地洞任務：探查地下洞穴，用舌頭黏住石頭拉動身體，找到出口,"Low and curious, with a hint of danger.","Cave mission: explore the underground cave. Stick your tongue to the rocks, pull yourself along, and find the exit."
+MissionHub_cave_completeLine,成功走出地洞！走進傳送門，前往下一個任務,"Relieved and glad, then clear directions.",You made it out of the cave! Step into the portal to go to your next mission.
+MissionHub_usb_startLine,拿取 USB 任務，躲過天敵，爬進實驗室，吃掉人類的 USB,"Serious and tense, a dangerous assignment.","USB mission: get past the predator, climb into the lab, and eat the humans' USB drive."
+MissionHub_usb_completeLine,拿到 USB 了！穿過沼澤，走進對岸的傳送門,"Excited, then clear directions.",You got the USB drive! Cross the swamp and step into the portal on the far side.
+MissionHub_reportLine,回報太空艙，三個任務全部完成！,Proud and pleased.,Reporting to the capsule: all three missions complete!
+SwampVitality_leaveLine_v2,成功離開沼澤，傳送門就在前方，趕快過去,Relieved and glad.,You made it out! The portal is just ahead. Hurry!
