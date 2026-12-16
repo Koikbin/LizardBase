@@ -263,6 +263,9 @@ public class HeronLevel : MonoBehaviour
     [Tooltip("血量格數")]
     [Min(1)] public int maxHp = 3;
 
+    [Tooltip("勾選 = 自動掛上 HeronDamageAlarm:被啄中第一下畫面四周閃紅光＋故障警報,第二下更紅更大聲再加高音警報")]
+    public bool autoAddDamageAlarm = true;
+
     [Header("血量歸零")]
     [Tooltip("重新開始的關卡起點(LevelCheckpoints 裡的名稱)")]
     public string restartCheckpoint = "第三關起點";
@@ -531,6 +534,9 @@ public class HeronLevel : MonoBehaviour
         if (hitVolume != null) hitVolume.maxStuck = int.MaxValue;
         // 膨脹衰退只在天敵關裡開
         if (expansion != null) expansion.useDecay = false;
+
+        if (autoAddDamageAlarm && GetComponent<HeronDamageAlarm>() == null && FindFirstObjectByType<HeronDamageAlarm>() == null)
+            gameObject.AddComponent<HeronDamageAlarm>().level = this;
 
         Hp = maxHp;
         Log($"待命:天敵站在 {heron.transform.position:F2},等玩家進觸發範圍(逃開距離 {EscapeDistance:F2} m)");
@@ -1471,9 +1477,16 @@ public class HeronLevel : MonoBehaviour
         CurrentPhase = p;
     }
 
+    /// 天敵預告要啄、正在等玩家膨脹(HeronDamageAlarm 這段時間收起紅光,不要和膨脹同時出現)
+    public bool WaitingForExpansion => CurrentPhase == Phase.BChase && expansion != null && !expansion.expansionBlocked;
+
     void SetExpansionBlocked(bool on)
     {
-        if (expansion != null) expansion.expansionBlocked = on;
+        if (expansion == null) return;
+        expansion.expansionBlocked = on;
+        // 天敵要啄的那幾秒:手靠近牆、地面也能膨脹(2026-12-16 實測:手勢 0.90 但抓著牆被凍住,第一口一定被啄中)
+        expansion.IgnoreClimbFreeze = !on && CurrentPhase == Phase.BChase;
+        expansion.IgnoreStillness = expansion.IgnoreClimbFreeze;
     }
 
     void SetShoot(bool on)

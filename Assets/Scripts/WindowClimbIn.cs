@@ -86,6 +86,10 @@ public class WindowClimbIn : MonoBehaviour
         Vector3 c = box != null ? box.transform.TransformPoint(box.center) : w.opening.transform.position;
         Vector3 toIn = w.landing.position - c; toIn.y = 0f;
         Vector3 toFeet = feet - c; toFeet.y = 0f;
+        // 只看「垂直於牆面」的方向(窗洞盒子的 Z 軸)。室內落點不在窗戶正後方,直接拿它當方向會斜掉:
+        // 2026-12-16 實測,人在南窗外側靠旁邊一點就被當成室內,手伸進窗洞反而被往外送
+        Vector3 n = w.opening.transform.forward; n.y = 0f;
+        if (Mathf.Abs(Vector3.Dot(toIn, n)) > 0.01f) return Vector3.Dot(toIn, n) * Vector3.Dot(toFeet, n) > 0f;
         return Vector3.Dot(toIn, toFeet) > 0f;
     }
 
