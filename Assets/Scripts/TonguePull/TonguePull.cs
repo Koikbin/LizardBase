@@ -332,7 +332,7 @@ public class TonguePull : MonoBehaviour
         }
         if (!found) return;
         // 最靠近嘴巴的那個碰撞體才算(被不可抓的東西擋住就不抓)
-        if (!IsGrabbable(bestHit.collider, bestHit.point)) return;
+        if (!IsGrabbable(bestHit.collider, bestHit.point, bestHit.normal, dir)) return;
 
         Vector3 point = bestHit.point;
         float dist = Vector3.Distance(origin, point);
@@ -345,9 +345,10 @@ public class TonguePull : MonoBehaviour
         StartHolding(point, bestHit.collider);
     }
 
-    bool IsGrabbable(Collider c, Vector3 point)
+    bool IsGrabbable(Collider c, Vector3 point, Vector3 normal, Vector3 dir)
     {
         if (grabAnyCollider) return true;
+        if (TongueGrabZone.OnTabletop(point, normal, dir, grabMask, locomotion.transform)) return false;   // 實驗室桌面不黏
         if (TongueGrabZone.AnyContains(c, point)) return true;   // 範圍標記(實驗室:桌椅牆面都能抓)
         var g = c.GetComponentInParent<TongueGrabSurface>();
         return g != null && g.grabbable;

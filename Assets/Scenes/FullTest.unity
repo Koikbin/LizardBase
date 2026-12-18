@@ -98736,7 +98736,7 @@ MonoBehaviour:
   catchHeight: 0.4
   catchStep: 0.03
   allowDepthToggle: 1
-  showDepthState: 1
+  showDepthState: 0
   depthStateOffset: {x: -0.17, y: -0.14, z: 0.6}
   depthStateFontSize: 0.2
   depthOnColor: {r: 0.3, g: 1, b: 0.4, a: 1}

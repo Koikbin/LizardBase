@@ -41,6 +41,23 @@ public class WindowClimbIn : MonoBehaviour
     [Tooltip("腳離窗洞範圍最多多遠(世界單位;玩家 0.25 倍大,0.3 ≈ 真實 1.2 公尺)。太遠 = 手伸不到,不算")]
     [Min(0f)] public float maxFeetDistance = 0.3f;
 
+    [Header("從室內爬出去:放寬手要伸到的範圍")]
+    [Tooltip("勾選 = 吃到硬碟後,在室內側抓著牆時,手伸到窗洞「下方、靠室內」一段範圍內也算(不用擠進窗洞)。" +
+             "2026-12-16 實測:東北窗下有架子和儀器,頭頂一直撞到,手搆不到窗洞,爬了一分多鐘才出去")]
+    public bool easyClimbOut = true;
+    [Tooltip("窗洞往下延伸多少(世界單位;0.5 ≈ 真實 2 公尺)")]
+    [Min(0f)] public float climbOutReachDown = 0.5f;
+    [Tooltip("窗洞往室內延伸多少(世界單位)")]
+    [Min(0f)] public float climbOutReachInward = 0.45f;
+    [Tooltip("左右多放寬多少(世界單位)")]
+    [Min(0f)] public float climbOutReachSide = 0.05f;
+    [Tooltip("用放寬範圍時,腳離窗洞最多多遠(世界單位)")]
+    [Min(0f)] public float climbOutMaxFeet = 0.8f;
+    [Tooltip("用放寬範圍時,手要停多久(秒)")]
+    [Min(0f)] public float climbOutHoldSeconds = 0.35f;
+    [Tooltip("硬碟(留空 = 自動找)。吃到之前不放寬,避免還沒拿到就被帶出去")]
+    public DataDriveEat drive;
+
     [Header("移動")]
     [Tooltip("爬進去要幾秒(真實)")]
     [Min(0.05f)] public float climbSeconds = 0.9f;
@@ -73,6 +90,26 @@ public class WindowClimbIn : MonoBehaviour
         if (body == null && locomotion != null) body = locomotion.GetComponent<CharacterController>();
         if (body == null) body = FindFirstObjectByType<CharacterController>();
         if (level == null) level = FindFirstObjectByType<HeronLevel>();
+        if (drive == null) drive = FindFirstObjectByType<DataDriveEat>();
+    }
+
+    bool DriveDone => drive == null || drive.CurrentState == DataDriveEat.State.WaitTriggerUp || drive.CurrentState == DataDriveEat.State.Done;
+
+    // 手在「窗洞往下、往室內延伸」的範圍裡(用窗洞盒子自己的座標:X = 沿牆、Y = 上下、Z = 垂直牆面)
+    bool InClimbOutReach(Window w, Vector3 p)
+    {
+        var box = w.opening.GetComponent<BoxCollider>();
+        if (box == null || w.landing == null) return false;
+        Transform t = box.transform;
+        Vector3 size = Vector3.Scale(box.size, t.lossyScale);
+        Vector3 d = p - t.TransformPoint(box.center);
+        float x = Vector3.Dot(d, t.right), y = Vector3.Dot(d, t.up), z = Vector3.Dot(d, t.forward);
+        // 室內在 Z 的哪一邊
+        float inSign = Mathf.Sign(Vector3.Dot(w.landing.position - t.TransformPoint(box.center), t.forward));
+        float zIn = z * inSign;
+        return Mathf.Abs(x) <= size.x * 0.5f + climbOutReachSide
+            && y <= size.y * 0.5f && y >= -size.y * 0.5f - climbOutReachDown
+            && zIn >= -size.z * 0.5f && zIn <= size.z * 0.5f + climbOutReachInward;
     }
 
     bool InAllowed => !onlyDuringHeronWindowPhase || (level != null && level.CanEnterLab);   // 窗戶倒數,或第一次防禦後(Enter Lab After First Defend)
@@ -138,7 +175,17 @@ public class WindowClimbIn : MonoBehaviour
 
         bool goingOut = false;
         string why = "";
-        bool canUse = near != null && CanUse(near, feet, out goingOut, out why) && nearDist <= maxFeetDistance;
+        bool usable = near != null && CanUse(near, feet, out goingOut, out why);
+        // 從室內爬出去、吃到硬碟、抓著牆:手伸到窗洞下方的放寬範圍也算
+        bool easy = false;
+        if (!handIn && usable && goingOut && easyClimbOut && DriveDone && locomotion.IsClimbing && nearDist <= climbOutMaxFeet)
+        {
+            if (lt && InClimbOutReach(near, lp)) { easy = true; whichHand = "左手"; }
+            if (rt && InClimbOutReach(near, rp)) { easy = true; whichHand += (whichHand.Length > 0 ? "+" : "") + "右手"; }
+            handIn = easy;
+        }
+        bool canUse = usable && nearDist <= (easy ? climbOutMaxFeet : maxFeetDistance)
+            && locomotion.MoveBlockedBy == null;   // 被天敵定住時不能爬窗
         if (handIn && canUse) handInSeconds += Time.deltaTime;
         else handInSeconds = 0f;
         state = near == null ? "" : $"{near.name} {(goingOut ? "室內側(往外)" : "室外側(往內)")} 腳距 {nearDist:F2} 手{(handIn ? "在窗洞(" + whichHand + ")" : "不在窗洞")} {why}";
@@ -153,7 +200,7 @@ public class WindowClimbIn : MonoBehaviour
                 + $" | 爬牆={locomotion.IsClimbing} 著地={body.isGrounded} | {(goingOut ? "室內側→往外" : "室外側→往內")}{(why.Length > 0 ? " | " + why : "")}", this);
         }
 
-        if (canUse && handIn && handInSeconds >= handHoldSeconds) BeginClimb(near, whichHand, goingOut);
+        if (canUse && handIn && handInSeconds >= (easy ? climbOutHoldSeconds : handHoldSeconds)) BeginClimb(near, whichHand + (easy ? "(放寬範圍)" : ""), goingOut);
     }
 
     static float DistanceToZone(GameZone z, Vector3 p)

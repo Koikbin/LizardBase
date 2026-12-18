@@ -14,6 +14,7 @@ public class GuideGroundReminder : MonoBehaviour
     {
         if (runner == null) runner = FindFirstObjectByType<GuideRunner>();
         if (runner == null || GameProgress.GroundCalibrated) return;
+        if (MissionHub.HideCalibration) return;   // 落地先選任務:開始關卡後由 MissionHub 接在進度下面顯示
         runner.SetExtraInstruction(reminder);
         showing = true;
     }
@@ -25,6 +26,6 @@ public class GuideGroundReminder : MonoBehaviour
     {
         if (e != "ground_calibrated" || !showing || runner == null) return;
         showing = false;
-        runner.SetExtraInstruction(string.Empty);
+        if (runner.ExtraInstruction == reminder) runner.SetExtraInstruction(string.Empty);   // 已經換成關卡進度就不要清掉
     }
 }

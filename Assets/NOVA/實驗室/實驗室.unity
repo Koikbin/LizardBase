@@ -8874,6 +8874,7 @@ MonoBehaviour:
   player: {fileID: 1823779647}
   crawlMeters: 1.5
   eventName: crawled
+  lockMovementBeforeStep: 1
 --- !u!114 &1406137290
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8893,10 +8894,14 @@ MonoBehaviour:
   handsButton: {fileID: 1728611008}
   controllersEvent: choose_controllers
   handsEvent: choose_hands
+  waitTimeoutSeconds: 4
+  controllersWaitLabel: "\u8ACB\u62FF\u8D77\u624B\u628A"
+  handsWaitLabel: "\u8ACB\u653E\u4E0B\u624B\u628A"
   pickUpControllersHint: "\u8ACB\u62FF\u8D77\u5169\u652F\u624B\u628A"
   putDownControllersHint: "\u8ACB\u653E\u4E0B\u624B\u628A\uFF0C\u628A\u96D9\u624B\u8209\u5230\u773C\u524D"
   detectedControllersLine: "\u5DF2\u5207\u63DB\u6210\u624B\u628A"
   detectedHandsLine: "\u5DF2\u5207\u63DB\u6210\u5F92\u624B"
+  timeoutLine: "\u62FF\u8D77\u6216\u653E\u4E0B\u624B\u628A\u3000\u6703\u81EA\u52D5\u5207\u63DB"
 --- !u!1 &1416784164
 GameObject:
   m_ObjectHideFlags: 0
@@ -11788,6 +11793,8 @@ MonoBehaviour:
   forwardMeters: 0.4
   belowEyeMeters: 0.3
   sideMeters: 0.09
+  groundClearanceMeters: 0.05
+  wallMarginMeters: 0.06
   recenterDistanceMeters: 0.35
   recenterAngleDegrees: 45
   sizeMeters: {x: 0.14, y: 0.07}
@@ -11807,6 +11814,17 @@ MonoBehaviour:
   labelColor: {r: 1, g: 1, b: 1, a: 1}
   pressDepthMeters: 0.015
   pressedFeedbackSeconds: 0.25
+  iconPrefab: {fileID: 0}
+  iconSizeMeters: {x: 0.17, y: 0.14}
+  iconGapMeters: 0.01
+  iconYaw: 180
+  iconHoverScale: 1.1
+  showTouchHint: 1
+  touchHintText: "\u4F38\u624B\u78B0\u9019\u88E1"
+  hintUntilPresses: 2
+  hintUntilOwnPresses: 0
+  touchHintColor: {r: 1, g: 0.85, b: 0.3, a: 1}
+  touchHintInstruction: "\u4F4E\u982D\u770B\u80F8\u524D\u7684\u6309\u9215\u3000\u4F38\u624B\u78B0\u4E00\u4E0B"
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
@@ -12133,6 +12151,7 @@ MonoBehaviour:
   marginDb: 15
   ratioDb: 0
   tonalThresholdDb: 25
+  tonalHoldThresholdDb: 18
   tonalWindowSeconds: 0.15
   onsetSeconds: 0.1
   releaseSeconds: 0.3
@@ -12166,6 +12185,7 @@ MonoBehaviour:
   saveWav: 1
   logMarkers: 0
   editorSpaceKeyBlow: 1
+  editorKeyMarkers: 1
 --- !u!4 &1783850464
 Transform:
   m_ObjectHideFlags: 0
@@ -13650,6 +13670,8 @@ MonoBehaviour:
   forwardMeters: 0.4
   belowEyeMeters: 0.3
   sideMeters: -0.09
+  groundClearanceMeters: 0.05
+  wallMarginMeters: 0.06
   recenterDistanceMeters: 0.35
   recenterAngleDegrees: 45
   sizeMeters: {x: 0.14, y: 0.07}
@@ -13669,6 +13691,17 @@ MonoBehaviour:
   labelColor: {r: 1, g: 1, b: 1, a: 1}
   pressDepthMeters: 0.015
   pressedFeedbackSeconds: 0.25
+  iconPrefab: {fileID: 0}
+  iconSizeMeters: {x: 0.17, y: 0.14}
+  iconGapMeters: 0.01
+  iconYaw: 180
+  iconHoverScale: 1.1
+  showTouchHint: 1
+  touchHintText: "\u4F38\u624B\u78B0\u9019\u88E1"
+  hintUntilPresses: 2
+  hintUntilOwnPresses: 0
+  touchHintColor: {r: 1, g: 0.85, b: 0.3, a: 1}
+  touchHintInstruction: "\u4F4E\u982D\u770B\u80F8\u524D\u7684\u6309\u9215\u3000\u4F38\u624B\u78B0\u4E00\u4E0B"
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
@@ -13744,7 +13777,7 @@ MonoBehaviour:
   catchThreshold: 1.2
   catchStep: 0.03
   allowDepthToggle: 1
-  showDepthState: 1
+  showDepthState: 0
   depthStateOffset: {x: -0.17, y: -0.14, z: 0.6}
   depthStateFontSize: 0.2
   depthOnColor: {r: 0.3, g: 1, b: 0.4, a: 1}

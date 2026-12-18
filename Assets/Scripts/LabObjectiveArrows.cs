@@ -1,5 +1,6 @@
 using UnityEngine;
 
+// 進實驗室前:第一次成功防禦後、天敵退開時,視野邊緣出現綠色箭頭指向要爬進去的窗戶(天敵走過來、攻擊時收起來,不和天敵方向箭頭混在一起)。
 // 實驗室目標箭頭:遭遇天敵、爬進實驗室(天敵關過關)後,
 //   1. 箭頭指向硬碟(還沒吃到)
 //   2. 吃到硬碟後,箭頭改指向出口窗戶
@@ -19,7 +20,12 @@ public class LabObjectiveArrows : MonoBehaviour
     [Tooltip("出口窗戶的位置(箭頭指這裡)。留空 = 自動用 Window Climb In 裡能往外爬(有室外落點)的窗戶中,離玩家最近的那扇的窗洞中心")]
     public Transform exitWindow;
 
+    [Tooltip("要爬進去的窗戶(進實驗室前箭頭指這裡)。留空 = Window Climb In 裡第一扇有室內落點的窗戶(南窗)")]
+    public Transform enterWindow;
+
     [Header("什麼時候顯示")]
+    [Tooltip("勾選 = 進實驗室前,天敵退開時也用視野邊緣箭頭指向要爬進去的窗戶")]
+    public bool showEnterArrow = true;
     [Tooltip("勾選 = 不管天敵關有沒有過,一直顯示(擺位置/調大小用,打包前要關)")]
     public bool alwaysShow = false;
     [Tooltip("勾選 = 吃到硬碟後玩家離開實驗室室內範圍(爬出去)就收掉箭頭")]
@@ -51,6 +57,8 @@ public class LabObjectiveArrows : MonoBehaviour
     [Header("外觀")]
     [Tooltip("指向硬碟的顏色")]
     public Color driveColor = new Color(0.25f, 1f, 0.35f, 0.95f);
+    [Tooltip("指向入口窗戶的顏色(進實驗室前)")]
+    public Color enterColor = new Color(0.25f, 1f, 0.35f, 0.95f);
     [Tooltip("指向出口窗戶的顏色")]
     public Color exitColor = new Color(1f, 0.85f, 0.2f, 0.95f);
     [Range(0f, 1f)] public float notch = 0.4f;
@@ -64,7 +72,7 @@ public class LabObjectiveArrows : MonoBehaviour
     [Header("除錯")]
     public bool logEvents = true;
 
-    public enum Goal { None, Drive, Exit, Done }
+    public enum Goal { None, Drive, Exit, Done, Enter }
 
     [Header("目前(唯讀)")]
     [SerializeField] Goal goal = Goal.None;
@@ -80,6 +88,7 @@ public class LabObjectiveArrows : MonoBehaviour
     bool driveBoundsOk;
     float shownAngle, angleVel;
     bool hasAngle;
+    bool markerForGoal = true;
     Color shownColor;
     bool dirty = true;
 
@@ -161,10 +170,27 @@ public class LabObjectiveArrows : MonoBehaviour
         return found;
     }
 
+    // 入口窗戶的窗洞中心
+    bool EnterTarget(out Vector3 center)
+    {
+        center = Vector3.zero;
+        if (enterWindow != null) { center = enterWindow.position; return true; }
+        if (windowClimb == null || windowClimb.windows == null) return false;
+        foreach (var w in windowClimb.windows)
+        {
+            if (w == null || w.opening == null || w.landing == null) continue;
+            var box = w.opening.GetComponent<Collider>();
+            center = box != null ? box.bounds.center : w.opening.transform.position;
+            return true;
+        }
+        return false;
+    }
+
     void UpdateGoal()
     {
         Goal want;
-        if (!alwaysShow && (level == null || level.CurrentPhase != HeronLevel.Phase.Passed)) want = goal == Goal.Done ? Goal.Done : Goal.None;
+        if (showEnterArrow && level != null && level.ClimbTime) want = Goal.Enter;
+        else if (!alwaysShow && (level == null || level.CurrentPhase != HeronLevel.Phase.Passed)) want = goal == Goal.Done ? Goal.Done : Goal.None;
         else if (goal == Goal.Done) want = Goal.Done;
         else if (!DriveEaten) want = Goal.Drive;
         else if (hideWhenLeftLab && !alwaysShow && !InsideLab()) want = Goal.Done;
@@ -175,6 +201,7 @@ public class LabObjectiveArrows : MonoBehaviour
         {
             string msg = want == Goal.Drive ? "箭頭指向硬碟"
                        : want == Goal.Exit ? "吃到硬碟了,箭頭改指向出口窗戶"
+                       : want == Goal.Enter ? "天敵退開,箭頭指向要爬進去的窗戶"
                        : want == Goal.Done ? "離開實驗室,箭頭收掉" : "箭頭關閉";
             Debug.Log("[LabObjectiveArrows] " + msg, this);
         }
@@ -268,6 +295,12 @@ public class LabObjectiveArrows : MonoBehaviour
             haveTarget = ExitTarget(out targetPos, out top);
             wantColor = exitColor;
         }
+        else if (goal == Goal.Enter)
+        {
+            haveTarget = EnterTarget(out targetPos);
+            wantColor = enterColor;
+        }
+        if (haveTarget) markerForGoal = goal != Goal.Enter;   // 入口窗戶的牆上已經有路線箭頭,不再加向下箭頭;淡出時維持原本的
 
         alpha = Mathf.MoveTowards(alpha, haveTarget ? 1f : 0f, dt / fadeSeconds);
         if (alpha <= 0f)
@@ -286,7 +319,7 @@ public class LabObjectiveArrows : MonoBehaviour
         c.r *= bright; c.g *= bright; c.b *= bright;
 
         // 目標上方的向下箭頭:尖端朝下,繞垂直軸轉向玩家
-        bool markerOn = showMarker;
+        bool markerOn = showMarker && markerForGoal;
         if (markerRenderer.enabled != markerOn) markerRenderer.enabled = markerOn;
         if (markerOn)
         {

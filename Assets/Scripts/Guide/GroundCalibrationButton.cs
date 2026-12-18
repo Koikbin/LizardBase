@@ -72,7 +72,7 @@ public class GroundCalibrationButton : MonoBehaviour
 
     bool ShouldShow()
     {
-        if (showMode == ShowMode.UntilCalibrated) return !GameProgress.GroundCalibrated;
+        if (showMode == ShowMode.UntilCalibrated) return !GameProgress.GroundCalibrated && !MissionHub.HideCalibration;
         if (runner == null || !runner.IsRunning || runner.IsShowingCompleteLine) return false;
         var step = runner.CurrentStep;
         if (step == null || !step.IsCompleteEvent(calibratedEvent)) { lastStep = -2; return false; }

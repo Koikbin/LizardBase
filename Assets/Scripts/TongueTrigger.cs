@@ -74,8 +74,10 @@ public class TongueTrigger : MonoBehaviour
     public float rearmBelow = 0.3f;
     [Tooltip("勾選 = 黏到螞蟻後舌頭自動把牠捲回嘴裡(不管還有沒有在吹),Reel In Seconds 秒捲完就吃掉。不勾 = 舊行為(停止吹、舌頭縮回才吃)")]
     public bool autoReelIn = true;
-    [Tooltip("捲回嘴裡要幾秒(真實)")]
+    [Tooltip("捲回嘴裡最少幾秒(真實);距離遠的照 Reel Max Speed 會更久")]
     [Min(0.05f)] public float reelInSeconds = 0.5f;
+    [Tooltip("捲回的平均速度上限(真實公尺/秒):遠的螞蟻要花比較久,才看得到牠沿著舌頭回來。0 = 不限制,一律 Reel In Seconds 秒")]
+    [Min(0f)] public float reelMaxSpeed = 6f;
 
     [Tooltip("抓取範圍沿螞蟻身體方向的總長度(公尺)。")]
     public float catchLength = 0.6f;
@@ -104,7 +106,7 @@ public class TongueTrigger : MonoBehaviour
     float windowEnd = -1f;
     float caughtLength;   // 黏住時的舌頭長度
     bool reeling;         // 正在把黏到的螞蟻捲回嘴裡
-    float reelStart, reelFrom;
+    float reelStart, reelFrom, reelDuration;
     readonly System.Collections.Generic.List<ITongueEdible> candidates = new System.Collections.Generic.List<ITongueEdible>();
 
     void Awake()
@@ -205,6 +207,7 @@ public class TongueTrigger : MonoBehaviour
     {
         UpdateDepthToggle();
         UpdateDepthStateLabel();
+        bool reelDone = false;
         if (IsOverridden)
         {
             // 被覆寫:不讀自己的輸入,長度直接用外部給的(外部自己會平滑)
@@ -218,9 +221,10 @@ public class TongueTrigger : MonoBehaviour
             RawInput = ReadInput();
             if (reeling && Caught != null)
             {
-                // 黏到螞蟻:舌頭從黏到的長度捲回嘴裡(先慢後快),螞蟻黏在舌尖跟著回來
-                float u = Mathf.Clamp01((Time.unscaledTime - reelStart) / reelInSeconds);
-                Extension = Mathf.Lerp(reelFrom, 0f, u * u);
+                // 黏到螞蟻:舌頭從黏到的長度捲回嘴裡(一開始慢一點),螞蟻黏在舌尖沿著舌頭回來,到嘴裡才吃掉
+                float u = Mathf.Clamp01((Time.time - reelStart) / reelDuration);
+                Extension = Mathf.Lerp(reelFrom, 0f, Mathf.Pow(u, 1.5f));
+                reelDone = u >= 1f;
             }
             else
             {
@@ -259,8 +263,10 @@ public class TongueTrigger : MonoBehaviour
         bool catchAllowed = !IsOverridden || overrideAllowCatch;
         if (Caught == null && catchAllowed && StrikeWindowOpen && Extension > catchAbove && tip != null)
             TryCatch();
-        else if (Caught != null && Extension < eatBelow)
+        // 自動捲回時要真的捲到嘴裡才吃(Eat Below × 8 公尺的舌頭 = 離嘴 0.8 公尺就消失);不是自動捲回才看 Eat Below
+        else if (Caught != null && (reeling && !IsOverridden ? reelDone : Extension < eatBelow))
         {
+            reeling = false;
             var eaten = Caught;
             Caught = null;
             eaten.OnEaten();
@@ -400,7 +406,8 @@ public class TongueTrigger : MonoBehaviour
             if (autoReelIn)
             {
                 reeling = true;
-                reelStart = Time.unscaledTime;
+                reelStart = Time.time;
+                reelDuration = Mathf.Max(0.05f, reelInSeconds, reelMaxSpeed > 0f ? z / reelMaxSpeed : 0f);
                 reelFrom = maxLength > 0f ? Mathf.Min(Extension, z / maxLength) : 0f;
             }
             return;

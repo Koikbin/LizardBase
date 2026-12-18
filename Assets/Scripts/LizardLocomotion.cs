@@ -41,6 +41,20 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private GameZone[] grabAnythingZones = new GameZone[0];
     [Tooltip("就算在上面的範圍裡也不能抓的碰撞體(例如看不見的擋牆)")]
     [SerializeField] private Collider[] neverClimbable = new Collider[0];
+    [Tooltip("勾選 = 拿手把時也能在上面的範圍裡抓任何牆面(和徒手一樣:靠近就吸上去、手往上伸不會把身體往下拉)。不勾 = 拿手把只能抓 Climbable 牆")]
+    [SerializeField] private bool zoneClimbWithControllers = true;
+    [Tooltip("勾選 = 拿手把在上面的範圍裡時,移動規則和徒手完全一樣:地面看校準高度、不看掌心方向、往頭的前方走、放開會滑一小段、爬牆平滑;" +
+             "而且往上伸的手不會帶動身體。不勾 = 2026-12-16 早上的舊規則")]
+    [SerializeField] private bool zoneControllersLikeHands = true;
+    [Tooltip("拿手把照徒手規則爬牆時,兩手都離開牆之後這麼久(秒)內先停在原地不往下掉;換手、經過窗洞短暫抓空時不會一頓一頓往下掉。0 = 馬上掉")]
+    [SerializeField] private float controllerReleaseGrace = 0.3f;
+    private float climbGraceLeft;
+    [Tooltip("拿手把時:手離校準地面不到這麼高(真實公尺)就當成在地上爬,不會吸到旁邊的牆或桌腳")]
+    [SerializeField] private float controllerZoneGroundMargin = 0.2f;
+    [Tooltip("拿手把時,手離牆多近就吸上去抓住(真實公尺)。2026-12-16 實測:站在南窗下的岩石平台上,手離實驗室牆面還差 0.4~0.6")]
+    [SerializeField] private float controllerZoneGrabRadius = 0.5f;
+    [Tooltip("拿手把時,抓住後手離牆多遠才放開(真實公尺),要比上面大")]
+    [SerializeField] private float controllerZoneReleaseRadius = 0.6f;
     [Tooltip("在上面的範圍裡,掌心離牆多近就吸上去抓住(真實公尺;範圍外用 Grab Radius)")]
     [SerializeField] private float zoneGrabRadius = 0.3f;
     [Tooltip("在上面的範圍裡,已經抓著時掌心離牆多遠才放開(真實公尺)")]
@@ -262,6 +276,7 @@ public class LizardLocomotion : MonoBehaviour
     /// 目前的地面高度(真實公尺,從真實地板算;用手時手掌低於這個 + 餘裕 = 抓地)
     public float GroundHeight => seated ? seatedGroundHeight : 0f;
     private bool handMode;
+    private bool controllersLikeHands;   // 這一幀:拿手把、在「任何牆面都能抓」的範圍裡 → 照徒手的規則
     /// 用手轉向:是否啟用、最近一次轉的方向(-1 = 往左、+1 = 往右)和時間(偵錯面板用)
     public bool HandSnapTurnEnabled => enableHandSnapTurn;
     public bool HandTurnLocked => (leftHand != null && leftHand.turnState == TurnState.Locked) || (rightHand != null && rightHand.turnState == TurnState.Locked);
@@ -619,6 +634,8 @@ public class LizardLocomotion : MonoBehaviour
     private void Tick(float deltaTime, bool leftGrip, bool rightGrip)
     {
         InSwamp = DetectSwamp();
+        controllersLikeHands = !handMode && zoneControllersLikeHands && ZoneClimbOn
+            && (InGrabAnythingZone(transform.position) || InGrabAnythingZone(leftHand.position) || InGrabAnythingZone(rightHand.position));
         UpdateGrab(leftHand, leftGrip);
         UpdateGrab(rightHand, rightGrip);
 
@@ -629,6 +646,9 @@ public class LizardLocomotion : MonoBehaviour
 
         // 兩手都抓住時採用移動較多的那隻，這樣放著不動的手不會讓另一隻手的拉動減半
         Vector3 bodyMove = leftMove.sqrMagnitude >= rightMove.sqrMagnitude ? leftMove : rightMove;
+        // 拿手把爬牆:有一隻手正在往下拉(身體往上)就用那隻,往上伸的另一隻手動得再快也不會搶走
+        if (controllersLikeHands && leftHand.onClimbable && rightHand.onClimbable && (leftMove.y > 0f) != (rightMove.y > 0f))
+            bodyMove = leftMove.y > 0f ? leftMove : rightMove;
         bodyMove = SmoothClimb(bodyMove, deltaTime);
         // 用手往牆面快速推 → 彈開(這一幀不照手的拉動移動)
         if (TryPushOff(leftHand) || TryPushOff(rightHand)) bodyMove = Vector3.zero;
@@ -646,12 +666,14 @@ public class LizardLocomotion : MonoBehaviour
         bool hangWhileBlocked = MoveBlockedBy != null && !characterController.isGrounded;
 
         UpdateWallHold();
-        bool supported = IsClimbing || wallHold;
+        if (IsClimbing) climbGraceLeft = controllersLikeHands ? controllerReleaseGrace : 0f;
+        else climbGraceLeft = controllersLikeHands && !airborne && !characterController.isGrounded ? climbGraceLeft - deltaTime : 0f;
+        bool supported = IsClimbing || wallHold || climbGraceLeft > 0f;
         if (wasSupported && !supported && !characterController.isGrounded)
             Debug.Log($"[Loco] 從牆上放開,會往下掉:{lastClimbRelease}(左手 追蹤={leftHand.tracked} 抓牆={leftHand.onClimbable},右手 追蹤={rightHand.tracked} 抓牆={rightHand.onClimbable})");
         wasSupported = supported;
 
-        if (IsClimbing || wallHold)
+        if (supported)
         {
             verticalVelocity = 0f;
             airborne = false;               // 跳到一半抓住石頭側面 → 停住,改成攀爬
@@ -687,7 +709,8 @@ public class LizardLocomotion : MonoBehaviour
             airVelocity = Vector3.zero;
         }
 
-        bodyMove += Slide(deltaTime);
+        if (MoveBlockedBy == null) bodyMove += Slide(deltaTime);
+        else bodyMove = Vector3.zero;   // 被定住:反彈、下滑也不算
 
         if (MoveBlockedBy == null) TryJump();
 
@@ -944,6 +967,9 @@ public class LizardLocomotion : MonoBehaviour
                 {
                     RaycastHit hit = rayResults[i];
                     if (hit.collider == null || hit.collider.transform.IsChildOf(transform)) continue;
+                    // 只貼直立的面。手往斜上方伸時射線會打到窗台底面(法線朝正下方),拿它當牆會把往上的移動整個去掉:
+                    // 2026-12-16 實測,在南窗下 16.73 怎麼拉都上不去,卡了 10 秒
+                    if (Mathf.Abs(hit.normal.y) > 0.7f) continue;
                     if (!IsClimbableSurface(hit.collider, hit.point, hit.normal)) continue;
                     if (!found || hit.distance < best.distance) { best = hit; found = true; }
                 }
@@ -994,7 +1020,7 @@ public class LizardLocomotion : MonoBehaviour
     private Vector3 climbVelocity;
     private Vector3 SmoothClimb(Vector3 move, float deltaTime)
     {
-        if (!handMode || !IsClimbing || (handClimbSmoothing <= 0f && handClimbStillSpeed <= 0f))
+        if (!(handMode || controllersLikeHands) || !IsClimbing || (handClimbSmoothing <= 0f && handClimbStillSpeed <= 0f))
         {
             climbVelocity = Vector3.zero;
             return move;
@@ -1008,7 +1034,7 @@ public class LizardLocomotion : MonoBehaviour
     // 用手時:放開地面後照放手前的速度再滑一小段,速度在 Glide Seconds 內線性減到 0
     private Vector3 Glide(Vector3 handMove, float deltaTime)
     {
-        if (!handMode || glideSeconds <= 0f || airborne || IsClimbing || InSwamp || IsSliding) { ResetGlide(); return Vector3.zero; }
+        if (!(handMode || controllersLikeHands) || glideSeconds <= 0f || airborne || IsClimbing || InSwamp || IsSliding) { ResetGlide(); return Vector3.zero; }
         bool groundGrab = (leftHand.isGrabbing && !leftHand.onClimbable) || (rightHand.isGrabbing && !rightHand.onClimbable);
         if (groundGrab)
         {
@@ -1048,6 +1074,7 @@ public class LizardLocomotion : MonoBehaviour
         airVelocity = Vector3.zero;
         wallHold = false;
         wasSupported = false;
+        climbGraceLeft = 0f;
         slideSpeed = 0f;
         IsSliding = false;
         bounceRemaining = 0f;
@@ -1233,13 +1260,15 @@ public class LizardLocomotion : MonoBehaviour
         }
 
         // 範圍內任何物件都可以抓:手在校準地面高度(爬行)時不算,照樣當地面
-        bool inZone = handMode && grabAnythingZones.Length > 0 && InGrabAnythingZone(hand.position);
-        bool anyClimbable = inZone && !TouchingVirtualGround(hand);
+        bool inZone = ZoneClimbOn && InGrabAnythingZone(hand.position);
+        bool anyClimbable = inZone && !(handMode ? TouchingVirtualGround(hand) : ControllerNearGround(hand));
         float radius = (hand.isGrabbing ? releaseRadius : grabRadius) * SizeScale;
         FindSurfaces(hand.position, radius, out bool touchingGround, out bool touchingClimbable);
         // 實驗室範圍:掌心離任何牆面(不是地板)zoneGrabRadius 內就吸上去
         if (anyClimbable && !touchingClimbable)
-            touchingClimbable = ZoneWallTouch(hand.position, (hand.isGrabbing ? zoneReleaseRadius : zoneGrabRadius) * SizeScale);
+            touchingClimbable = ZoneWallTouch(hand.position, (handMode
+                ? (hand.isGrabbing ? zoneReleaseRadius : zoneGrabRadius)
+                : (hand.onClimbable ? controllerZoneReleaseRadius : controllerZoneGrabRadius)) * SizeScale);
         // 手指(指尖 + 中段)碰到牆也算抓住
         if (handMode && grabWithFingers && !touchingClimbable && hand.fingerCount > 0)
         {
@@ -1254,7 +1283,10 @@ public class LizardLocomotion : MonoBehaviour
         // 剛往牆推、彈開:一小段時間內手碰到牆不抓
         if (Time.time < noClimbUntil) touchingClimbable = false;
         // 用手:地面改看校準的虛擬平面,不看模型表面
-        if (handMode) touchingGround = TouchingVirtualGround(hand);
+        if (handMode || controllersLikeHands) touchingGround = TouchingVirtualGround(hand);
+        // 拿手把、在這個範圍裡站著時:手放到校準的地面高度也算摸到地。
+        // 站在岩石平台邊緣時手下面是空的,只看模型表面會摸不到地、爬不過去(2026-12-16 卡在南窗下的平台約 60 秒)
+        else if (inZone && !touchingClimbable && characterController.isGrounded && TouchingVirtualGround(hand)) touchingGround = true;
 
         // 沼澤裡手抓不住地面(泥巴),只能揮手;旁邊的岩壁(Climbable)還是可以抓著爬出去
         if (InSwamp) touchingGround = false;
@@ -1295,6 +1327,18 @@ public class LizardLocomotion : MonoBehaviour
         return y <= GroundHeight + margin;
     }
 
+    // 「任何牆面都能抓」的範圍現在有沒有作用(徒手一定有;拿手把看 Zone Climb With Controllers)
+    private bool ZoneClimbOn => grabAnythingZones.Length > 0 && (handMode || (zoneClimbWithControllers && !UseSimulatedHands));
+
+    // 拿手把:手放低(接近校準的地面高度)= 在地上爬,不吸牆。已經抓著牆、人懸空時不算,手往下拉到底才不會突然鬆開
+    private bool ControllerNearGround(Hand hand)
+    {
+        if (trackingSpace == null) return false;
+        if (hand.onClimbable && !characterController.isGrounded) return false;
+        float y = trackingSpace.InverseTransformPoint(hand.position).y;
+        return y <= GroundHeight + (hand.onClimbable ? groundGrabMargin : controllerZoneGroundMargin);
+    }
+
     // 頭(攝影機)到手的線有穿過 Climbable 表面 = 手在牆裡面
     private bool HandInsideClimbable(Hand hand)
     {
@@ -1322,6 +1366,7 @@ public class LizardLocomotion : MonoBehaviour
             hand.palmAngle = Vector3.Angle(hand.palmNormal, Vector3.down);
             return hand.palmAngle <= palmDownMaxAngle + (alreadyOnGround ? palmDownHysteresis : 0f);
         }
+        if (controllersLikeHands) return true;   // 和徒手一樣不看掌心方向
         if (!requirePalmDown || UseSimulatedHands || hand.anchor == null) return true;
         Vector3 local = leftPalmLocalNormal;
         if (hand.side > 0f) local.x = -local.x;   // 右手
@@ -1346,7 +1391,7 @@ public class LizardLocomotion : MonoBehaviour
     {
         if (IsNeverClimbable(c)) return false;
         if (c.CompareTag(ClimbableTag)) return true;
-        return handMode && grabAnythingZones.Length > 0 && normal.y < zoneWallMaxNormalY && InGrabAnythingZone(at);
+        return ZoneClimbOn && normal.y < zoneWallMaxNormalY && InGrabAnythingZone(at);
     }
 
     static Vector3[] zoneDirs;
@@ -1420,7 +1465,10 @@ public class LizardLocomotion : MonoBehaviour
             if (handMode && handClimbMaxSpeed > 0f && handDelta.magnitude / deltaTime > handClimbMaxSpeed * SizeScale) return Vector3.zero;
             Vector3 climbMove = -handDelta * climbPullGain;
             // 手往上伸(換位置)不把身體往下拉,只有往下拉手才把身體往上;要下去就放手
-            if (handMode && climbReachUpNoPull && climbMove.y < 0f) climbMove.y = 0f;
+            // 拿手把時只在「任何牆面都能抓」的範圍裡這樣(吸附距離大,往上伸時手一直算抓著);其他牆照舊可以往下爬
+            if (climbReachUpNoPull && climbMove.y < 0f && (handMode || (ZoneClimbOn && InGrabAnythingZone(hand.position)))) climbMove.y = 0f;
+            // 拿手把:手主要在往上伸時,順帶的左右、前後晃動也不帶動身體
+            if (controllersLikeHands && handDelta.y > 0f && handDelta.y > 0.5f * new Vector2(handDelta.x, handDelta.z).magnitude) return Vector3.zero;
             return climbMove;
         }
 
@@ -1448,7 +1496,7 @@ public class LizardLocomotion : MonoBehaviour
             if (Mathf.Abs(Vector3.Dot(horizontal, r)) > Mathf.Abs(Vector3.Dot(horizontal, f)) * snapTurnSideRatio) return Vector3.zero;
         }
         // 用手:只往頭的前方走,走多少 = 手往後拖的量(左右的手部移動不算,轉向靠真的轉身)
-        if (handMode && steerByHead)
+        if ((handMode || controllersLikeHands) && steerByHead)
         {
             Vector3 headForward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
             return headForward * Mathf.Max(0f, Vector3.Dot(move, headForward));

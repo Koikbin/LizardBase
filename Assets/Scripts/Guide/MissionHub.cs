@@ -4,7 +4,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // 場景1 的任務選單(新流程)。
-//   1. 從火箭內出發 → 爬下斜坡(離開起點 Exit Rocket Meters)→ 直接開始第一關 First Level Id(叢林吃螞蟻,不用選)
+//   0. Menu On Landing 勾選時:一落地就跳選單(森林 / 地洞 / USB 都可以先選),下面的 1 不走
+//   1. 從火箭內出發 → 爬下斜坡(離開起點 Exit Rocket Meters)→ 直接開始第一關 First Level Id(叢林吃螞蟻,不用選、不再黑畫面傳送)
 //   2. 之後的選單是傳送門按鈕(水晶洞 = 地洞 / 實驗室 = 拿取 USB),選了 → 依序顯示那一關的說明面板(InfoPanel,按「開始」)→ 淡出 → 傳送到那一關的起點 → 淡入 → 說那一關的目標
 //   3. 達成完成條件(吃幾隻螞蟻、喝幾顆水珠、收到某個事件、走進某個範圍,有設定的全部都要達成)
 //      → 記成完成、說完成句、那一關末端的傳送門出現
@@ -22,6 +23,10 @@ public class MissionHub : MonoBehaviour
     public static readonly HashSet<string> Completed = new HashSet<string>();
     public static string CurrentLevel;      // 進行中的關卡 id;空的 = 在選單
     public static bool MissionComplete;     // 回報太空艙了 → 實驗室顯示任務成功
+
+    static MissionHub instance;
+    /// 這一關正在玩(已經選了別關、正在傳送或看說明面板時 = 不算)
+    public static bool IsPlaying(string id) => CurrentLevel == id && !(instance != null && instance.busy);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() => ResetMission();
@@ -76,6 +81,8 @@ public class MissionHub : MonoBehaviour
     public Transform rocketSpawn;
     [Tooltip("離開起點這麼遠(實際公尺)才跳出選單")]
     public float exitRocketMeters = 1.2f;
+    [Tooltip("勾選 = 一落地(進場景)就跳出任務選單,三個任務都可以選;不勾 = 先爬出火箭,再照 First Level Id")]
+    public bool menuOnLanding = true;
     [Tooltip("離開火箭後直接開始的關卡代號,不跳選單。空的 = 一開始就跳選單")]
     public string firstLevelId = "forest";
     [TextArea(1, 4)] public string arriveLine = "你已經抵達 Nova7 星球\n爬下斜坡　離開太空艙";
@@ -119,6 +126,10 @@ public class MissionHub : MonoBehaviour
     bool busy;                    // 面板 / 傳送 / 結束中
     readonly List<GuideScript> created = new List<GuideScript>();
 
+    // 選任務、看說明面板時先不顯示「校準地面」按鈕(會和任務按鈕疊在一起),開始關卡才出現
+    public static bool HideCalibration { get; private set; }
+    GuideGroundReminder groundReminder;
+
     const string ChoosePrefix = "mission_choose_";
 
     Level Find(string id) => levels.Find(l => l != null && l.id == id);
@@ -126,10 +137,13 @@ public class MissionHub : MonoBehaviour
 
     void Awake()
     {
+        instance = this;
         if (runner != null) runner.playOnStart = false;   // 不播 Scene1GuideScript(舊的直線流程)
         locomotion = FindFirstObjectByType<LizardLocomotion>();
         if (locomotion != null) { player = locomotion.transform; controller = player.GetComponent<CharacterController>(); }
         tongue = FindFirstObjectByType<TongueTrigger>();
+        groundReminder = FindFirstObjectByType<GuideGroundReminder>();
+        HideCalibration = menuOnLanding && string.IsNullOrEmpty(CurrentLevel);
         if (checkpoints == null) checkpoints = FindFirstObjectByType<LevelCheckpoints>();
         foreach (var l in levels)
         {
@@ -153,6 +167,7 @@ public class MissionHub : MonoBehaviour
 
     void OnDestroy()
     {
+        HideCalibration = false;
         foreach (var s in created) if (s != null) Destroy(s);
     }
 
@@ -172,6 +187,11 @@ public class MissionHub : MonoBehaviour
 
         // 第一次進場景1:先爬出太空艙
         yield return new WaitForSeconds(1.5f);
+        if (menuOnLanding)
+        {
+            OpenMenu(null);
+            yield break;
+        }
         if (player != null)
         {
             PlayLine(arriveLine);
@@ -179,7 +199,7 @@ public class MissionHub : MonoBehaviour
             while (Horizontal(player.position - from) < exitRocketMeters * PlayerScale()) yield return null;
         }
         var first = string.IsNullOrEmpty(firstLevelId) ? null : Find(firstLevelId);
-        if (first != null && !Completed.Contains(first.id)) StartCoroutine(ChooseRoutine(first));
+        if (first != null && !Completed.Contains(first.id)) StartCoroutine(ChooseRoutine(first, false));   // 人已經在叢林旁,不傳送
         else OpenMenu(null);
     }
 
@@ -211,6 +231,7 @@ public class MissionHub : MonoBehaviour
         var open = levels.FindAll(l => l != null && !Completed.Contains(l.id));
         if (open.Count == 0) return;
         menuOpen = true;
+        HideCalibration = true;
         menuPortal = fromPortal;
         PlayLine(fromPortal == null ? firstMenuLine : nextMenuLine, menuInstruction);
         float x0 = -(open.Count - 1) * 0.5f * buttonSpacingMeters;
@@ -230,6 +251,7 @@ public class MissionHub : MonoBehaviour
     void CloseMenu(string line)
     {
         menuOpen = false;
+        HideCalibration = false;
         menuPortal = null;
         foreach (var l in levels) if (l != null && l.button != null) l.button.gameObject.SetActive(false);
         if (line != null) PlayLine(line);
@@ -247,13 +269,16 @@ public class MissionHub : MonoBehaviour
         StartCoroutine(ChooseRoutine(l));
     }
 
-    IEnumerator ChooseRoutine(Level l)
+    IEnumerator ChooseRoutine(Level l, bool teleport = true)
     {
         busy = true;
+        HideCalibration = true;
         Log($"前往「{l.displayName}」");
         // 先離開上一關(那一關的傳送門收起來)、傳送到這一關的起點,再在起點看訓練面板
         if (active != null && active.portal != null) active.portal.SetActive(false);
-        if (l.start != null) yield return Teleport(l.start);
+        // 已經站在那一關起點附近(落地選森林):不用黑畫面傳送
+        if (teleport && l.start != null && player != null && Vector3.Distance(player.position, l.start.position) < 2f * PlayerScale()) teleport = false;
+        if (teleport && l.start != null) yield return Teleport(l.start);
         if (l.panels != null)
         {
             foreach (var p in l.panels)
@@ -281,6 +306,7 @@ public class MissionHub : MonoBehaviour
     void BeginLevel(Level l)
     {
         active = l;
+        HideCalibration = false;
         CurrentLevel = l.id;
         activeDone = Completed.Contains(l.id);
         antStart = AntWander.EatenCount;
@@ -325,6 +351,7 @@ public class MissionHub : MonoBehaviour
         if (active.antGoal > 0) parts.Add(string.Format(antProgressFormat, Mathf.Min(Ants, active.antGoal), active.antGoal));
         if (active.waterGoal > 0) parts.Add(string.Format(waterProgressFormat, Mathf.Min(waterCount, active.waterGoal), active.waterGoal));
         string text = string.Join("　", parts.ToArray());
+        if (groundReminder != null && !GameProgress.GroundCalibrated) text = text.Length > 0 ? text + "\n" + groundReminder.reminder : groundReminder.reminder;
         if (text == lastProgress) return;
         lastProgress = text;
         runner.SetExtraInstruction(text);

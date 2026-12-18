@@ -146,8 +146,7 @@ public class AntWander : MonoBehaviour, ITongueEdible
 
         if (IsCaught)
         {
-            if (holder != null) transform.position = holder.position;
-            return;
+            return;   // 位置在 LateUpdate 跟著舌尖(等舌頭這一幀的長度算完)
         }
 
         // 玩家身體靠近 → 遠離身體;舌尖靠近 → 遠離舌尖;都會通知附近的。
@@ -609,12 +608,54 @@ public class AntWander : MonoBehaviour, ITongueEdible
     }
     public string DisplayName => name;
 
-    public void SetCaught(Transform by) { IsCaught = true; holder = by; caughtAt = transform.position; }
+    public void SetCaught(Transform by)
+    {
+        IsCaught = true;
+        holder = by;
+        caughtAt = transform.position;
+        caughtRotation = transform.rotation;
+        caughtScale = transform.localScale;
+        caughtTime = Time.time;
+        caughtTipZ = by != null ? by.localPosition.z : 0f;
+    }
 
-    public void Release() { IsCaught = false; holder = null; }
+    public void Release()
+    {
+        if (IsCaught) RestoreAfterCaught();
+        IsCaught = false;
+        holder = null;
+    }
+
+    // ---- 被舌頭黏住:踩在舌尖上、頭朝玩家的嘴,沿著舌頭被拉回來,快到嘴邊時縮小(吞下去) ----
+    const float StickSeconds = 0.12f;          // 從原地貼到舌尖、轉正要幾秒
+    const float SwallowMeters = 1f;            // 離嘴這麼近(真實公尺)開始縮小
+    const float SwallowScale = 0.15f;          // 到嘴裡時剩多大
+    Quaternion caughtRotation;
+    Vector3 caughtScale = Vector3.one;
+    float caughtTime, caughtTipZ;
+
+    void RestoreAfterCaught()
+    {
+        transform.localScale = caughtScale;
+        transform.rotation = caughtRotation;
+    }
+
+    void LateUpdate()
+    {
+        if (!IsCaught || holder == null) return;
+        float u = Mathf.SmoothStep(0f, 1f, (Time.time - caughtTime) / StickSeconds);
+        // holder = 舌尖,往前(+Z)是舌頭伸出的方向;螞蟻的頭朝反方向(朝嘴)
+        Quaternion along = Quaternion.LookRotation(-holder.forward, holder.up) * Quaternion.Euler(0f, yawOffsetDeg, 0f);
+        transform.SetPositionAndRotation(Vector3.Lerp(caughtAt, holder.position, u), Quaternion.Slerp(caughtRotation, along, u));
+        // 舌尖的本地 Z = 離嘴多遠(真實公尺);一開始就很近的,從原本大小縮到嘴裡
+        float from = Mathf.Min(SwallowMeters, caughtTipZ);
+        float k = from > 1e-4f ? Mathf.Clamp01(holder.localPosition.z / from) : 1f;
+        transform.localScale = caughtScale * Mathf.Lerp(SwallowScale, 1f, k);
+    }
 
     public void Eat()
     {
+        if (IsCaught) RestoreAfterCaught();
         IsCaught = false;
         holder = null;
         eaten = true;

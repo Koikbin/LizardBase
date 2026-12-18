@@ -43,6 +43,8 @@ public class HeronLevel : MonoBehaviour
     public TMP_FontAsset font;
 
     [Header("觸發")]
+    [Tooltip("只在任務選單的這一關進行中天敵才會攻擊(MissionHub 的關卡 id,usb = 拿取 USB)。換到別關時天敵回原位待命。空的 = 不管哪一關都會觸發")]
+    public string onlyDuringLevel = "usb";
     [Tooltip("玩家(頭或腳底)走進這個範圍 = 天敵關開始")]
     public GameZone triggerZone;
     [Tooltip("保險:玩家水平位置離這個點不到 Near Trigger Radius 也觸發(避免繞過觸發範圍)。預設 = 實驗室中心")]
@@ -153,9 +155,15 @@ public class HeronLevel : MonoBehaviour
     [Tooltip("衝過來的速度 = 追人速度 × 這個倍數")]
     [Min(1f)] public float postLabChargeSpeedMul = 2.5f;
     [Tooltip("出實驗室後,紅黃標靶每個幾秒內要打中(真實)")]
-    [Min(0.3f)] public float postLabTargetSeconds = 2.5f;
+    [Min(0.3f)] public float postLabTargetSeconds = 6f;
+    [Tooltip("天敵停到面前後,先讓玩家看字幕幾秒(真實),標靶才出現;這段時間天敵幾乎靜止、不會啄")]
+    [Min(0f)] public float postLabReadySeconds = 2.5f;
+    [Tooltip("「用舌頭攻擊他」字幕顯示幾秒(真實)")]
+    [Min(0.5f)] public float postLabCounterLineSeconds = 8f;
     [TextArea(1, 3)] public string postLabStartLine = "小心，天敵追出來了！";
-    [TextArea(1, 3)] public string postLabCounterLine = "天敵衝過來了！用舌頭打標靶！";
+    [TextArea(1, 3)] public string postLabCounterLine = "我們現在用舌頭攻擊他，讓他失去行動能力！";
+    [Tooltip("出實驗室後,噴射段結束、天敵開始衝過來時的字幕(取代「準備膨脹防禦」)")]
+    [TextArea(1, 3)] public string postLabChargeLine = "天敵衝過來了！準備用舌頭攻擊他！";
     [TextArea(1, 3)] public string postLabDoneLine = "天敵被打跑了！";
 
     [Header("反擊:舌頭打小標靶")]
@@ -212,7 +220,11 @@ public class HeronLevel : MonoBehaviour
     [Tooltip("全黑停幾秒(真實)")]
     [Min(0f)] public float stunBlackSeconds = 0.4f;
     [Tooltip("畫面亮回來時的字幕")]
-    [TextArea(1, 2)] public string stunLine = "你被天敵攻擊了，暫時動不了！快膨脹保護自己！";
+    [TextArea(1, 2)] public string stunLine = "我們被天敵啄中，失去行動能力了！快膨脹保護自己！";
+    [Tooltip("出實驗室後被啄中,畫面亮回來時的字幕(這時不用膨脹,要用舌頭)")]
+    [TextArea(1, 2)] public string postLabStunLine = "我們被天敵啄中，失去行動能力了！快用舌頭攻擊他！";
+    [Tooltip("勾選 = 每次被啄中,趁畫面全黑時把視角轉向天敵(亮回來就正對天敵)")]
+    public bool faceHeronOnStun = true;
     [Tooltip("字幕顯示幾秒(真實)")]
     [Min(0.5f)] public float stunLineSeconds = 4f;
     public bool Stunned { get; private set; }
@@ -501,7 +513,7 @@ public class HeronLevel : MonoBehaviour
         if (triggerZone == null && nearTriggerRadius <= 0f) Debug.LogWarning("[HeronLevel] 沒有觸發範圍,也沒有靠近實驗室的保險,天敵關不會開始。", this);
         if (windowZones == null || windowZones.Length == 0) Debug.LogWarning("[HeronLevel] 沒有指定窗戶範圍,永遠不會過關。", this);
         if (heronStart != null) heron.SetHome(heronStart.position, heronStart.rotation);
-        if (font != null) font.TryAddCharacters(speaker + freezeLine + warningLine + targetLine + filledLine + windupLine + blockedLine + tooCloseLine
+        if (font != null) font.TryAddCharacters(speaker + freezeLine + stunLine + postLabStunLine + postLabChargeLine + warningLine + targetLine + filledLine + windupLine + blockedLine + tooCloseLine
             + timingWindupLine + perfectLine + counterLine + counterFailLine + postLabStartLine + postLabCounterLine + postLabDoneLine, out _);
         if (counterEnabled || postLabEncounter)
         {
@@ -542,25 +554,52 @@ public class HeronLevel : MonoBehaviour
         Log($"待命:天敵站在 {heron.transform.position:F2},等玩家進觸發範圍(逃開距離 {EscapeDistance:F2} m)");
     }
 
+    bool MissionActive => string.IsNullOrEmpty(onlyDuringLevel) || MissionHub.IsPlaying(onlyDuringLevel);
+
+    // 玩家換到別關:天敵收手、回原位待命
+    void StandDown()
+    {
+        Log($"不在「{onlyDuringLevel}」任務中,天敵回原位待命");
+        // 別的系統設的「不能移動」(例如關卡說明面板)不要被 EndLevel 清掉
+        string block = loco != null ? loco.MoveBlockedBy : null;
+        bool others = block != null && block != "被天敵攻擊,暫時動不了" && block != "天敵要啄,嚇呆了";
+        postLab = false;
+        postLabDone = false;
+        postLabCounterAt = 0f;
+        SetPhase(Phase.Idle);   // 要在 EndLevel 前面:膨脹的例外規則看目前階段
+        EndLevel();
+        if (others) loco.MoveBlockedBy = block;
+        heron.approachOnly = false;
+        heron.painAfterRecoilArrived = false;
+        heron.idleWander = idleWander;
+        heron.ResetRound();
+    }
+
     void Update()
     {
+        if (!MissionActive && CurrentPhase != Phase.Dead)   // Dead = 正在重新載入,不插手
+        {
+            if (CurrentPhase != Phase.Idle) StandDown();
+            return;
+        }
         if (loco != null)
         {
             bool lockFace = faceLockInDefense && CurrentPhase == Phase.BChase;
             loco.TurnBlockedBy = lockFace ? "膨脹防禦中,強制面向天敵"
+                : Stunned ? "被啄中,失去行動能力"
                 : blockTurnWhileAttacked && InLevel && heron != null && heron.CurrentState == HeronThreat.State.Attack ? "天敵準備啄/正在啄" : null;
             if (lockFace) TickFaceLock();
             // 天敵停下要啄 → 嚇呆了不能動(到這一口結束;被啄中後天敵吃痛那幾秒可以逃);舌頭反擊中也不能動
             // 被啄中才定住:扣血後(Stunned)到擋下下一口之前不能動
             bool attackFreeze = freezeOnlyAfterHit ? Stunned
                 : heron != null && heron.CurrentState == HeronThreat.State.Attack && !heron.PainShaking;
-            bool freeze = freezeWhenAttacked && InLevel && heron != null && (attackFreeze || CounterRunning);
+            bool freeze = freezeWhenAttacked && InLevel && heron != null && (attackFreeze || CounterRunning || postLabCounterAt > 0f);
             string why = !freeze ? null : Stunned ? "被天敵攻擊,暫時動不了" : "天敵要啄,嚇呆了";
             // 只收自己設的「不能移動」;別的系統設的(例如關卡說明面板顯示中)不要清掉
             bool othersLock = loco.MoveBlockedBy != null && loco.MoveBlockedBy != "被天敵攻擊,暫時動不了" && loco.MoveBlockedBy != "天敵要啄,嚇呆了";
             if (why != loco.MoveBlockedBy && !(why == null && othersLock))
             {
-                if (why != null && !Stunned && freezeLine.Length > 0 && Time.time >= nextFreezeLineAt) { Say(freezeLine, 2f); nextFreezeLineAt = Time.time + 6f; }
+                if (why != null && !Stunned && !postLab && freezeLine.Length > 0 && Time.time >= nextFreezeLineAt) { Say(freezeLine, 2f); nextFreezeLineAt = Time.time + 6f; }
                 Log(why != null ? $"玩家不能移動({why})" : "玩家可以移動了");
                 loco.MoveBlockedBy = why;
             }
@@ -594,14 +633,15 @@ public class HeronLevel : MonoBehaviour
                 {
                     Log($"天敵逼近到 {FlatDistance():F2}(≤ {tooCloseDistance:F2}),標靶 {Hits}/{HitsToFill} 沒填滿,直接進膨脹防禦");
                     EnterB();
-                    Say(tooCloseLine);
+                    Say(postLab ? postLabChargeLine : tooCloseLine);
                     break;
                 }
                 if (Time.time >= phaseEndTime)
                 {
                     Log($"標靶時間到,沒填滿({Hits}/{HitsToFill})");
                     EnterB();
-                    if (noShootInDefense) Say(tooCloseLine);
+                    if (postLab) Say(postLabChargeLine);
+                    else if (noShootInDefense) Say(tooCloseLine);
                 }
                 break;
 
@@ -668,6 +708,7 @@ public class HeronLevel : MonoBehaviour
                 LogWindupExpansion();
                 TickTiming();
                 TickCounter();
+                TickPostLabCounter();
                 // 撲出去(或被擋下撞開)了:不再慢動作,用撲咬速度(反擊中天敵定住,不要蓋掉)
                 if (biteSlow && slowRamp && !counterFrozen && heron.CurrentBitePhase != HeronThreat.BitePhase.Windup && heron.CurrentBitePhase != HeronThreat.BitePhase.Waiting)
                 {
@@ -811,8 +852,10 @@ public class HeronLevel : MonoBehaviour
     public bool HeronComing => CurrentPhase == Phase.ABuffer || CurrentPhase == Phase.AApproach
         || CurrentPhase == Phase.ATarget || CurrentPhase == Phase.BChase;
 
-    /// 天敵退開、該爬進實驗室的時候(兩次攻擊中間、開窗戶倒數):路線箭頭只在這時出現
-    public bool ClimbTime => CurrentPhase == Phase.ARecoil || CurrentPhase == Phase.AWindow;
+    /// 天敵退開、該爬進實驗室的時候(兩次攻擊中間、開窗戶倒數):指向窗戶的視野邊緣箭頭只在這時出現(不和天敵方向箭頭混在一起)
+    public bool ClimbTime => !postLab && (CurrentPhase == Phase.ARecoil || CurrentPhase == Phase.AWindow);
+    /// 第一次成功防禦後到進實驗室為止(天敵回來攻擊時也算):地上、牆上的路線箭頭一直亮著
+    public bool ShowLabRoute => !postLab && (ClimbTime || CanEnterLab);
     bool repositioning;
     float repositionStart;
     bool strafing;
@@ -942,7 +985,7 @@ public class HeronLevel : MonoBehaviour
             timingThisBite = false;
             heron.strikeAsSoonAsHeld = false;
             SetExpansionBlocked(true);
-            float total = bRampSeconds + counterTargetCount * postLabTargetSeconds + 1f;
+            float total = bRampSeconds + postLabReadySeconds + counterTargetCount * postLabTargetSeconds + 1f;
             heron.SetWindupLength(total, RampHeronSeconds(bRampSeconds, bSlowScale) + (total - bRampSeconds) * bSlowScale);
             StartRamp(RampKind.B, bRampSeconds, bSlowScale);
             Log($"出實驗室後:天敵衝到面前準備啄,{bRampSeconds:F1} 秒內慢到 x{bSlowScale:F3},接著出 {counterTargetCount} 個紅黃標靶(不用膨脹)");
@@ -1007,7 +1050,7 @@ public class HeronLevel : MonoBehaviour
         Log($"膨脹失敗,被戳,扣血,剩 {Hp}");
         if (knockbackOnHit) StartKnockback(0f);
         if (Hp <= 0) { Die(); return; }
-        if (freezeOnlyAfterHit && freezeWhenAttacked && !postLab) StartStun();
+        if (freezeOnlyAfterHit && freezeWhenAttacked) StartStun();
     }
 
     // ================= 被啄中:畫面黑一下,之後定住到擋下下一口 =================
@@ -1023,7 +1066,7 @@ public class HeronLevel : MonoBehaviour
     void StartStun()
     {
         if (stunRoutine != null) { StopCoroutine(stunRoutine); stunRoutine = null; RestoreFade(); }
-        SetStunned(true, $"扣血後剩 {Hp},要膨脹擋下下一口才能動");
+        SetStunned(true, $"扣血後剩 {Hp},要{(postLab ? "用舌頭打中標靶" : "膨脹擋下下一口")}才能動");
         stunRoutine = StartCoroutine(StunRoutine());
     }
 
@@ -1048,14 +1091,29 @@ public class HeronLevel : MonoBehaviour
             stunFade.fadeTime = stunFadeSeconds;
             stunFade.FadeOut();
             yield return new WaitForSeconds(stunFadeSeconds + stunBlackSeconds);
+            FaceHeronOnStun(0f);   // 全黑時一次轉好,看不到畫面在轉
             stunFade.FadeIn();
             yield return new WaitForSeconds(stunFadeSeconds);
             stunFade.fadeTime = stunOldFadeTime;
             stunOldFadeTime = -1f;
         }
-        else Debug.LogWarning("[HeronLevel] 頭上沒有 OVRScreenFade,被啄中不變黑", this);
-        if (Stunned && InLevel) Say(stunLine, stunLineSeconds);
+        else
+        {
+            Debug.LogWarning("[HeronLevel] 頭上沒有 OVRScreenFade,被啄中不變黑", this);
+            FaceHeronOnStun(faceTurnSeconds);
+        }
+        if (Stunned && InLevel) Say(postLab ? postLabStunLine : stunLine, stunLineSeconds);
         stunRoutine = null;
+    }
+
+    // 被啄中:視角轉向天敵。天敵一直正對玩家,所以看「天敵面向的反方向」;
+    // 不用天敵的位置算,啄的時候身體離頭只有十幾公分,方向會不準
+    void FaceHeronOnStun(float seconds)
+    {
+        if (!faceHeronOnStun || loco == null || heron == null) return;
+        Vector3 back = -heron.FacingDirection; back.y = 0f;
+        Vector3 at = back.sqrMagnitude > 1e-6f ? HeadPos + back.normalized : heron.transform.position;
+        if (loco.TurnToFace(at, seconds, 3f)) Log("被啄中:視角轉向天敵");
     }
 
     // ================= 天敵卡在牆邊太久:搬到空曠點 =================
@@ -1106,7 +1164,7 @@ public class HeronLevel : MonoBehaviour
     void OnBiteCancelled()
     {
         if (CurrentPhase != Phase.BChase) return;
-        if (counterInWindup) StopCounter();
+        if (counterInWindup || postLabCounterAt > 0f) StopCounter();
         EndBiteSlow();
         SetExpansionBlocked(true);
         if (lineRunner != null) lineRunner.Stop();
@@ -1263,6 +1321,7 @@ public class HeronLevel : MonoBehaviour
     {
         counterPending = false;
         counterInWindup = false;
+        postLabCounterAt = 0f;
         if (counterTargets != null && counterTargets.Running) counterTargets.Stop();
         if (counterFrozen)
         {
@@ -1274,6 +1333,17 @@ public class HeronLevel : MonoBehaviour
     // ================= 出實驗室後 =================
 
     bool postLab, postLabDone, counterInWindup;
+    float postLabCounterAt;   // > 0 = 天敵已停在面前、字幕顯示中,到這個時間點才出標靶
+
+    void TickPostLabCounter()
+    {
+        if (postLabCounterAt <= 0f || Time.time < postLabCounterAt) return;
+        postLabCounterAt = 0f;
+        if (!postLab || counterTargets == null || heron.CurrentState != HeronThreat.State.Attack || heron.CurrentBitePhase != HeronThreat.BitePhase.Windup) return;
+        counterInWindup = true;
+        counterTargets.Begin(counterTargetCount, postLabTargetSeconds);
+        Log($"出實驗室後:出 {counterTargetCount} 個紅黃標靶,每個 {postLabTargetSeconds:F1} 秒");
+    }
 
     bool LeftLab()
     {
@@ -1404,10 +1474,9 @@ public class HeronLevel : MonoBehaviour
         {
             if (counterTargets != null && heron.CurrentBitePhase == HeronThreat.BitePhase.Windup)
             {
-                counterInWindup = true;
-                counterTargets.Begin(counterTargetCount, postLabTargetSeconds);
-                Say(postLabCounterLine, lineSeconds);
-                Log($"出實驗室後:天敵幾乎靜止,出 {counterTargetCount} 個紅黃標靶,每個 {postLabTargetSeconds:F1} 秒");
+                postLabCounterAt = Time.time + Mathf.Max(0.01f, postLabReadySeconds);
+                Say(postLabCounterLine, postLabCounterLineSeconds);
+                Log($"出實驗室後:天敵幾乎靜止,字幕「{postLabCounterLine}」,{postLabReadySeconds:F1} 秒後出標靶");
             }
         }
         else if (ramp == RampKind.B)
