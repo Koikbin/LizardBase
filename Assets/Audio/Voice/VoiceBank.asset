@@ -1,0 +1,719 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80fad0089b053fe479361408256b5eab, type: 3}
+  m_Name: VoiceBank
+  m_EditorClassIdentifier: Assembly-CSharp::VoiceBank
+  entries:
+  - id: ColdDeathGuideScript_s01
+    text: "\u4F60\u7684\u8EAB\u9AD4\u5DF2\u7D93\u5931\u6EAB\n\u7121\u6CD5\u79FB\u52D5"
+    source: "Assets/Scripts/CaveCold/ColdDeathGuideScript.asset \u7B2C1\u6B65(\u5730\u6D1E\u5931\u6EAB\u6B7B\u4EA1)"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 504018a457ddfca4abebc51b9112ee79, type: 3}
+  - id: HeronAimHint_hintLine
+    text: "\u79FB\u52D5\u5230\u6B63\u78BA\u89D2\u5EA6\u624D\u6253\u5F97\u5230"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC/\u7784\u6E96\u63D0\u793A(\u534A\u900F\u660E\u820C\u982D)
+      . hintLine"
+    seconds: 0
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 1cb48e5a4d0c6d247b5e36c45692c945, type: 3}
+  - id: HeronAimHint_introLine
+    text: "\u5674\u5C04\u529F\u80FD\u5DF2\u958B\u555F\uFF0C\u4F7F\u7528\u5B83\u653B\u64CA\u5929\u6575"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC/\u7784\u6E96\u63D0\u793A(\u534A\u900F\u660E\u820C\u982D)
+      . introLine"
+    seconds: 0
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 7be498a061828b3439f2b9afbc6ce87b, type: 3}
+  - id: HeronAimHint_weakLine
+    text: "\u5439\u5927\u529B\u4E00\u9EDE"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC/\u7784\u6E96\u63D0\u793A(\u534A\u900F\u660E\u820C\u982D)
+      . weakLine"
+    seconds: 0
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: c0d921f79525bcd439b83da1699fb232, type: 3}
+  - id: HeronLevel_againLine
+    text: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u53C8\u4F86\u4E86\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . againLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 87d256072fb7f0244b40b89232072a79, type: 3}
+  - id: HeronLevel_betweenLine
+    text: "\u8D81\u73FE\u5728\u722C\u9032\u5BE6\u9A57\u5BA4\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . betweenLine"
+    seconds: 6
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 7d3216e8dab278540b5de7326c6865fd, type: 3}
+  - id: HeronLevel_counterFailLine
+    text: "\u6C92\u6253\u5230\uFF0C\u5929\u6575\u53C8\u8981\u5544\u4E86\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . counterFailLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 4ffc58d8ac0ca624596f852cfcf7c423, type: 3}
+  - id: HeronLevel_counterLine
+    text: "\u64CB\u4E0B\u4E86\uFF01\u5FEB\u7528\u820C\u982D\u6253\u6A19\u9776\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . counterLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 0027ea74aad037f44a3d81fb0bed88d6, type: 3}
+  - id: HeronLevel_filledLine
+    text: "\u6210\u529F\u9632\u79A6\uFF01\u5929\u6575\u66AB\u6642\u5931\u53BB\u653B\u64CA\u80FD\u529B"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . filledLine ; \u5834\u666F1.0
+      / \u5929\u6575\u95DC . blockedLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 998f496976047914998d8e36547799e3, type: 3}
+  - id: HeronLevel_freezeLine
+    text: "\u8EAB\u9AD4\u50F5\u4F4F\u4E86\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . freezeLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 316ca226786d4c949a57fdd324f67b86, type: 3}
+  - id: HeronLevel_perfectLine
+    text: "\u5B8C\u7F8E\u9632\u79A6\uFF01\u5FEB\u7528\u820C\u982D\u6253\u6A19\u9776\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . perfectLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: c4aded424a05e9c44ac443d91f40563c, type: 3}
+  - id: HeronLevel_postLabCounterLine
+    text: "\u5929\u6575\u885D\u904E\u4F86\u4E86\uFF01\u7528\u820C\u982D\u6253\u6A19\u9776\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . postLabCounterLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 8ddd87eab3c2dc44395e9a440743e3a3, type: 3}
+  - id: HeronLevel_postLabDoneLine
+    text: "\u5929\u6575\u88AB\u6253\u8DD1\u4E86\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . postLabDoneLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: c47272be30ab61847b7ca37705e8d907, type: 3}
+  - id: HeronLevel_postLabStartLine
+    text: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u8FFD\u51FA\u4F86\u4E86\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . postLabStartLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 5f5297df670e8cb41be952a7e5d5cb1e, type: 3}
+  - id: HeronLevel_stunLine
+    text: "\u4F60\u88AB\u5929\u6575\u653B\u64CA\u4E86\uFF0C\u66AB\u6642\u52D5\u4E0D\u4E86\uFF01\u5FEB\u81A8\u8139\u4FDD\u8B77\u81EA\u5DF1\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . stunLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 313212d542ac1494eb57d5c76935c01f, type: 3}
+  - id: HeronLevel_targetLine
+    text: "\u5674\u5C04\u6B98\u9AB8\u5230\u6A19\u9776\u4E0A\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . targetLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 1ceb385643bf41f42b64a8909896b8b7, type: 3}
+  - id: HeronLevel_timingWindupLine
+    text: "\u770B\u6E96\u5929\u6575\u5544\u4E0B\u4F86\u7684\u77AC\u9593\uFF0C\u96D9\u624B\u63E1\u62F3\u5F35\u958B\u96D9\u81C2\u81A8\u8139\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . timingWindupLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 2f5188e23df1c28488c112348bae3f15, type: 3}
+  - id: HeronLevel_tooCloseLine
+    text: "\u4F86\u4E0D\u53CA\u4E86\uFF0C\u6E96\u5099\u81A8\u8139\u9632\u79A6\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . tooCloseLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 7b2bd5c53af13f746afbf1b868638636, type: 3}
+  - id: HeronLevel_warningLine
+    text: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . warningLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 83d70151ac3607645a96314df8f2e9b2, type: 3}
+  - id: HeronLevel_windupLine
+    text: "\u96D9\u624B\u63E1\u62F3\uFF0C\u5F35\u958B\u96D9\u81C2\uFF0C\u8B93\u8EAB\u9AD4\u81A8\u8139\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . windupLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: aca182777f0577742a5c4f5ef5c8d500, type: 3}
+  - id: LabGuideScript_s01_p1
+    text: "\u6211\u5011\u6B63\u8981\u524D\u5F80 Nova7 \u661F\u7403\n\u4E4B\u524D\u7684\u7814\u7A76\u5718\u968A\u5728\u90A3\u88E1\u907A\u5931\u4E86\u91CD\u8981\u7684\u6A5F\u5BC6\u8CC7\u6599"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C1\u6B65(1 \u4EFB\u52D9\u8AAA\u660E(\u4E4B\u5F8C\u986F\u793A\u786C\u789F\u622A\u5716))
+      \u7B2C1\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 3b6bd87674b272743be21890e5cbb9f7, type: 3}
+  - id: LabGuideScript_s01_p1_v2
+    text: "\u4F60\u662F\u4EBA\u985E\u6700\u5F8C\u7684\u5E0C\u671B\n\u4E00\u96BB\u5373\u5C07\u88AB\u6D3E\u5F80\u592A\u7A7A\u7684\u8725\u8734"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C1\u6B65(1 \u8EAB\u5206)
+      \u7B2C1\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s01_p2
+    text: "\u5728\u4F60\u51FA\u767C\u4E4B\u524D\n\u4F60\u9700\u8981\u4E86\u89E3\u5728\u90A3\u88E1\u751F\u5B58\u7684\u5FC5\u8981\u6280\u80FD"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C1\u6B65(1 \u4EFB\u52D9\u8AAA\u660E(\u4E4B\u5F8C\u986F\u793A\u786C\u789F\u622A\u5716))
+      \u7B2C2\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 72fb542a275e7864d91e117fed8cd71b, type: 3}
+  - id: LabGuideScript_s01_p2_v2
+    text: "\u79D1\u5B78\u5718\u968A\u5DF2\u5728\u4F60\u8EAB\u4E0A\u690D\u5165\u5404\u7A2E\u8725\u8734\u7684\u7279\u6B8A\u57FA\u56E0\n\u8B93\u4F60\u80FD\u5728
+      Nova7 \u661F\u7403\u4E0A\u751F\u5B58"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C1\u6B65(1 \u8EAB\u5206)
+      \u7B2C2\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s02
+    text: "\u70BA\u4E86\u8B93\u4F60\u80FD\u5728\u5916\u661F\u6210\u529F\u751F\u5B58\n\u6211\u5011\u5DF2\u5728\u4F60\u8EAB\u4E0A\u690D\u5165\u5404\u7A2E\u8725\u8734\u7684\u7279\u6B8A\u57FA\u56E0"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C2\u6B65(2 \u690D\u5165\u57FA\u56E0)"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: cdd0bcce152d50848a5a5a30b653d8bf, type: 3}
+  - id: LabGuideScript_s02_p1
+    text: "\u5230\u4E86 Nova7 \u661F\u7403\u3000\u4F60\u6709\u4E09\u500B\u4EFB\u52D9"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C2\u6B65(2 \u4E09\u500B\u4EFB\u52D9)
+      \u7B2C1\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s02_p2
+    text: "\u2460 \u8490\u96C6\u8DB3\u5920\u7684\u6C34\u548C\u879E\u87FB\n\u2461
+      \u63A2\u67E5\u5730\u4E0B\u6D1E\u7A74\n\u2462 \u62FF\u56DE\u4EBA\u985E\u907A\u5931\u7684
+      USB"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C2\u6B65(2 \u4E09\u500B\u4EFB\u52D9)
+      \u7B2C2\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s02_p3
+    text: "\u5148\u5230\u53E2\u6797\u6536\u96C6\u6C34\u548C\u879E\u87FB\n\u53E6\u5916\u5169\u500B\u4EFB\u52D9\u53EF\u4EE5\u81EA\u5DF1\u9078\u9806\u5E8F\n\u5168\u90E8\u5B8C\u6210\u5F8C\u3000\u56DE\u5230\u592A\u7A7A\u8259\u56DE\u5831"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C2\u6B65(2 \u4E09\u500B\u4EFB\u52D9)
+      \u7B2C3\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s03
+    text: "\u70BA\u4E86\u9069\u61C9\u5916\u661F\u7684\u91CD\u529B\u5834\n\u73FE\u5728\u6211\u5011\u8981\u8ABF\u6574\u4F60\u7684\u8868\u76AE\u8CEA\u91CF"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C4\u6B65(\u5730\u9762\u6821\u6E96)"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: f2ba1fffb18626840aeb33330630e2fd, type: 3}
+  - id: LabGuideScript_s03_done
+    text: "\u8ABF\u6574\u5B8C\u6210"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C4\u6B65(\u5730\u9762\u6821\u6E96)
+      \u5B8C\u6210\u53E5"
+    seconds: 2
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: a1b6100ae49b37043a5c55e724525766, type: 3}
+  - id: LabGuideScript_s03_done_v2
+    text: "\u8A2D\u5B9A\u5B8C\u6210"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C3\u6B65(3 \u9078\u64C7\u624B\u628A\u6216\u5F92\u624B(InputModeChoice))
+      \u5B8C\u6210\u53E5"
+    seconds: 1.5
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s03_v2
+    text: "\u51FA\u767C\u524D\u3000\u5148\u6C7A\u5B9A\u4F60\u8981\u600E\u9EBC\u64CD\u4F5C"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C3\u6B65(3 \u9078\u64C7\u624B\u628A\u6216\u5F92\u624B(InputModeChoice))"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s04
+    text: "\u73FE\u5728\u8A66\u8457\u7528\u820C\u982D\u6355\u6349\u7375\u7269\n\u7260\u5011\u662F\u4F60\u5728\u5916\u661F\u91CD\u8981\u7684\u751F\u5B58\u8CC7\u6E90"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C4\u6B65(3 \u820C\u982D\u6355\u6349\u7375\u7269)"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 942977400e2f4924b82e2f1bb25abdc1, type: 3}
+  - id: LabGuideScript_s05
+    text: "\u63A5\u4E0B\u4F86\u3000\u5B78\u6703\u600E\u9EBC\u5728\u5730\u4E0A\u722C\u884C"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C5\u6B65(5 \u722C\u884C\u6559\u5B78\u9762\u677F(\u8AAA\u660E\u9762\u677F_\u722C\u884C))"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s05_p1
+    text: "\u4F60\u5F37\u5927\u7684\u820C\u982D\u4E5F\u80FD\u62C9\u52D5\u4F60\u7684\u8EAB\u9AD4\n\u9700\u8981\u5FEB\u901F\u79FB\u52D5\u6642\u5F88\u5BE6\u7528"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C5\u6B65(4 \u820C\u982D\u62C9\u52D5\u8EAB\u9AD4)
+      \u7B2C1\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 0b002d13905c333479fbe36b0cae9838, type: 3}
+  - id: LabGuideScript_s05_p2
+    text: "\u5C0D\u8457\u5439\u9F8D\u5439\u6C23\n\u8B93\u820C\u982D\u9ECF\u4F4F\u767C\u5149\u7684\u9EDE"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C5\u6B65(4 \u820C\u982D\u62C9\u52D5\u8EAB\u9AD4)
+      \u7B2C2\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 58c1f6fe1740ca546ab915b31a170b3d, type: 3}
+  - id: LabGuideScript_s05_p3
+    text: "\u7B49\u5713\u5708\u586B\u6EFF\u5C31\u9ECF\u7A69\u4E86\n\u9ECF\u7A69\u5F8C\u3000\u96D9\u624B\u4E00\u8D77\u5F80\u5F8C\u62C9\u3000\u628A\u81EA\u5DF1\u62C9\u904E\u53BB"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C5\u6B65(4 \u820C\u982D\u62C9\u52D5\u8EAB\u9AD4)
+      \u7B2C3\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: aeb097821e2a3584c8b641faf559b004, type: 3}
+  - id: LabGuideScript_s05_p4
+    text: "\u73FE\u5728\u6E2C\u8A66\u7528\u820C\u982D\u62C9\u52D5\u4F60\u7684\u8EAB\u9AD4"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C5\u6B65(4 \u820C\u982D\u62C9\u52D5\u8EAB\u9AD4)
+      \u7B2C4\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 3d4bca161b1f1df4c8872fc75c93558c, type: 3}
+  - id: LabGuideScript_s06
+    text: "\u8A66\u8457\u5F80\u524D\u722C\u4E00\u6BB5\u8DDD\u96E2"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C6\u6B65(6 \u722C\u884C\u7DF4\u7FD2(GuideCrawlRelay))"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s06_done
+    text: "\u5F88\u597D\uFF01\u4F60\u5DF2\u7D93\u5B78\u6703\u722C\u884C\u4E86"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C6\u6B65(6 \u722C\u884C\u7DF4\u7FD2(GuideCrawlRelay))
+      \u5B8C\u6210\u53E5"
+    seconds: 2.5
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s06_hint
+    text: "\u624B\u8981\u78B0\u5230\u5730\u9762\u518D\u5F80\u5F8C\u62C9\u3000\u624D\u6703\u524D\u9032"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C6\u6B65(6 \u722C\u884C\u7DF4\u7FD2(GuideCrawlRelay))
+      \u903E\u6642\u63D0\u793A"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s06_p1
+    text: "\u900F\u904E\u89D2\u8725\u7684\u57FA\u56E0\n\u4F60\u73FE\u5728\u64C1\u6709\u81A8\u8139\u7684\u6280\u80FD"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C6\u6B65(5 \u81A8\u8139\u6280\u80FD(\u4E4B\u5F8C\u986F\u793A\u89D2\u8725\u5716\u7247))
+      \u7B2C1\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 6b15d173d7345fe419e1136084f0a69a, type: 3}
+  - id: LabGuideScript_s06_p2
+    text: "\u906D\u9047\u672A\u77E5\u5929\u6575\u6642\u3000\u96D9\u624B\u63E1\u62F3\u3000\u5F35\u958B\u4F60\u7684\u96D9\u81C2\n\u81A8\u8139\u8EAB\u9AD4\u4F86\u7372\u5F97\u77ED\u66AB\u7684\u9632\u79A6\u80FD\u529B"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C6\u6B65(5 \u81A8\u8139\u6280\u80FD(\u4E4B\u5F8C\u986F\u793A\u89D2\u8725\u5716\u7247))
+      \u7B2C2\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: d9fa3236cc95c9a4386e18994e9ce720, type: 3}
+  - id: LabGuideScript_s07
+    text: "\u6E96\u5099\u5B8C\u6210\n\u592A\u7A7A\u8239\u6B63\u5728\u7B49\u4F60\u3000\u51FA\u767C\u5427\uFF01"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C7\u6B65(7 \u51FA\u767C(\u7D50\u675F\u5F8C\u756B\u9762\u6F38\u9ED1
+      \u2192 \u5834\u666F1 \u706B\u7BAD\u5167))"
+    seconds: 4
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabGuideScript_s07_c1
+    text: "\u8ACB\u914D\u5408\u91CF\u6E2C\n\u96D9\u624B\u8981\u9760\u5728\u4E00\u8D77"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C7\u6B65(6 \u91CF\u6E2C:\u624B\u8098\u5408\u8D77)
+      \u689D\u4EF6\u63D0\u793A(calib_hands_apart)"
+    seconds: 4
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 5253acfdc93fa6b43afb387a7bf21389, type: 3}
+  - id: LabGuideScript_s07_c2
+    text: "\u8ACB\u914D\u5408\u91CF\u6E2C\n\u624B\u8098\u4E5F\u8981\u4F75\u650F"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C7\u6B65(6 \u91CF\u6E2C:\u624B\u8098\u5408\u8D77)
+      \u689D\u4EF6\u63D0\u793A(calib_elbows_open)"
+    seconds: 4
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 20e391cab80d790428921fda405a7cd1, type: 3}
+  - id: LabGuideScript_s07_c3
+    text: "\u8ACB\u4FDD\u6301\u4E0D\u52D5\n\u96D9\u624B\u9760\u8FD1\u5C31\u597D\u3000\u4E0D\u7528\u78B0\u5728\u4E00\u8D77"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C7\u6B65(6 \u91CF\u6E2C:\u624B\u8098\u5408\u8D77)
+      \u689D\u4EF6\u63D0\u793A(calib_moving)"
+    seconds: 4
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 9fa7d6fac86cbe44da5da6d72e2dfd19, type: 3}
+  - id: LabGuideScript_s07_p1
+    text: "\u70BA\u4E86\u914D\u5408\u5916\u661F\u7684\u7279\u6B8A\u91CD\u529B\u5834\n\u6211\u5011\u8981\u8ABF\u6574\u4F60\u7684\u8EAB\u9AD4\u81A8\u8139\u4FC2\u6578"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C7\u6B65(6 \u91CF\u6E2C:\u624B\u8098\u5408\u8D77)
+      \u7B2C1\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 73b40f763bcce004e8bd56651b2fc005, type: 3}
+  - id: LabGuideScript_s07_p2
+    text: "\u73FE\u5728\u96D9\u624B\u4F75\u650F\u3000\u624B\u8098\u593E\u7DCA\u8EAB\u9AD4\n\u6211\u5011\u4F86\u91CF\u6E2C\u4F60\u7684\u8EAB\u9AD4\u5C3A\u5BF8"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C7\u6B65(6 \u91CF\u6E2C:\u624B\u8098\u5408\u8D77)
+      \u7B2C2\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: d8577225d81480e41a6d06ddc6c3395e, type: 3}
+  - id: LabGuideScript_s08
+    text: "\u63A5\u8457\u628A\u624B\u81C2\u548C\u624B\u8098\u5F35\u958B\u5230\u6700\u5927"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C8\u6B65(7 \u91CF\u6E2C:\u624B\u8098\u5F35\u958B)"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 1ed653d92dab0b340870ae96af924e39, type: 3}
+  - id: LabGuideScript_s08_c1
+    text: "\u8ACB\u914D\u5408\u91CF\u6E2C\n\u628A\u624B\u81C2\u548C\u624B\u8098\u5F35\u958B\u5230\u6700\u5927"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C8\u6B65(7 \u91CF\u6E2C:\u624B\u8098\u5F35\u958B)
+      \u689D\u4EF6\u63D0\u793A(calib_moving,calib_not_posed)"
+    seconds: 4
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 9b5fbebc9415d8a42ad35313151904ed, type: 3}
+  - id: LabGuideScript_s08_c2
+    text: "\u8ACB\u914D\u5408\u91CF\u6E2C\n\u624B\u8098\u4E5F\u8981\u5F80\u5916\u5F35\u958B\u5230\u6700\u5927"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C8\u6B65(7 \u91CF\u6E2C:\u624B\u8098\u5F35\u958B)
+      \u689D\u4EF6\u63D0\u793A(elbow_not_open)"
+    seconds: 4
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 248a2b1aa58f07b4eb667550009ae125, type: 3}
+  - id: LabGuideScript_s09_c1
+    text: "\u8A18\u5F97\u628A\u624B\u8098\u5B8C\u5168\u5F35\u958B\n\u624D\u80FD\u6FC0\u767C\u89D2\u8725\u7684\u81A8\u8139\u80FD\u529B"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C9\u6B65(8 \u81A8\u8139\u7DF4\u7FD2(\u53F0\u8A5E\u672A\u5B9A))
+      \u689D\u4EF6\u63D0\u793A(elbow_not_open)"
+    seconds: 4
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: ed0a024696d020541beaf17d7eabb379, type: 3}
+  - id: LabGuideScript_s10_p1
+    text: "\u79D1\u5B78\u5718\u968A\u5728\u4F60\u8EAB\u4E0A\u958B\u767C\u4E86\u5674\u5C04\u6BAD\u5C4D\u6280\u80FD\n\u88AB\u4F60\u6355\u98DF\u7684\u7375\u7269\u6B98\u9AB8\u6703\u8B8A\u6210\u5177\u6709\u8150\u8755\u6027\u7684\u5F37\u5927\u6B66\u5668"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C10\u6B65(9 \u5674\u5C04\u6BAD\u5C4D)
+      \u7B2C1\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 070242e40056c294a88e31678cebaf3c, type: 3}
+  - id: LabGuideScript_s10_p2
+    text: "\u6309\u4E0B\u6309\u9215\u555F\u52D5\u5674\u5C04\n\u5674\u51FA\u81F4\u547D\u7684\u6BAD\u5C4D\u6B98\u9AB8"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C10\u6B65(9 \u5674\u5C04\u6BAD\u5C4D)
+      \u7B2C2\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 5f36d48437e418943ab910e559ca3760, type: 3}
+  - id: LabGuideScript_s11
+    text: "\u4F60\u5DF2\u7D93\u77E5\u9053\u5FC5\u5099\u7684\u751F\u5B58\u6280\u80FD\n\u53EF\u4EE5\u51FA\u4EFB\u52D9\u4E86"
+    source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C11\u6B65(10 \u51FA\u4EFB\u52D9(\u7D50\u675F\u5F8C\u756B\u9762\u6F38\u9ED1))"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 707f0ece6246a0144be0226ffb9cef04, type: 3}
+  - id: LabMissionSuccess_successLine_p1
+    text: "\u4EFB\u52D9\u6210\u529F\uFF01"
+    source: "\u5BE6\u9A57\u5BA4 / AIGuide . successLine \u7B2C1\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabMissionSuccess_successLine_p2
+    text: "\u4F60\u8490\u96C6\u4E86\u8DB3\u5920\u7684\u6C34\u548C\u879E\u87FB\n\u63A2\u67E5\u4E86\u5730\u4E0B\u6D1E\u7A74\n\u4E5F\u62FF\u56DE\u4E86\u4EBA\u985E\u907A\u5931\u7684
+      USB"
+    source: "\u5BE6\u9A57\u5BA4 / AIGuide . successLine \u7B2C2\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: LabMissionSuccess_successLine_p3
+    text: "\u4EBA\u985E\u7684\u5E0C\u671B\u3000\u9760\u4F60\u5EF6\u7E8C\u4E0B\u53BB\u4E86"
+    source: "\u5BE6\u9A57\u5BA4 / AIGuide . successLine \u7B2C3\u9801"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: MissionEndSequence_completeLine
+    text: "\u4F60\u6210\u529F\u5B8C\u6210\u4EFB\u52D9\n\u6E96\u5099\u8FD4\u822A"
+    source: "\u5834\u666F1.0 / \u6CBC\u6FA4\u6D3B\u529B/\u4EFB\u52D9\u7D50\u675F
+      . completeLine"
+    seconds: 4
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 4a6f01a9f59b0cd45b10171664908e7b, type: 3}
+  - id: MissionHub_arriveLine
+    text: "\u4F60\u5DF2\u7D93\u62B5\u9054 Nova7 \u661F\u7403\n\u722C\u4E0B\u659C\u5761\u3000\u96E2\u958B\u592A\u7A7A\u8259"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . arriveLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: MissionHub_cave_completeLine
+    text: "\u6210\u529F\u8D70\u51FA\u5730\u6D1E\uFF01\n\u8D70\u9032\u50B3\u9001\u9580\u3000\u524D\u5F80\u4E0B\u4E00\u500B\u4EFB\u52D9"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . levels.Array.data[1].completeLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: MissionHub_cave_startLine
+    text: "\u5730\u6D1E\u4EFB\u52D9\uFF1A\u63A2\u67E5\u5730\u4E0B\u6D1E\u7A74\n\u7528\u820C\u982D\u9ECF\u4F4F\u77F3\u982D\u62C9\u52D5\u8EAB\u9AD4\u3000\u627E\u5230\u51FA\u53E3"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . levels.Array.data[1].startLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: MissionHub_firstMenuLine
+    text: "\u9078\u64C7\u4F60\u8981\u5148\u9032\u884C\u7684\u4EFB\u52D9\n\u4E09\u500B\u4EFB\u52D9\u90FD\u8981\u5B8C\u6210"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . firstMenuLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: MissionHub_forest_completeLine
+    text: "\u6C34\u548C\u879E\u87FB\u90FD\u6536\u96C6\u5920\u4E86\uFF01\n\u8D70\u9032\u50B3\u9001\u9580\u3000\u524D\u5F80\u4E0B\u4E00\u500B\u4EFB\u52D9"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . levels.Array.data[0].completeLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: MissionHub_forest_startLine
+    text: "\u68EE\u6797\u4EFB\u52D9\uFF1A\u6536\u96C6\u6C34\u548C\u879E\u87FB\n\u5148\u5403\u6389\u592A\u7A7A\u8259\u65C1\u7684\u879E\u87FB\u3000\u518D\u5230\u5357\u908A\u7684\u6A39\u53E2\u559D\u6C34\u73E0"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . levels.Array.data[0].startLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: MissionHub_nextMenuLine
+    text: "\u9078\u64C7\u4E0B\u4E00\u500B\u4EFB\u52D9"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . nextMenuLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: MissionHub_reportLine
+    text: "\u56DE\u5831\u592A\u7A7A\u8259\n\u4E09\u500B\u4EFB\u52D9\u5168\u90E8\u5B8C\u6210\uFF01"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . reportLine"
+    seconds: 4
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: MissionHub_usb_completeLine
+    text: "\u62FF\u5230 USB \u4E86\uFF01\n\u7A7F\u904E\u6CBC\u6FA4\u3000\u8D70\u9032\u5C0D\u5CB8\u7684\u50B3\u9001\u9580"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . levels.Array.data[2].completeLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: MissionHub_usb_startLine
+    text: "\u62FF\u53D6 USB \u4EFB\u52D9\n\u8EB2\u904E\u5929\u6575\u3000\u722C\u9032\u5BE6\u9A57\u5BA4\u3000\u5403\u6389\u4EBA\u985E\u7684
+      USB"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . levels.Array.data[2].startLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: Scene1GuideScript_s01
+    text: "\u73FE\u5728\u4F60\u5728 Nova7"
+    source: "Assets/Scripts/Guide/Scene1GuideScript.asset \u7B2C1\u6B65(\u5834\u666F\u6A19\u984C)"
+    seconds: 3
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: ff21913690c2e8846aeacd6dbe8980f4, type: 3}
+  - id: Scene1GuideScript_s02
+    text: "\u4F60\u5DF2\u7D93\u5230\u4E86\u5916\u661F\n\u8ACB\u52AA\u529B\u627E\u56DE\u6211\u5011\u7684\u6A5F\u5BC6\u8CC7\u6599"
+    source: "Assets/Scripts/Guide/Scene1GuideScript.asset \u7B2C2\u6B65(\u7B2C\u4E00\u95DC\u958B\u5834)"
+    seconds: 6
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: b848eba7df9a4e24b8a9958f113d6d94, type: 3}
+  - id: Scene1GuideScript_s03
+    text: "\u5148\u88DC\u5145\u9AD4\u529B\n\u7528\u820C\u982D\u5403\u6389 5 \u96BB\u879E\u87FB"
+    source: "Assets/Scripts/Guide/Scene1GuideScript.asset \u7B2C3\u6B65(\u7B2C\u4E00\u95DC:\u5403\u6EFF
+      5 \u96BB\u879E\u87FB(\u7B49 ant_goal_reached))"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 3553c5ccf2122204ba5bb98bb3e3e5c0, type: 3}
+  - id: Scene1GuideScript_s04
+    text: "\u9AD4\u529B\u88DC\u5145\u5B8C\u6210\uFF01\n\u50B3\u9001\u9EDE\u5DF2\u7D93\u958B\u555F\n\u8D70\u9032\u50B3\u9001\u9EDE\u6216\u5730\u6D1E\u524D\u5F80\u5BE6\u9A57\u5BA4"
+    source: "Assets/Scripts/Guide/Scene1GuideScript.asset \u7B2C4\u6B65(\u5403\u6EFF:\u8D70\u9032\u50B3\u9001\u9EDE\u6216\u5730\u6D1E(\u7B49
+      ant_goal_done))"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: dea75a19d336caf4aaadc7f4b529d67a, type: 3}
+  - id: Scene1GuideScript_s05
+    text: "\u73FE\u5728\u53BB\u5BE6\u9A57\u5BA4\u627E\u6211\u5011\u8981\u7684\u6A5F\u5BC6\u8CC7\u6599"
+    source: "Assets/Scripts/Guide/Scene1GuideScript.asset \u7B2C5\u6B65(\u63DB\u95DC\u5F8C:\u53BB\u5BE6\u9A57\u5BA4)"
+    seconds: 6
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 557d207777ae95d468574096b93e7ef3, type: 3}
+  - id: Scene1GuideScript_s07
+    text: "\u90A3\u584A\u786C\u789F\u5C31\u662F\u6211\u5011\u8981\u7684\u8CC7\u6599\uFF01"
+    source: "Assets/Scripts/Guide/Scene1GuideScript.asset \u7B2C7\u6B65(\u770B\u898B\u786C\u789F)"
+    seconds: 5
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: faec865cd4ffd5c41af5f3c2ed5531a3, type: 3}
+  - id: Scene1GuideScript_s09
+    text: "\u6210\u529F\u53D6\u5F97\u8CC7\u6599\n\u6E96\u5099\u8FD4\u822A"
+    source: "Assets/Scripts/Guide/Scene1GuideScript.asset \u7B2C9\u6B65(\u53D6\u5F97\u8CC7\u6599)"
+    seconds: 4
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 22b322e453755fe488122ac3c1a4b636, type: 3}
+  - id: Scene1GuideScript_s10
+    text: "\u5F9E\u53E6\u4E00\u5074\u7684\u7A97\u6236\u722C\u51FA\n\u592A\u7A7A\u8239\u5728\u90A3\u500B\u65B9\u5411"
+    source: "Assets/Scripts/Guide/Scene1GuideScript.asset \u7B2C10\u6B65(\u8FD4\u822A\u65B9\u5411)"
+    seconds: 6
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 30460e6316de0204f98d5dfccdaa5832, type: 3}
+  - id: SwampDeathGuideScript_s01
+    text: "\u4F60\u7684\u8EAB\u9AD4\u6D3B\u529B\u5DF2\u7D93\u8017\u76E1\n\u7121\u6CD5\u79FB\u52D5"
+    source: "Assets/Scripts/Swamp/SwampDeathGuideScript.asset \u7B2C1\u6B65(\u6CBC\u6FA4\u6D3B\u529B\u8017\u76E1)"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 511835b2476ba5b45ab95781982c155f, type: 3}
+  - id: SwampVitality_branchLine
+    text: "\u6A39\u73FE\u5728\u4E5F\u5728\u4E0B\u6C89\u4E86\n\u8D95\u7DCA\u5230\u4E0B\u4E00\u68F5\u6A39"
+    source: "\u5834\u666F1.0 / \u6CBC\u6FA4\u6D3B\u529B . branchLine"
+    seconds: 6
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 498a3cf8ab4a0c544b4ea9af5cd6bc30, type: 3}
+  - id: SwampVitality_enterLine
+    text: "\u4F60\u73FE\u5728\u9677\u5165\u6CBC\u6FA4\n\u8EAB\u9AD4\u6D3B\u529B\u958B\u59CB\u4E0B\u964D\n\u6293\u4F4F\u6A39\u679D\u96E2\u958B\u6CBC\u6FA4"
+    source: "\u5834\u666F1.0 / \u6CBC\u6FA4\u6D3B\u529B . enterLine"
+    seconds: 6
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 9459d7161d896984a99d06f345177f06, type: 3}
+  - id: SwampVitality_leaveLine
+    text: "\u6210\u529F\u96E2\u958B\u6CBC\u6FA4\n\u592A\u7A7A\u8239\u5C31\u5728\u524D\u65B9\n\u8D95\u5FEB\u56DE\u53BB"
+    source: "\u5834\u666F1.0 / \u6CBC\u6FA4\u6D3B\u529B . leaveLine"
+    seconds: 6
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: b8c0c46d7a09e954c9b520b9ac47eb8f, type: 3}
+  - id: SwampVitality_leaveLine_v2
+    text: "\u6210\u529F\u96E2\u958B\u6CBC\u6FA4\n\u50B3\u9001\u9580\u5C31\u5728\u524D\u65B9\n\u8D95\u5FEB\u904E\u53BB"
+    source: "\u5834\u666F1.0 / \u6CBC\u6FA4\u6D3B\u529B . leaveLine"
+    seconds: 6
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}

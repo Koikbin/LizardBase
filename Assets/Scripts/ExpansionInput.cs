@@ -37,6 +37,10 @@ public class ExpansionInput : MonoBehaviour
     [Tooltip("用手時:雙手都握拳,原本的手勢(雙手距離 + 手肘)才算數;放開拳頭 = 膨脹 0。" +
              "上面的 Require Grip Buttons 打勾時,用手一律改成握拳(不用另外勾這個)。預設關 = 用手時只要張開手臂")]
     public bool requireFistWithHands = false;
+    [Tooltip("用手時:兩手的握拳程度(0~1)各到這個值,膨脹就算有握拳(比 HandInput 的 0.7 寬鬆,不影響握拳轉向)。" +
+             "握住後要鬆到 HandInput 的 Fist Open Threshold(0.3)以下才算放開")]
+    [Range(0.1f, 1f)] public float expansionFistAt = 0.3f;   // 2026-12-16 實測:手臂張開時左手握拳只讀到 0.37~0.53,0.6 整口都沒過
+    bool leftFistHeld, rightFistHeld;
     public bool fistsHeld;              // 用手時兩手都握拳(給 Inspector 看)
 
     // 目前是用手(不是手把)
@@ -364,9 +368,11 @@ public class ExpansionInput : MonoBehaviour
         // 中指按鈕模式:兩隻手都按著中指按鈕,手勢才算數;放開 = 0(衰退也會把它當成收手)
         if (hands)
         {
-            // 用手:握拳取代中指按鈕(HandInput 的握拳判定,有遲滯)
+            // 用手:握拳取代中指按鈕(門檻用自己的 expansionFistAt,比 HandInput 寬鬆)
             var hi = HandInput.Instance;
-            fistsHeld = hi.left.valid && hi.right.valid && hi.left.isFist && hi.right.isFist;
+            leftFistHeld = FistHeld(hi.left, leftFistHeld, hi.fistOpenThreshold);
+            rightFistHeld = FistHeld(hi.right, rightFistHeld, hi.fistOpenThreshold);
+            fistsHeld = leftFistHeld && rightFistHeld;
             gripsHeld = fistsHeld;
             if (NeedHold && !fistsHeld) gestureT = 0f;
         }
@@ -383,7 +389,7 @@ public class ExpansionInput : MonoBehaviour
         if (hands && NeedHold && !fistsHeld)
         {
             var hi = HandInput.Instance;
-            reasonSb.Append($"沒雙手握拳(左 {(hi.left.valid ? (hi.left.isFist ? "拳" : "開") + hi.left.fist01.ToString("F2") : "追蹤不到")} 右 {(hi.right.valid ? (hi.right.isFist ? "拳" : "開") + hi.right.fist01.ToString("F2") : "追蹤不到")}) ");
+            reasonSb.Append($"沒雙手握拳(左 {(hi.left.valid ? (leftFistHeld ? "拳" : "開") + hi.left.fist01.ToString("F2") : "追蹤不到")} 右 {(hi.right.valid ? (rightFistHeld ? "拳" : "開") + hi.right.fist01.ToString("F2") : "追蹤不到")}) ");
         }
         if (useElbow && Required && !(ElbowReady && elbowCalibrated)) reasonSb.Append(ElbowReady ? "手肘沒校準 " : "手肘追蹤不到 ");
 
@@ -394,7 +400,7 @@ public class ExpansionInput : MonoBehaviour
             if (cap < t) reasonSb.Append($"衰退({charge} 容量 {cap:F2}) ");
             t = Mathf.Min(t, cap);
         }
-        if (requireStill && !isStill) { t = 0f; reasonSb.Append($"頭在動({headSpeed:F2} m/s) "); }
+        if (requireStill && !isStill && !IgnoreStillness) { t = 0f; reasonSb.Append($"頭在動({headSpeed:F2} m/s) "); }
         if (expansionBlocked) { t = 0f; reasonSb.Append("關卡擋住 "); }
 
         // 兩手要對稱張開:手肘角度差太多、或兩手一高一低 → 不算膨脹
@@ -425,7 +431,7 @@ public class ExpansionInput : MonoBehaviour
             // 被定住(天敵關:天敵要啄)時身體不會動、也不會掉,不用凍住膨脹。
             // 2026-12-13 實測:貼在實驗室窗下的牆上被啄,手勢到 1.00 但手一直碰到牆(實驗室附近碰到就自動抓),膨脹卡在 0.06,連三口被啄中
             bool bodyLocked = locomotion != null && locomotion.MoveBlockedBy != null;
-            if (bodyLocked) lastClimbTime = float.NegativeInfinity;
+            if (bodyLocked || IgnoreClimbFreeze) lastClimbTime = float.NegativeInfinity;
             else if (locomotion != null && (locomotion.IsClimbing || locomotion.IsLeftGrabbing || locomotion.IsRightGrabbing)) lastClimbTime = Time.time;
             if (Time.time - lastClimbTime < climbFreezeHoldSeconds)
             {
@@ -455,6 +461,17 @@ public class ExpansionInput : MonoBehaviour
             + (NeedHold ? "  " + charge + (isStill ? "" : " MOVING") : "\neyes " + RenderedSeparation().ToString("F3"))
             + ElbowStatus());
     }
+
+    // 膨脹用的握拳:到 expansionFistAt 算握住,鬆到 openAt 以下才算放開;追蹤不到 = 沒握
+    bool FistHeld(HandInput.Hand h, bool held, float openAt)
+        => h.valid && (h.fist01 >= expansionFistAt || (held && h.fist01 > openAt));
+
+    /// 天敵關:天敵預告要啄、允許膨脹的那幾秒設 true → 手靠近牆或地面也照樣膨脹,不凍住
+    public bool IgnoreClimbFreeze { get; set; }
+
+    /// 天敵關:允許膨脹的那幾秒設 true → 頭在動也不會把膨脹歸零。
+    /// 2026-12-16 實測:張開手臂時頭會跟著晃(0.1~0.5 m/s),膨脹 0.69 → 0.02 → 0.97,看起來一頓一頓、觸發變慢
+    public bool IgnoreStillness { get; set; }
 
     float RenderedSeparation()
     {

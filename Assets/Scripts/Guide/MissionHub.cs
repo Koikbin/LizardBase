@@ -4,8 +4,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // 場景1 的任務選單(新流程)。
-//   1. 從火箭內出發 → 爬下斜坡(離開起點 Exit Rocket Meters)→ 跳出還沒完成的任務按鈕(森林 / 地洞 / 拿取 USB)
-//   2. 選了 → 依序顯示那一關的說明面板(InfoPanel,按「開始」)→ 淡出 → 傳送到那一關的起點 → 淡入 → 說那一關的目標
+//   1. 從火箭內出發 → 爬下斜坡(離開起點 Exit Rocket Meters)→ 直接開始第一關 First Level Id(叢林吃螞蟻,不用選)
+//   2. 之後的選單是傳送門按鈕(水晶洞 = 地洞 / 實驗室 = 拿取 USB),選了 → 依序顯示那一關的說明面板(InfoPanel,按「開始」)→ 淡出 → 傳送到那一關的起點 → 淡入 → 說那一關的目標
 //   3. 達成完成條件(吃幾隻螞蟻、喝幾顆水珠、收到某個事件、走進某個範圍,有設定的全部都要達成)
 //      → 記成完成、說完成句、那一關末端的傳送門出現
 //   4. 走進傳送門 → 還有沒完成的任務:跳出那些任務的按鈕(同 2)
@@ -84,6 +84,8 @@ public class MissionHub : MonoBehaviour
     public Transform rocketSpawn;
     [Tooltip("離開起點這麼遠(實際公尺)才跳出選單")]
     public float exitRocketMeters = 1.2f;
+    [Tooltip("離開火箭後直接開始的關卡代號,不跳選單。空的 = 一開始就跳選單")]
+    public string firstLevelId = "forest";
     [TextArea(1, 4)] public string arriveLine = "你已經抵達 Nova7 星球\n爬下斜坡　離開太空艙";
     [TextArea(1, 4)] public string firstMenuLine = "選擇你要先進行的任務\n三個任務都要完成";
     [TextArea(1, 4)] public string nextMenuLine = "選擇下一個任務";
@@ -114,7 +116,7 @@ public class MissionHub : MonoBehaviour
     [Header("選單按鈕排列(實際公尺)")]
     [Tooltip("任務按鈕比眼睛低幾公尺(實際公尺)。玩家趴在地上,太低會埋進地裡")]
     public float menuButtonBelowEyeMeters = 0.15f;
-    public float buttonSpacingMeters = 0.17f;
+    public float buttonSpacingMeters = 0.2f;
 
     [Header("傳送")]
     public float fadeSeconds = 0.6f;
@@ -198,7 +200,9 @@ public class MissionHub : MonoBehaviour
             Vector3 from = player.position;
             while (Horizontal(player.position - from) < exitRocketMeters * PlayerScale()) yield return null;
         }
-        OpenMenu(null);
+        var first = string.IsNullOrEmpty(firstLevelId) ? null : Find(firstLevelId);
+        if (first != null && !Completed.Contains(first.id)) StartCoroutine(ChooseRoutine(first));
+        else OpenMenu(null);
     }
 
     void Update()
@@ -268,7 +272,7 @@ public class MissionHub : MonoBehaviour
     IEnumerator ChooseRoutine(Level l)
     {
         busy = true;
-        Log($"選了「{l.displayName}」");
+        Log($"前往「{l.displayName}」");
         // 先離開上一關(那一關的傳送門收起來)、傳送到這一關的起點,再在起點看訓練面板
         if (active != null && active.portal != null) active.portal.SetActive(false);
         if (l.start != null) yield return Teleport(l.start);

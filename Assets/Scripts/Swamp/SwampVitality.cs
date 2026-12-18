@@ -63,7 +63,7 @@ public class SwampVitality : MonoBehaviour
     public GuideRunner lineRunner;
     [TextArea(1, 4)] public string enterLine = "你現在陷入沼澤\n身體活力開始下降\n抓住樹枝離開沼澤";
     [TextArea(1, 4)] public string branchLine = "樹現在也在下沉了\n趕緊到下一棵樹";
-    [TextArea(1, 4)] public string leaveLine = "成功離開沼澤\n太空船就在前方\n趕快回去";
+    [TextArea(1, 4)] public string leaveLine = "成功離開沼澤\n傳送門就在前方\n趕快過去";
     [Min(0.5f)] public float lineSeconds = 6f;
     [Tooltip("台詞字型(預先載入字元用)。留空時在編輯器會自動填 Assets/Fonts/NotoSansTC SDF.asset")]
     public TMP_FontAsset font;

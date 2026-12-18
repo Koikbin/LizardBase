@@ -41,15 +41,19 @@ public class BlowMicDetector : MonoBehaviour
     public float ratioDb = 0f;
     [Tooltip("尖銳度：8~20 kHz 裡最強那一點比中位數強幾 dB。吹龍是純音（很尖），吹氣、發「f」的音是嘶聲（不尖）。" +
              "最近 tonalWindowSeconds 內只要有一次超過這個值就算通過。0 = 不檢查。" +
-             "2026-11-21 實測：吹龍多在 27~41，用力吹氣 17~24")]
-    public float tonalThresholdDb = 28f;
+             "2026-11-21 實測：吹龍多在 27~41，用力吹氣 17~24。" +
+             "2026-12-16：28 → 25。12-16 頭盔四支吹龍較不尖，28 時 101 口只抓到 74 口；模擬 25（配合維持 18）抓到 88 口，11-30 吹氣/ㄈ/說話 24 段誤開 0 → 2")]
+    public float tonalThresholdDb = 25f;
+    [Tooltip("閘門已經開著時，尖銳度只要超過這個值就不關（開門難、維持容易，同 holdMarginDb）。吹到一半變不尖時舌頭不會一伸一縮。" +
+             "大於 tonalThresholdDb 時以 tonalThresholdDb 為準。0 = 開著時不檢查尖銳度。2026-12-16 定為 18")]
+    public float tonalHoldThresholdDb = 18f;
     [Tooltip("尖銳度看最近幾秒內的最大值（吹的開頭、結尾偶爾不夠尖，不要因此重新計時）")]
     public float tonalWindowSeconds = 0.15f;
     [Tooltip("條件連續成立超過幾秒才開閘門")]
     public float onsetSeconds = 0.1f;
     [Tooltip("條件不成立後再等幾秒才關閘門（吹龍停吹後要時間彈回去）")]
     public float releaseSeconds = 0.3f;
-    [Tooltip("閘門已經開著時，hiDb 只要高於「門檻 − 這個值」就不關（開門難、維持容易）。尖銳度和 hi-lo 條件不變。" +
+    [Tooltip("閘門已經開著時，hiDb 只要高於「門檻 − 這個值」就不關（開門難、維持容易）。尖銳度另有 tonalHoldThresholdDb，hi-lo 條件不變。" +
              "2026-11-21 實測：輕輕長吹時吹龍聲在 -54 ~ -62 徘徊，門檻 -55 會一直斷掉；10 dB 時兩口長吹都整口連續，吹氣誤開沒增加")]
     public float holdMarginDb = 10f;
     [Tooltip("卡住保護：閘門連續開超過幾秒就強制關閉，之後要先安靜一下才能再開（底噪不動）。0 = 不限制（注意：正常連續吹超過這個時間也會被切斷）")]
@@ -104,6 +108,9 @@ public class BlowMicDetector : MonoBehaviour
     [Header("Editor 測試（Link）")]
     [Tooltip("只在 Unity Editor 有效：按住空白鍵 = 在吹（IsBlowing、BlowLevel01 跟著變）。用 Link 測舌頭黏住、雙手往後拉時用；打包到頭盔不會有作用")]
     public bool editorSpaceKeyBlow = true;
+    [Tooltip("只在 Unity Editor 有效：鍵盤測試標記，按住 B = BLOW（正在吹）、按住 T = TILT（含著吹龍不吹），寫進 blowlog 的 mark 欄（要先點一下 Game 視窗）。" +
+             "分析：python Tools/analyze_blowlog.py")]
+    public bool editorKeyMarkers = true;
 
     // ───── 輸出 ─────
     // 麥克風閘門本身（不含 Editor 空白鍵模擬）
@@ -122,6 +129,8 @@ public class BlowMicDetector : MonoBehaviour
     public float ThresholdDb { get; private set; }
     // 閘門開著時用的較低門檻（ThresholdDb − holdMarginDb），BlowLevel 也從這裡開始算
     public float HoldThresholdDb => ThresholdDb - Mathf.Max(0f, holdMarginDb);
+    // 閘門開著時用的尖銳度門檻（不會比開門門檻高）
+    public float TonalHoldDb => Mathf.Min(tonalHoldThresholdDb, tonalThresholdDb);
     public float NoiseFloorDb { get; private set; } = -120f;
     public bool MicRunning => _clip != null && Microphone.IsRecording(null);
     public int SampleRate => _sampleRate;
@@ -187,6 +196,7 @@ public class BlowMicDetector : MonoBehaviour
     float _quietTime;
     float _stuckShownUntil = -1f;
     string _closeReason = "normal";
+    bool _voiceBlockLogged;
 
     // 底噪
     float[] _noiseHist;
@@ -410,13 +420,22 @@ public class BlowMicDetector : MonoBehaviour
             tmax = Mathf.Max(tmax, _tonalHist[(_tonalHead - i + _tonalHist.Length) % _tonalHist.Length]);
         TonalRecentMaxDb = tmax;
 
-        // 底噪：閘門關閉時才更新
-        if (!GateOpen) PushNoise(HiDb, dt);
+        // 底噪：閘門關閉時才更新；配音播放中也不更新（不要把配音當成底噪）
+        bool voiceGuard = VoiceGuide.MicGuardActive;
+        if (!GateOpen && !voiceGuard) PushNoise(HiDb, dt);
         ThresholdDb = Mathf.Max(absThresholdDb, NoiseFloorDb + marginDb);
 
-        // 開門要過 ThresholdDb；已經開著只要過 HoldThresholdDb
+        // 開門要過 ThresholdDb、尖銳度 tonalThresholdDb；已經開著只要過 HoldThresholdDb、TonalHoldDb
+        float tonalNeed = GateOpen ? TonalHoldDb : tonalThresholdDb;
         bool cond = HiDb > (GateOpen ? HoldThresholdDb : ThresholdDb) && (HiDb - LoDb) > ratioDb
-                    && (tonalThresholdDb <= 0f || TonalRecentMaxDb > tonalThresholdDb);
+                    && (tonalThresholdDb <= 0f || tonalNeed <= 0f || TonalRecentMaxDb > tonalNeed);
+        // 配音播放中不開新的閘門（已經開著的照常維持，玩家正在吹不會被切斷）
+        if (voiceGuard && !GateOpen && cond)
+        {
+            cond = false;
+            if (!_voiceBlockLogged) { AddEvent("voice_block"); _voiceBlockLogged = true; }
+        }
+        if (!voiceGuard) _voiceBlockLogged = false;
         if (Rearming)
         {
             // 卡住保護後：要先安靜一段時間才能再開
@@ -666,7 +685,7 @@ public class BlowMicDetector : MonoBehaviour
             _logDir = dir;
             _stamp = stamp;
             _log = new StreamWriter(Path.Combine(dir, $"blowlog_{stamp}.csv"), false, new UTF8Encoding(false), 65536);
-            _log.WriteLine("t,hiDb,loDb,tonalDb,thresholdDb,noiseFloorDb,isBlowing,blowLevel,depthStrip,depthImageLength,depthLength01,tongueInput,tongueExtension,lengthSource,rearming,mark,wavSample,event");
+            _log.WriteLine("t,hiDb,loDb,tonalDb,thresholdDb,noiseFloorDb,isBlowing,blowLevel,depthStrip,depthImageLength,depthLength01,tongueInput,tongueExtension,lengthSource,rearming,mark,wavSample,event,gate");
             _events = new StreamWriter(Path.Combine(dir, $"blowevents_{stamp}.csv"), false, new UTF8Encoding(false), 4096);
             _events.WriteLine("gateOpen_t,gateClose_t,depthFirstStrip_t,depthMinusGate_s,closeReason");
             _logStart = Time.time;
@@ -722,7 +741,8 @@ public class BlowMicDetector : MonoBehaviour
                .Append(Rearming ? 1 : 0).Append(',')
                .Append(CurrentMark()).Append(',')
                .Append(_wav != null ? _wavSamples.ToString() : "").Append(',')
-               .Append(_pendingEvent ?? "");
+               .Append(_pendingEvent ?? "").Append(',')
+               .Append(GateOpen ? 1 : 0);   // 只有麥克風閘門（isBlowing 會含 Editor 空白鍵）
             _log.WriteLine(_sb.ToString());
             _pendingEvent = null;
         }
@@ -736,11 +756,20 @@ public class BlowMicDetector : MonoBehaviour
     }
 
     // 按住右手 B = BLOW、右手 A = TILT（兩個都按算 BLOW）
+    // Editor 裡另外可以用鍵盤：按住 B = BLOW、按住 T = TILT（editorKeyMarkers；A 已被 DebugInput 的 WASD 用掉）
     string CurrentMark()
     {
         if (!logMarkers) return "";
         if (OVRInput.Get(OVRInput.Button.Two, OVRInput.Controller.RTouch)) return "BLOW";
+#if UNITY_EDITOR && ENABLE_INPUT_SYSTEM
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        bool keys = editorKeyMarkers && kb != null;
+        if (keys && kb.bKey.isPressed) return "BLOW";
+#endif
         if (OVRInput.Get(OVRInput.Button.One, OVRInput.Controller.RTouch)) return "TILT";
+#if UNITY_EDITOR && ENABLE_INPUT_SYSTEM
+        if (keys && kb.tKey.isPressed) return "TILT";
+#endif
         return "";
     }
 
@@ -958,10 +987,11 @@ public class BlowMicDetector : MonoBehaviour
         {
             _sb.Append($"<b>閘門 {(IsBlowing ? "開" : "關")}</b>   BlowLevel {BlowLevel01:F2}\n");
             _sb.Append($"hi {HiDb:F1} dB   lo {LoDb:F1} dB   差 {HiDb - LoDb:F1}\n");
-            if (tonalThresholdDb > 0f) _sb.Append($"尖銳度 {TonalRecentMaxDb:F1}（要 > {tonalThresholdDb:F0}）\n");
+            if (tonalThresholdDb > 0f) _sb.Append($"尖銳度 {TonalRecentMaxDb:F1}（開 > {tonalThresholdDb:F0}　維持 > {TonalHoldDb:F0}）\n");
             _sb.Append($"門檻 {ThresholdDb:F1}（abs {absThresholdDb:F0} / 底噪 {NoiseFloorDb:F1} + {marginDb:F0}）　維持 {HoldThresholdDb:F1}\n");
             _sb.Append($"舌頭來源 {src}   深度長條 {stripText}\n");
             if (logMarkers) _sb.Append($"標記 {(mark.Length > 0 ? $"<color=#FFFF60>{mark}</color>" : "無")}{(_wav != null ? $"   錄音 {_wavSamples / (float)Mathf.Max(1, _wavRate):F0} 秒" : "")}\n");
+            if (logMarkers && editorKeyMarkers && Application.isEditor) _sb.Append("<size=70%>鍵盤標記：按住 B = 在吹、T = 含著不吹（先點 Game 視窗）</size>\n");
             if (!blowOn) _sb.Append("<color=#FFB040>吹龍偵測已關（左搖桿按下開啟）</color>\n");
             if (stuck) _sb.Append($"<color=#FFD020>卡住保護：閘門已強制關閉{(Rearming ? $"，等安靜 {rearmQuietSeconds:F1} 秒再開" : "")}</color>\n");
             if (!string.IsNullOrEmpty(_micError)) _sb.Append($"<color=#FF6060>{_micError}</color>\n");
@@ -971,10 +1001,11 @@ public class BlowMicDetector : MonoBehaviour
         {
             _sb.Append($"<b>GATE {(IsBlowing ? "OPEN" : "closed")}</b>   level {BlowLevel01:F2}\n");
             _sb.Append($"hi {HiDb:F1} dB   lo {LoDb:F1} dB   diff {HiDb - LoDb:F1}\n");
-            if (tonalThresholdDb > 0f) _sb.Append($"tonal {TonalRecentMaxDb:F1} (need > {tonalThresholdDb:F0})\n");
+            if (tonalThresholdDb > 0f) _sb.Append($"tonal {TonalRecentMaxDb:F1} (open > {tonalThresholdDb:F0}  hold > {TonalHoldDb:F0})\n");
             _sb.Append($"thr {ThresholdDb:F1} (abs {absThresholdDb:F0} / floor {NoiseFloorDb:F1} + {marginDb:F0})  hold {HoldThresholdDb:F1}\n");
             _sb.Append($"source {src}   depth strip {stripText}\n");
             if (logMarkers) _sb.Append($"mark {(mark.Length > 0 ? $"<color=#FFFF60>{mark}</color>" : "-")}{(_wav != null ? $"   rec {_wavSamples / (float)Mathf.Max(1, _wavRate):F0}s" : "")}\n");
+            if (logMarkers && editorKeyMarkers && Application.isEditor) _sb.Append("<size=70%>Keys: hold B = blowing, T = holding horn (click Game view first)</size>\n");
             if (!blowOn) _sb.Append("<color=#FFB040>Blow input OFF (press left stick)</color>\n");
             if (stuck) _sb.Append($"<color=#FFD020>STUCK GUARD: gate forced closed{(Rearming ? $", waiting {rearmQuietSeconds:F1}s quiet" : "")}</color>\n");
             if (!string.IsNullOrEmpty(_micError)) _sb.Append($"<color=#FF6060>{_micError}</color>\n");

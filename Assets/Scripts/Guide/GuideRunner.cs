@@ -41,6 +41,11 @@ public class GuideRunner : MonoBehaviour
     public bool hintReplacesLine = true;
     [Tooltip("在 Console 印出收到的事件和步驟變化")]
     public bool logEvents = true;
+    [Tooltip("自動前進、完成句要等配音講完(VoiceGuide 會設定 VoiceHoldUntil)。沒有語音的台詞不受影響")]
+    public bool waitForVoice = true;
+    // VoiceGuide 播這個 runner 的語音時設成語音結束的時間;沒在播 = -1
+    public float VoiceHoldUntil { get; set; } = -1f;
+    bool WaitingForVoice => waitForVoice && Time.time < VoiceHoldUntil;
 
     [Header("事件")]
     [Tooltip("全部步驟結束時觸發(之後接畫面漸黑)")]
@@ -116,6 +121,7 @@ public class GuideRunner : MonoBehaviour
 
     public void Stop()
     {
+        VoiceHoldUntil = -1f;
         IsRunning = false;
         StepIndex = -1;
         pendingAdvanceAt = -1f;
@@ -144,7 +150,7 @@ public class GuideRunner : MonoBehaviour
 
         if (pendingAdvanceAt >= 0f)
         {
-            if (Time.time < pendingAdvanceAt) return;
+            if (Time.time < pendingAdvanceAt || (IsShowingCompleteLine && !pausingAfter && WaitingForVoice)) return;
             if (IsShowingCompleteLine)
             {
                 if (!pausingAfter && step.pauseAfterSeconds > 0f) BeginPauseAfter(step);
@@ -155,7 +161,7 @@ public class GuideRunner : MonoBehaviour
         }
 
         float t = TimeInPage;
-        if (step.autoAdvanceSeconds > 0f && t >= step.autoAdvanceSeconds)
+        if (step.autoAdvanceSeconds > 0f && t >= step.autoAdvanceSeconds && !WaitingForVoice)
         {
             if (!IsLastPage) NextPage("自動前進");
             else Complete("自動前進");
@@ -280,6 +286,7 @@ public class GuideRunner : MonoBehaviour
     // 換到某一頁(不發事件)。最後一頁才處理 acceptEarly。
     void SetPage(int page)
     {
+        VoiceHoldUntil = -1f;
         PageIndex = Mathf.Clamp(page, 0, pages.Length - 1);
         PageStartTime = Time.time;
         pendingAdvanceAt = -1f;
@@ -365,6 +372,7 @@ public class GuideRunner : MonoBehaviour
 
     void ShowCompleteLine(GuideStep step)
     {
+        VoiceHoldUntil = -1f;
         IsShowingCompleteLine = true;
         pendingAdvanceAt = Time.time + Mathf.Max(0f, step.completeLineSeconds);
         timedHintShown = false;

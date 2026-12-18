@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 螞蟻:有 Path 就沿路線走,沒有就隨機遊走;舌尖靠近會逃,附近的螞蟻也跟著逃;逃完走回最近的路徑點;
+// 螞蟻:有 Path 就沿路線走,沒有就隨機遊走;玩家身體或舌尖靠近會往「遠離牠」的方向逃,附近的螞蟻也跟著逃;逃完走回最近的路徑點;
 // 被抓住的那隻不動;被吃掉後過幾秒重生。
 // 掛在每個 AntRoot 上。不需要手動把螞蟻拖進 TongueTrigger,會自動登記。
 public class AntWander : MonoBehaviour, ITongueEdible
@@ -96,6 +96,9 @@ public class AntWander : MonoBehaviour, ITongueEdible
     int pathDir = 1;
     float pauseUntil;
     bool wasFleeing;
+    Vector3 fleeFrom;           // 被什麼嚇到:玩家身體、舌尖、或同伴被抓的位置,逃跑方向 = 遠離這裡
+    float fleeTurn;             // 逃跑被峭壁擋住時,方向轉開幾度
+    float edgeSide;             // 逃到範圍邊界時沿著邊往哪一邊跑(+1 / -1,0 = 還沒碰到邊)
     Vector3 fleeAnchor;      // 離開路線的位置,逃跑距離以這裡為中心
     Vector3 lastFleeDir;
     bool hadGround;
@@ -147,16 +150,15 @@ public class AntWander : MonoBehaviour, ITongueEdible
             return;
         }
 
-        // 舌尖靠近 → 自己逃,並通知附近的
-        bool scared = false;
-        if (Threat != null)
+        // 玩家身體靠近 → 遠離身體;舌尖靠近 → 遠離舌尖;都會通知附近的。
+        // 兩個都靠近時以身體為準:舌尖常常已經伸過螞蟻,遠離舌尖反而會跑向玩家
+        if (fleeBodyRadius > 0f && PlayerBodyNear(out Vector3 bodyPos)) Scare(bodyPos);
+        else if (Threat != null)
         {
             float d = Vector3.Distance(FlatPos(Threat.position), FlatPos(transform.position));
             float h = Mathf.Abs(Threat.position.y - transform.position.y);
-            if (h <= fleeTipHeight && d < fleeTipRadius) { Scare(); scared = true; }
+            if (h <= fleeTipHeight && d < fleeTipRadius) Scare(Threat.position);
         }
-        // 玩家身體靠近 → 一樣逃(同一幀舌尖已經嚇到就不用再算)
-        if (!scared && fleeBodyRadius > 0f && PlayerBodyNear()) Scare();
 
         Vector3 pos = transform.position;
         Vector3 move = Vector3.zero;
@@ -179,20 +181,15 @@ public class AntWander : MonoBehaviour, ITongueEdible
         {
             move = PanicMove(pos);
         }
-        else if (fleeing && Threat != null)
-        {
-            Vector3 away = FlatPos(pos) - FlatPos(Threat.position);
-            if (away.sqrMagnitude < 0.0001f) away = Random.insideUnitSphere;
-            away.y = 0;
-            move = away.normalized * fleeSpeed;
-        }
         else if (fleeing)
         {
-            move = (target - pos).normalized * fleeSpeed; // 被鄰居驚動但舌頭已縮回:亂跑一下
+            move = FleeDir(pos) * fleeSpeed;
+            fleeTurn = Mathf.MoveTowards(fleeTurn, 0f, 180f * Time.deltaTime);   // 繞開障礙後慢慢轉回「遠離」的方向
         }
         else if (!onPath)
         {
-            if (Time.time > nextRetarget || (target - pos).sqrMagnitude < 0.01f) PickTarget();
+            target.y = pos.y;   // 只看水平距離,斜坡上也走得到
+            if (Time.time > nextRetarget || (target - pos).sqrMagnitude < 0.01f) { PickTarget(); target.y = pos.y; }
             move = (target - pos).normalized * wanderSpeed;
         }
 
@@ -212,8 +209,12 @@ public class AntWander : MonoBehaviour, ITongueEdible
             Vector3 off = FlatPos(next) - FlatPos(center);
             if (off.magnitude > limit) next = new Vector3(center.x, pos.y, center.z) + off.normalized * limit;
 
-            // 逃跑時不要跑到沒有地面的地方
-            if (onPath && hadGround && !TryGetGroundY(next, out _)) next = pos;
+            // 不要跑到沒有地面的地方
+            if (hadGround && !TryGetGroundY(next, out _))
+            {
+                next = pos;
+                if (!onPath) { PickTarget(); fleeTurn = Mathf.DeltaAngle(0f, fleeTurn + 70f); }
+            }
         }
 
         bool wasGrounded = hadGround;
@@ -224,7 +225,7 @@ public class AntWander : MonoBehaviour, ITongueEdible
         {
             next = pos;
             groundY = pos.y;
-            if (!onPath) PickTarget();
+            if (!onPath) { PickTarget(); fleeTurn = Mathf.DeltaAngle(0f, fleeTurn + 70f); }
             lastFleeDir = -lastFleeDir;
             panicDir = -panicDir;
             blockedTime += Time.deltaTime;
@@ -313,21 +314,12 @@ public class AntWander : MonoBehaviour, ITongueEdible
         return f.sqrMagnitude < 0.0001f ? Vector3.forward : f.normalized;
     }
 
-    // 有路線的螞蟻受驚時的速度:先爆衝遠離舌尖,之後忽跑忽停地亂竄。
+    // 有路線的螞蟻受驚時的速度:先爆衝遠離嚇到牠的東西,之後忽跑忽停地亂竄。
     Vector3 PanicMove(Vector3 pos)
     {
         if (Time.time < burstUntil)
         {
-            if (Threat != null)
-            {
-                Vector3 away = FlatPos(pos) - FlatPos(Threat.position);
-                if (away.sqrMagnitude < 0.0001f) away = RandomFlatDir();
-                lastFleeDir = Quaternion.Euler(0, burstAngle, 0) * away.normalized;
-            }
-            else if (lastFleeDir == Vector3.zero)
-            {
-                lastFleeDir = RandomFlatDir();
-            }
+            lastFleeDir = Quaternion.Euler(0, burstAngle, 0) * AwayFromThreat(pos);
             return lastFleeDir * fleeSpeed;
         }
 
@@ -350,6 +342,27 @@ public class AntWander : MonoBehaviour, ITongueEdible
         Vector3 off = FlatPos(pos) - FlatPos(fleeAnchor);
         if (off.magnitude > scatterRadius * 0.9f) panicDir = -off.normalized;
         return panicDir * panicSpeed;
+    }
+
+    Vector3 AwayFromThreat(Vector3 pos)
+    {
+        Vector3 away = FlatPos(pos) - FlatPos(fleeFrom);
+        return away.sqrMagnitude < 0.0001f ? RandomFlatDir() : away.normalized;
+    }
+
+    // 沒有路線的螞蟻逃跑方向:遠離嚇到牠的東西;到範圍邊界時改成沿著邊跑,不會卡在邊上。
+    Vector3 FleeDir(Vector3 pos)
+    {
+        Vector3 away = AwayFromThreat(pos);
+        Vector3 dir = Quaternion.Euler(0, burstAngle + fleeTurn, 0) * away;
+
+        Vector3 off = FlatPos(pos) - FlatPos(home);
+        if (off.magnitude < wanderRadius * 1.5f * 0.95f || Vector3.Dot(dir, off) <= 0f) return dir;
+
+        Vector3 along = Vector3.Cross(Vector3.up, off.normalized);
+        if (edgeSide == 0f) edgeSide = Vector3.Dot(along, dir) >= 0f ? 1f : -1f;
+        if (Vector3.Dot(along * edgeSide, away) < -0.5f) edgeSide = -edgeSide;   // 繞回危險那一邊了就掉頭
+        return along * edgeSide;
     }
 
     static Vector3 RandomFlatDir()
@@ -503,13 +516,15 @@ public class AntWander : MonoBehaviour, ITongueEdible
     }
 
     // 玩家身體:CharacterController 的膠囊。水平距離從膠囊外緣算,高度差從膠囊上下緣算
-    bool PlayerBodyNear()
+    bool PlayerBodyNear(out Vector3 bodyPos)
     {
+        bodyPos = Vector3.zero;
         var cc = FindPlayerBody();
         if (cc == null) return false;
         Transform t = cc.transform;
         Vector3 s = t.lossyScale;
         Vector3 c = t.TransformPoint(cc.center);
+        bodyPos = c;
         float r = cc.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.z));
         float halfH = Mathf.Max(cc.height * 0.5f * Mathf.Abs(s.y), r);
         Vector3 p = transform.position;
@@ -533,22 +548,30 @@ public class AntWander : MonoBehaviour, ITongueEdible
         return playerBody;
     }
 
-    public void Scare()
+    // from = 嚇到牠的東西在哪裡,自己和附近的螞蟻都遠離那裡
+    public void Scare(Vector3 from)
     {
-        BeginFlee();
+        BeginFlee(from);
         foreach (var other in All)
         {
             if (other == this || other.IsCaught || other.eaten) continue;
             if (Vector3.Distance(other.transform.position, transform.position) < alarmRadius)
-                other.BeginFlee();
+                other.BeginFlee(from);
         }
     }
 
     // 再次被嚇會重新從爆衝開始算;舌尖一直在附近時每幀都會呼叫,所以只在新一輪爆衝才重抽方向。
-    void BeginFlee()
+    void BeginFlee(Vector3 from)
     {
+        fleeFrom = from;
         if (!HasPath)
         {
+            if (!IsFleeing)
+            {
+                burstAngle = Random.Range(-scatterAngleDeg, scatterAngleDeg);
+                fleeTurn = 0f;
+                edgeSide = 0f;
+            }
             fleeUntil = Time.time + fleeSeconds;
             return;
         }
@@ -564,17 +587,13 @@ public class AntWander : MonoBehaviour, ITongueEdible
         fleeUntil = burstUntil + panicSeconds;
     }
 
-    // 同伴被吃掉:遠離牠被抓的地方。舌頭這時已縮回,所以方向要在這裡先決定。
+    // 同伴被吃掉:遠離牠被抓的地方
     void AlarmFromEat()
     {
         foreach (var other in All)
         {
             if (other == this || other.IsCaught || other.eaten) continue;
-            Vector3 away = FlatPos(other.transform.position) - FlatPos(caughtAt);
-            if (Vector3.Distance(other.transform.position, caughtAt) >= eatAlarmRadius) continue;
-
-            other.BeginFlee();
-            other.lastFleeDir = away.sqrMagnitude < 0.0001f ? RandomFlatDir() : Quaternion.Euler(0, other.burstAngle, 0) * away.normalized;
+            if (Vector3.Distance(other.transform.position, caughtAt) < eatAlarmRadius) other.BeginFlee(caughtAt);
         }
     }
 
@@ -620,6 +639,7 @@ public class AntWander : MonoBehaviour, ITongueEdible
         {
             Vector2 r = Random.insideUnitCircle * wanderRadius;
             transform.position = new Vector3(home.x + r.x, home.y, home.z + r.y);
+            fleeUntil = 0f;
         }
         eaten = false;
         SetVisible(true);
