@@ -35,6 +35,8 @@ public class InfoPanel : MonoBehaviour
     public float buttonForwardMeters = 0.45f;
     [Tooltip("按鈕比眼睛低幾公尺(胸口高度)")]
     public float buttonBelowEyeMeters = 0.3f;
+    [Tooltip("按鈕下緣至少比地面高幾公尺(實際公尺)。坐著玩時地面 = 手放在桌上/腿上的高度,太低手會先碰到地面(被當成爬行、手把震動)")]
+    public float buttonAboveGroundMeters = 0.15f;
     [Tooltip("出現後幾秒才能按,避免伸手時誤觸")]
     public float buttonDelaySeconds = 1.0f;
     public UnityEvent onStart;
@@ -65,6 +67,10 @@ public class InfoPanel : MonoBehaviour
     [Tooltip("打勾 = 面板跟著目光:頭轉超過 Follow Angle 度,面板才平滑轉到頭前方(位置也跟著頭)。不打勾 = 出現後固定在世界裡")]
     public bool followHead = true;
     [Range(1f, 90f)] public float followAngleDegrees = 20f;
+    [Tooltip("面板和按鈕方向差超過幾度才把按鈕重擺到面前(轉身)。小角度不動,伸手碰時按鈕不會跑掉")]
+    [Range(10f, 180f)] public float buttonRecenterDegrees = 60f;
+    [Tooltip("頭往下看超過這個值(head.forward.y,0.57 ≈ 35°)時面板不跟著轉")]
+    [Range(0.2f, 0.95f)] public float lookDownIgnore = 0.57f;
     [Tooltip("面板往上仰幾度(正數 = 下緣靠近玩家)")]
     public float tiltDegrees = 5f;
 
@@ -186,6 +192,8 @@ public class InfoPanel : MonoBehaviour
     void LateUpdate()
     {
         if (!IsShown || !followHead || head == null) return;
+        // 低頭看按鈕、伸手去碰時,頭的水平方向會亂跳:低頭超過約 35° 就不跟
+        if (head.forward.y < -lookDownIgnore) { Place(false); return; }
         float hy = HeadYaw();
         float diff = Mathf.Abs(Mathf.DeltaAngle(currentYaw, hy));
         if (!following && diff > followAngleDegrees) following = true;
@@ -195,8 +203,8 @@ public class InfoPanel : MonoBehaviour
             if (diff < 2f) following = false;
         }
         currentYaw = Mathf.SmoothDampAngle(currentYaw, targetYaw, ref yawVelocity, 0.35f);
-        // 按鈕只在面板轉向時跟著移(手伸過去碰時頭會動,按鈕不要跟著晃)
-        Place(Mathf.Abs(Mathf.DeltaAngle(buttonYaw, currentYaw)) > 1f);
+        // 按鈕固定在出現的位置(伸手去碰時不會跑掉);只有面板已經轉開很多(轉身)才重擺
+        Place(Mathf.Abs(Mathf.DeltaAngle(buttonYaw, currentYaw)) > buttonRecenterDegrees);
     }
 
     // 依 currentYaw 把面板擺到頭前方;placeButton = 按鈕也重擺
@@ -237,7 +245,7 @@ public class InfoPanel : MonoBehaviour
         buttonYaw = currentYaw;
         float bf = Mathf.Min(buttonForwardMeters, Mathf.Max(0.15f, clear - wallMarginMeters));
         Vector3 buttonPos = head.position + fwd * (bf * s) - Vector3.up * (buttonBelowEyeMeters * s);
-        buttonPos = GuideRigUtil.KeepAboveGround(buttonPos, head.position.y, (buttonSizeMeters.y * 0.5f + 0.05f) * s, (buttonSizeMeters.x * 0.5f + 0.02f) * s);
+        buttonPos = GuideRigUtil.KeepAboveGround(buttonPos, head.position.y, (buttonSizeMeters.y * 0.5f + buttonAboveGroundMeters) * s, (buttonSizeMeters.x * 0.5f + 0.02f) * s);
         button.transform.position = buttonPos;
         button.transform.localScale = Vector3.one * s;
         button.transform.rotation = Quaternion.LookRotation(buttonPos - head.position, Vector3.up);

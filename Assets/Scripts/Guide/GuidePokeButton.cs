@@ -46,6 +46,8 @@ public class GuidePokeButton : MonoBehaviour
     public float sideMeters = 0f;
     [Tooltip("按鈕不會埋進地裡:下緣至少離地面幾公尺(實際公尺)")]
     public float groundClearanceMeters = 0.05f;
+    [Tooltip("按鈕下緣至少比地面高幾公尺(實際公尺)。坐著玩時地面 = 手放在桌上/腿上的高度,按鈕太低手會先碰到地面(被當成爬行、手把震動)碰不到按鈕")]
+    public float handAboveGroundMeters = 0.15f;
     [Tooltip("前面有牆時,按鈕擺在牆前面幾公尺(實際公尺)")]
     public float wallMarginMeters = 0.06f;
     [Tooltip("頭離按鈕出現時的位置超過幾公尺,或身體轉超過 Recenter Angle,就重新擺位置")]
@@ -151,8 +153,21 @@ public class GuidePokeButton : MonoBehaviour
 #if UNITY_EDITOR
         if (font == null) font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
 #endif
+        // 頭盔上沒有編輯器自動填字型:沒指定字型時借場景裡字幕/說明面板的中文字型(不然中文字會顯示不出來)
+        if (font == null) font = FindSceneFont();
         BuildVisual();
         SetShown(false);
+    }
+
+    static TMP_FontAsset FindSceneFont()
+    {
+        foreach (var sub in FindObjectsByType<GuideSubtitle>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (sub.font != null) return sub.font;
+        foreach (var p in FindObjectsByType<InfoPanel>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (p.font != null) return p.font;
+        foreach (var b in FindObjectsByType<GuidePokeButton>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (b.font != null) return b.font;
+        return null;
     }
 
     void Start()
@@ -344,7 +359,7 @@ public class GuidePokeButton : MonoBehaviour
             if (allowed < flat.magnitude) pos = headPos + flat.normalized * allowed + Vector3.up * toBtn.y;
         }
         Vector3 w = space != null ? space.TransformPoint(pos) : pos;
-        float clearance = (sizeMeters.y * 0.5f + groundClearanceMeters) * s;
+        float clearance = (sizeMeters.y * 0.5f + Mathf.Max(groundClearanceMeters, handAboveGroundMeters)) * s;
         Vector3 lifted = GuideRigUtil.KeepAboveGround(w, h.position.y, clearance, (sizeMeters.x * 0.5f + 0.02f) * s);
         if (lifted.y != w.y) pos = space != null ? space.InverseTransformPoint(lifted) : lifted;
         return pos;

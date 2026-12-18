@@ -49,6 +49,14 @@ public class MissionHub : MonoBehaviour
         public string checkpointName;
         [TextArea(1, 4)] public string startLine;
 
+        [Header("關卡前的練習(看完說明面板後,不能移動,只能照指示練習)")]
+        [Tooltip("說明面板和練習期間打開的物件(例如眼前一排走過去的練習螞蟻 LabAntConveyor),練習完關掉")]
+        public GameObject trainingProps;
+        [Tooltip("練習要吃掉幾隻螞蟻。0 = 沒有練習,看完面板直接開始")]
+        [Min(0)] public int trainingAntGoal;
+        [TextArea(1, 4)] public string trainingLine;
+        [TextArea(1, 4)] public string trainingDoneLine;
+
         [Header("完成條件(有設定的全部都要達成)")]
         [Min(0)] public int antGoal;
         [Min(0)] public int waterGoal;
@@ -84,6 +92,19 @@ public class MissionHub : MonoBehaviour
     [Tooltip("森林關的進度,{0}/{1} 螞蟻、{2}/{3} 水珠。只顯示有設定的那一項")]
     public string antProgressFormat = "螞蟻 {0}/{1}";
     public string waterProgressFormat = "水珠 {0}/{1}";
+
+    [Header("完成")]
+    [Tooltip("完成一關時說的話,{0} = 關卡名稱。空的 = 用各關自己的 Complete Line")]
+    [TextArea(1, 4)] public string completeFormat = "你成功完成{0}任務了！\n請移動到傳送門";
+    [Tooltip("完成後指向傳送門的箭頭(目標上方 + 視野邊緣)")]
+    public GuideTargetArrows portalArrows;
+
+    [Header("森林的螞蟻(開場時補到這麼多隻,散在森林起點附近)")]
+    [Min(0)] public int forestAntTotal = 20;
+    [Tooltip("螞蟻散布的中心。留空 = 森林關的起點")]
+    public Transform antSpawnCenter;
+    [Tooltip("散布半徑(世界公尺;玩家 0.25 倍大,1 ≈ 實際 4 公尺)")]
+    public float antSpawnRadius = 2f;
 
     [Header("結束")]
     [TextArea(1, 4)] public string reportLine = "回報太空艙\n三個任務全部完成！";
@@ -157,6 +178,7 @@ public class MissionHub : MonoBehaviour
     IEnumerator Start()
     {
         head = GuideRigUtil.ResolveHead(null, GuideRigUtil.FindRig());
+        SpawnForestAnts();
 
         // 重新載入(天敵關死掉、回到這一關開頭):直接回到進行中的關卡
         var current = string.IsNullOrEmpty(CurrentLevel) ? null : Find(CurrentLevel);
@@ -196,7 +218,7 @@ public class MissionHub : MonoBehaviour
             if (l == null || l.portal == null || !l.portal.activeSelf || l.portalZone == null) continue;
             bool inside = l.portalZone.Contains(player.position);
             if (inside && !menuOpen) EnterPortal(l);
-            else if (!inside && menuOpen && menuPortal == l) CloseMenu(l.completeLine);
+            else if (!inside && menuOpen && menuPortal == l) CloseMenu(CompleteLineOf(l));
         }
     }
 
@@ -250,6 +272,7 @@ public class MissionHub : MonoBehaviour
         // 先離開上一關(那一關的傳送門收起來)、傳送到這一關的起點,再在起點看訓練面板
         if (active != null && active.portal != null) active.portal.SetActive(false);
         if (l.start != null) yield return Teleport(l.start);
+        if (l.trainingProps != null) l.trainingProps.SetActive(true);
         if (l.panels != null)
         {
             foreach (var p in l.panels)
@@ -261,12 +284,63 @@ public class MissionHub : MonoBehaviour
                 while (p.IsShown) yield return null;
             }
         }
+        if (l.trainingAntGoal > 0) yield return Training(l);
+        if (l.trainingProps != null) l.trainingProps.SetActive(false);
         busy = false;
         BeginLevel(l);
     }
 
+    const string TrainingLock = "關卡練習中";
+
+    // 看完說明面板後的練習:不能移動,只能照指示(例如吃掉眼前走過的螞蟻)
+    IEnumerator Training(Level l)
+    {
+        if (locomotion != null && locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = TrainingLock;
+        int start = AntWander.EatenCount;
+        PlayLine(l.trainingLine);
+        string last = null;
+        while (AntWander.EatenCount - start < l.trainingAntGoal)
+        {
+            string text = string.Format(antProgressFormat, AntWander.EatenCount - start, l.trainingAntGoal);
+            if (text != last && runner != null) { runner.SetExtraInstruction(text); last = text; }
+            yield return null;
+        }
+        if (runner != null) runner.SetExtraInstruction(string.Empty);
+        Log("練習完成");
+        if (!string.IsNullOrWhiteSpace(l.trainingDoneLine)) { PlayLine(l.trainingDoneLine); yield return new WaitForSeconds(2.5f); }
+        if (locomotion != null && locomotion.MoveBlockedBy == TrainingLock) locomotion.MoveBlockedBy = null;
+    }
+
+    // 森林:場景裡原本只有幾隻螞蟻,開場時複製到 Forest Ant Total 隻,散在森林起點附近的地面上
+    void SpawnForestAnts()
+    {
+        if (forestAntTotal <= 0) return;
+        var wild = new List<AntWander>();
+        foreach (var a in FindObjectsByType<AntWander>(FindObjectsSortMode.None))
+            if (a.GetComponentInParent<LabAntConveyor>(true) == null) wild.Add(a);
+        if (wild.Count == 0 || wild.Count >= forestAntTotal) return;
+        var forest = Find("forest");
+        Transform c = antSpawnCenter != null ? antSpawnCenter : forest != null ? forest.start : null;
+        if (c == null) return;
+        var template = wild[0];
+        int made = 0;
+        for (int tries = 0; tries < 200 && wild.Count + made < forestAntTotal; tries++)
+        {
+            Vector2 r = UnityEngine.Random.insideUnitCircle * antSpawnRadius;
+            Vector3 p = c.position + new Vector3(r.x, 0f, r.y);
+            // 從上面往下找地面:要差不多平、高度和中心差不多(不要生在火箭頂上、石頭上)
+            if (!Physics.Raycast(p + Vector3.up * 1f, Vector3.down, out RaycastHit hit, 3f, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
+            if (hit.normal.y < 0.75f || Mathf.Abs(hit.point.y - c.position.y) > 0.6f) continue;
+            var go = Instantiate(template.gameObject, hit.point, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), template.transform.parent);
+            go.name = template.gameObject.name + "_補" + (made + 1);
+            made++;
+        }
+        Log($"森林螞蟻補了 {made} 隻,共 {wild.Count + made} 隻");
+    }
+
     void EnterPortal(Level from)
     {
+        if (portalArrows != null) portalArrows.target = null;
         if (AllDone) { StartCoroutine(FinalRoutine()); return; }
         Log($"走進「{from.displayName}」的傳送門");
         OpenMenu(from);
@@ -288,7 +362,8 @@ public class MissionHub : MonoBehaviour
         if (activeDone)
         {
             if (l.portal != null) l.portal.SetActive(true);
-            PlayLine(l.completeLine);
+            PlayLine(CompleteLineOf(l));
+            if (portalArrows != null && l.portal != null) portalArrows.target = l.portal.transform;
             return;
         }
         PlayLine(l.startLine);
@@ -326,6 +401,9 @@ public class MissionHub : MonoBehaviour
         runner.SetExtraInstruction(text);
     }
 
+    string CompleteLineOf(Level l) =>
+        string.IsNullOrWhiteSpace(completeFormat) ? l.completeLine : string.Format(completeFormat, l.displayName);
+
     void CompleteLevel(Level l)
     {
         activeDone = true;
@@ -333,7 +411,8 @@ public class MissionHub : MonoBehaviour
         lastProgress = null;
         if (runner != null) runner.SetExtraInstruction(string.Empty);
         if (l.portal != null) l.portal.SetActive(true);
-        PlayLine(l.completeLine);
+        PlayLine(CompleteLineOf(l));
+        if (portalArrows != null && l.portal != null) portalArrows.target = l.portal.transform;
         Log($"完成「{l.displayName}」(已完成 {Completed.Count}/{levels.Count})");
         GuideEvents.Raise("mission_done_" + l.id);
     }
