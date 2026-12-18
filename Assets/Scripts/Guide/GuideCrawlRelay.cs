@@ -16,6 +16,7 @@ public class GuideCrawlRelay : MonoBehaviour
     public bool lockMovementBeforeStep = true;
 
     const string LockReason = "訓練基地:還沒到爬行練習";
+    const string DoneReason = "訓練基地:爬行練習完成";
     LizardLocomotion locomotion;
 
     void UpdateLock()
@@ -71,6 +72,9 @@ public class GuideCrawlRelay : MonoBehaviour
         if (travelled < crawlMeters) return;
         done = true;
         runner.SetProgress(-1f);
+        // 爬滿了就不能再爬(不然一直往前爬,出發時已經離開原本的位置)
+        if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
+        if (locomotion != null && locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = DoneReason;
         GuideEvents.Raise(eventName);
     }
 }
