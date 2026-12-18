@@ -35,6 +35,8 @@ public class InfoPanel : MonoBehaviour
     public float buttonForwardMeters = 0.45f;
     [Tooltip("按鈕比眼睛低幾公尺(胸口高度)")]
     public float buttonBelowEyeMeters = 0.3f;
+    [Tooltip("按鈕往右偏幾公尺(負 = 往左)。擺在面板右下方,才不會擋住面板的動畫和說明欄")]
+    public float buttonSideMeters = 0.3f;
     [Tooltip("按鈕下緣至少比地面高幾公尺(實際公尺)。坐著玩時地面 = 手放在桌上/腿上的高度,太低手會先碰到地面(被當成爬行、手把震動)")]
     public float buttonAboveGroundMeters = 0.15f;
     [Tooltip("出現後幾秒才能按,避免伸手時誤觸")]
@@ -76,6 +78,8 @@ public class InfoPanel : MonoBehaviour
 
     [Tooltip("面板出現時不能移動(爬行),按「開始」才恢復。避免還沒看完就爬過去穿過面板")]
     public bool lockMovementWhileShown = true;
+    [Tooltip("面板顯示中藏起引導字幕(字幕面板比較遠,會變成面板後面又一個螢幕);面板自己的說明欄就是字幕")]
+    public bool hideSubtitlesWhileShown = true;
 
     [Header("玩家(留空 = 自動找 OVRCameraRig)")]
     public OVRCameraRig rig;
@@ -106,6 +110,7 @@ public class InfoPanel : MonoBehaviour
     {
         GuideEvents.Raised -= OnGuideEvent;
         if (IsShown) SetMovementLock(false);
+        SetSubtitlesHidden(false);
     }
 
     void Start()
@@ -176,6 +181,7 @@ public class InfoPanel : MonoBehaviour
         Invoke(nameof(EnableButton), buttonDelaySeconds);
         IsShown = true;
         SetMovementLock(true);
+        SetSubtitlesHidden(true);
     }
 
     float currentYaw, targetYaw, yawVelocity, buttonYaw;
@@ -244,7 +250,8 @@ public class InfoPanel : MonoBehaviour
         // 按鈕:伸手碰得到的胸口前方,面向眼睛,不埋進地裡(按鈕不掛在面板底下,面板移動時不會跟著晃)
         buttonYaw = currentYaw;
         float bf = Mathf.Min(buttonForwardMeters, Mathf.Max(0.15f, clear - wallMarginMeters));
-        Vector3 buttonPos = head.position + fwd * (bf * s) - Vector3.up * (buttonBelowEyeMeters * s);
+        Vector3 side = Vector3.Cross(Vector3.up, fwd).normalized;   // 水平往右
+        Vector3 buttonPos = head.position + fwd * (bf * s) + side * (buttonSideMeters * s) - Vector3.up * (buttonBelowEyeMeters * s);
         buttonPos = GuideRigUtil.KeepAboveGround(buttonPos, head.position.y, (buttonSizeMeters.y * 0.5f + buttonAboveGroundMeters) * s, (buttonSizeMeters.x * 0.5f + 0.02f) * s);
         button.transform.position = buttonPos;
         button.transform.localScale = Vector3.one * s;
@@ -253,6 +260,24 @@ public class InfoPanel : MonoBehaviour
 
     const string LockReason = "說明面板顯示中";
     LizardLocomotion locomotion;
+
+    readonly System.Collections.Generic.List<GuideSubtitle> hiddenSubtitles = new System.Collections.Generic.List<GuideSubtitle>();
+
+    // 只藏起原本沒被藏的字幕,收起面板時只恢復自己藏的(天敵關等別的腳本藏的不動)
+    void SetSubtitlesHidden(bool on)
+    {
+        if (on)
+        {
+            if (!hideSubtitlesWhileShown || hiddenSubtitles.Count > 0) return;
+            foreach (var sub in FindObjectsByType<GuideSubtitle>(FindObjectsSortMode.None))
+                if (!sub.Suppressed) { sub.SetSuppressed(true); hiddenSubtitles.Add(sub); }
+        }
+        else
+        {
+            foreach (var sub in hiddenSubtitles) if (sub != null) sub.SetSuppressed(false);
+            hiddenSubtitles.Clear();
+        }
+    }
 
     void SetMovementLock(bool on)
     {
@@ -270,6 +295,7 @@ public class InfoPanel : MonoBehaviour
         if (button != null) button.gameObject.SetActive(false);
         IsShown = false;
         SetMovementLock(false);
+        SetSubtitlesHidden(false);
     }
 
     void EnableButton() { if (IsShown && button != null) button.gameObject.SetActive(true); }

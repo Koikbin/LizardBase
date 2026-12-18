@@ -509,10 +509,11 @@ public class TonguePull : MonoBehaviour
             if (forcePullThrough && pullCommitted && step > 0f)
             {
                 float lack = step - Vector3.Dot(controller.transform.position - before, dirToAnchor);
-                if (lack > step * 0.3f)
+                Vector3 push = dirToAnchor * lack;
+                if (push.y < 0f) push.y = 0f;
+                // 推過去之後身體會埋進岩石/牆裡就不推(2026-12-18:地洞整片可抓後,常被推進岩石裡看到內部)
+                if (lack > step * 0.3f && BodyFreeAt(controller.transform.position + push))
                 {
-                    Vector3 push = dirToAnchor * lack;
-                    if (push.y < 0f) push.y = 0f;
                     controller.transform.position += push;
                     Physics.SyncTransforms();
                     if (!wasForcing) Log($"被擋住,強制沿舌頭拉過去(差 {lack / s:F3} m 真實)");
@@ -779,5 +780,24 @@ public class TonguePull : MonoBehaviour
     void Log(string msg)
     {
         if (logEvents) Debug.Log("[TonguePull] " + msg, this);
+    }
+
+    // 身體膠囊放在 pos 時,有沒有和場景的實體碰撞器重疊(半徑稍微縮一點,擦邊不算)
+    static readonly Collider[] overlapBuf = new Collider[16];
+    bool BodyFreeAt(Vector3 pos)
+    {
+        Transform t = controller.transform;
+        float sc = Mathf.Max(t.lossyScale.x, t.lossyScale.z);
+        float r = controller.radius * sc * 0.85f;
+        float half = Mathf.Max(0f, controller.height * t.lossyScale.y * 0.5f - controller.radius * sc);
+        Vector3 c = pos + t.rotation * Vector3.Scale(controller.center, t.lossyScale);
+        int n = Physics.OverlapCapsuleNonAlloc(c - Vector3.up * half, c + Vector3.up * half, r, overlapBuf, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var col = overlapBuf[i];
+            if (col == null || col == controller || col.transform.IsChildOf(t)) continue;
+            return false;
+        }
+        return true;
     }
 }

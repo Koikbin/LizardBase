@@ -84,6 +84,12 @@ public class MissionHub : MonoBehaviour
     public Transform rocketSpawn;
     [Tooltip("離開起點這麼遠(實際公尺)才跳出選單")]
     public float exitRocketMeters = 1.2f;
+    [Tooltip("太空艙的斜坡(碰撞體的物件)。有填的話,要等玩家離開斜坡、站到地面上才算爬出太空艙(只看距離會在斜坡中間就被傳走)")]
+    public Transform rocketRamp;
+    [Tooltip("站到地面後要穩定幾秒才開始簡報")]
+    [Min(0f)] public float groundedSeconds = 0.5f;
+    [Tooltip("爬到地面後的任務簡報(|| 分頁,玩家碰「繼續」翻頁;簡報時不能移動)。留空 = 不簡報,直接開始第一關")]
+    [TextArea(2, 6)] public string briefingLine = "首先　我們要前往森林\n蒐集水珠和螞蟻樣本||蒐集完畢後　還要探索岩石洞穴\n並收回人類遺落的 USB\n這兩個任務的順序可以自由選擇||三個任務都完成後　就可以返回基地\n準備好了嗎？出發去森林！";
     [Tooltip("離開火箭後直接開始的關卡代號,不跳選單。空的 = 一開始就跳選單")]
     public string firstLevelId = "forest";
     [TextArea(1, 4)] public string arriveLine = "你已經抵達 Nova7 星球\n爬下斜坡　離開太空艙";
@@ -93,6 +99,10 @@ public class MissionHub : MonoBehaviour
     [TextArea(1, 4)] public string panelInstruction = "看完說明後　碰「開始」";
     [Tooltip("森林關的進度,{0}/{1} 螞蟻、{2}/{3} 水珠。只顯示有設定的那一項")]
     public string antProgressFormat = "螞蟻 {0}/{1}";
+    [Tooltip("關卡開始的任務字幕顯示幾秒後收起,玩的時候不擋視線(0 = 一直顯示)")]
+    [Min(0f)] public float levelLineSeconds = 8f;
+    [Tooltip("收起後吃到螞蟻、水珠時,字幕(任務名稱+進度)再出現幾秒")]
+    [Min(0f)] public float progressPopupSeconds = 3f;
     public string waterProgressFormat = "水珠 {0}/{1}";
 
     [Header("完成")]
@@ -192,17 +202,62 @@ public class MissionHub : MonoBehaviour
             yield break;
         }
 
-        // 第一次進場景1:先爬出太空艙
+        // 第一次進場景1:先爬出太空艙。
+        // 剛進場景視角還沒轉正(面向和實驗室最後爬的方向有關),馬上爬會從窄斜坡側邊掉下去:
+        // 先鎖住移動,轉正視角後才放開
+        if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
+        if (locomotion != null && locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = ArriveLock;
         yield return new WaitForSeconds(1.5f);
+        if (locomotion != null)
+        {
+            if (HeadTracked()) locomotion.ResetView();
+            if (locomotion.MoveBlockedBy == ArriveLock) locomotion.MoveBlockedBy = null;
+        }
         if (player != null)
         {
             PlayLine(arriveLine);
             Vector3 from = player.position;
-            while (Horizontal(player.position - from) < exitRocketMeters * PlayerScale()) yield return null;
+            float onGround = 0f;
+            while (true)
+            {
+                bool far = Horizontal(player.position - from) >= exitRocketMeters * PlayerScale();
+                bool grounded = rocketRamp == null || OnGroundOffRamp();
+                onGround = far && grounded ? onGround + Time.deltaTime : 0f;
+                if (onGround >= (rocketRamp == null ? 0f : groundedSeconds)) break;
+                yield return null;
+            }
+            if (!string.IsNullOrWhiteSpace(briefingLine)) yield return Briefing();
         }
         var first = string.IsNullOrEmpty(firstLevelId) ? null : Find(firstLevelId);
         if (first != null && !Completed.Contains(first.id)) StartCoroutine(ChooseRoutine(first));
         else OpenMenu(null);
+    }
+
+    const string BriefingLock = "任務簡報中";
+    const string ArriveLock = "剛抵達太空艙";
+
+    // 爬到地面後的任務簡報:不能移動,碰「繼續」翻完所有頁
+    IEnumerator Briefing()
+    {
+        if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
+        if (locomotion != null && locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = BriefingLock;
+        PlayLine(briefingLine.Replace("\\n", "\n"), "", true);
+        while (runner != null && runner.IsRunning && !runner.IsFinished) yield return null;
+        if (locomotion != null && locomotion.MoveBlockedBy == BriefingLock) locomotion.MoveBlockedBy = null;
+    }
+
+    // 玩家腳下(往下打射線)是地面、不是太空艙斜坡
+    bool OnGroundOffRamp()
+    {
+        float s = PlayerScale();
+        var hits = Physics.RaycastAll(player.position + Vector3.up * (0.1f * s), Vector3.down, 0.6f * s, ~(1 << 2), QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue; Collider c = null;
+        foreach (var h in hits)
+        {
+            if (h.collider.transform.IsChildOf(player)) continue;
+            if (h.distance < best) { best = h.distance; c = h.collider; }
+        }
+        return c != null && !c.transform.IsChildOf(rocketRamp);
     }
 
     void Update()
@@ -214,6 +269,11 @@ public class MissionHub : MonoBehaviour
         {
             UpdateProgress();
             if (IsComplete(active)) CompleteLevel(active);
+            else if (hideLineAt > 0f && Time.time >= hideLineAt)
+            {
+                hideLineAt = -1f;
+                if (runner != null && runner.IsRunning) runner.Stop();   // 進度(額外說明)留著,下次出現時還在
+            }
         }
 
         // 傳送門
@@ -371,7 +431,9 @@ public class MissionHub : MonoBehaviour
             return;
         }
         PlayLine(l.startLine);
+        lastProgress = null;
         UpdateProgress();
+        hideLineAt = levelLineSeconds > 0f ? Time.time + levelLineSeconds : -1f;
         Log($"開始「{l.displayName}」");
     }
 
@@ -392,6 +454,7 @@ public class MissionHub : MonoBehaviour
     }
 
     string lastProgress;
+    float hideLineAt = -1f;
 
     void UpdateProgress()
     {
@@ -401,8 +464,15 @@ public class MissionHub : MonoBehaviour
         if (active.waterGoal > 0) parts.Add(string.Format(waterProgressFormat, Mathf.Min(waterCount, active.waterGoal), active.waterGoal));
         string text = string.Join("　", parts.ToArray());
         if (text == lastProgress) return;
+        bool changed = lastProgress != null;
         lastProgress = text;
         runner.SetExtraInstruction(text);
+        // 字幕已經收起:吃到東西時短暫再顯示任務名稱和進度
+        if (changed && levelLineSeconds > 0f && progressPopupSeconds > 0f)
+        {
+            if (!runner.IsRunning) PlayLine(active.displayName + "任務");
+            hideLineAt = Mathf.Max(hideLineAt, Time.time + progressPopupSeconds);
+        }
     }
 
     string CompleteLineOf(Level l) =>
@@ -411,6 +481,7 @@ public class MissionHub : MonoBehaviour
     void CompleteLevel(Level l)
     {
         activeDone = true;
+        hideLineAt = -1f;
         Completed.Add(l.id);
         lastProgress = null;
         if (runner != null) runner.SetExtraInstruction(string.Empty);
@@ -488,14 +559,14 @@ public class MissionHub : MonoBehaviour
 
     // ---------- 台詞 ----------
 
-    void PlayLine(string line, string instruction = "")
+    void PlayLine(string line, string instruction = "", bool allowContinue = false)
     {
         if (runner == null || string.IsNullOrWhiteSpace(line)) return;
         if (runner.IsRunning) runner.Stop();
         var script = ScriptableObject.CreateInstance<GuideScript>();
         script.name = "任務選單台詞(執行時產生)";
         script.defaultSpeaker = runner.script != null ? runner.script.defaultSpeaker : "";
-        script.steps.Add(new GuideStep { note = "任務選單", line = line, instruction = instruction, allowContinue = false });
+        script.steps.Add(new GuideStep { note = "任務選單", line = line, instruction = instruction, allowContinue = allowContinue });
         created.Add(script);
         runner.script = script;
         runner.startStepNumber = 1;

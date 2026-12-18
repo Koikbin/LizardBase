@@ -64,6 +64,14 @@ public class GuidePokeButton : MonoBehaviour
     public bool useHandTrackingFingertip = true;
     [Tooltip("碰到後停留幾秒才算按下")]
     [Min(0f)] public float dwellSeconds = 0.2f;
+    [Tooltip("除了中心圓球,按鈕整個面(含圖示)前後這個盒子裡也算碰到:邊緣多放寬幾公尺")]
+    public float touchBoxMarginMeters = 0.03f;
+    [Tooltip("盒子往玩家這側多厚 / 往按鈕後面多深(手伸過頭穿到後面也算)")]
+    public float touchBoxFrontMeters = 0.05f, touchBoxBackMeters = 0.12f;
+    [Tooltip("拿手把時,蜥蜴手模型指尖在手把錨點座標裡的位置(實際公尺)。看得到的蜥蜴手碰到也算")]
+    public Vector3 lizardFingertipOffset = new Vector3(0f, -0.04f, 0.09f);
+    [Tooltip("手一下子穿過按鈕面(沒停留)也算按下")]
+    public bool pressOnPassThrough = true;
     [Tooltip("左手能按。按鈕掛在左手臂上(GuideAttachToArm)時要關掉")]
     public bool acceptLeftHand = true;
     [Tooltip("右手能按。按鈕掛在右手臂上時要關掉")]
@@ -168,6 +176,8 @@ public class GuidePokeButton : MonoBehaviour
 #endif
         // 頭盔上沒有編輯器自動填字型:沒指定字型時借場景裡字幕/說明面板的中文字型(不然中文字會顯示不出來)
         if (font == null) font = FindSceneFont();
+        // 暫停選單的按鈕擠在一起,「伸手碰這裡」提示會蓋到別的按鈕:不顯示
+        if (!string.IsNullOrEmpty(eventName) && eventName.StartsWith("pause_")) showTouchHint = false;
         BuildVisual();
         SetShown(false);
     }
@@ -309,6 +319,7 @@ public class GuidePokeButton : MonoBehaviour
         shown = v;
         if (visualRoot != null) visualRoot.gameObject.SetActive(v);
         leftDwell = rightDwell = 0f;
+        System.Array.Clear(hasPrev, 0, hasPrev.Length); hasPrevCenter = false;
         hovering = false;
         if (v) { armed = false; placedOnce = false; }
     }
@@ -433,8 +444,14 @@ public class GuidePokeButton : MonoBehaviour
         var lh = GuideRigUtil.ResolveHand(leftHand, rig, true);
         var rh = GuideRigUtil.ResolveHand(rightHand, rig, false);
 
-        bool lIn = acceptLeftHand && HandInside(lh, space, true);
-        bool rIn = acceptRightHand && HandInside(rh, space, false);
+        // 按鈕自己移動(重新擺位置、跟著手臂)時,不算穿過
+        Vector3 c0 = GuideRigUtil.ToLocal(space, transform.position);
+        if (hasPrevCenter && (c0 - prevCenter).magnitude > 0.01f) System.Array.Clear(hasPrev, 0, hasPrev.Length);
+        prevCenter = c0; hasPrevCenter = true;
+        bool lCross, rCross;
+        bool lIn = acceptLeftHand & HandInside(lh, space, true, out lCross);
+        bool rIn = acceptRightHand & HandInside(rh, space, false, out rCross);
+        lCross &= acceptLeftHand; rCross &= acceptRightHand;
         if (logHandsEverySeconds > 0f && Now >= nextHandLog)
         {
             nextHandLog = Now + logHandsEverySeconds;
@@ -448,6 +465,9 @@ public class GuidePokeButton : MonoBehaviour
             return;
         }
         if (pressedUntil >= Now) return;
+
+        if (pressOnPassThrough && lCross) { Press(OVRInput.Controller.LTouch); return; }
+        if (pressOnPassThrough && rCross) { Press(OVRInput.Controller.RTouch); return; }
 
         float dt = Dt;
         leftDwell = lIn ? leftDwell + dt : 0f;
@@ -483,25 +503,62 @@ public class GuidePokeButton : MonoBehaviour
         return $"{src} {(tip - center).magnitude:F2} m";
     }
 
-    bool HandInside(Transform hand, Transform space, bool isLeft)
+    // 每隻手要檢查的點(手把:錨點前方指尖 + 看得到的蜥蜴手指尖;用手:食指指尖),上一幀在按鈕座標裡的位置
+    readonly Vector3[] prevRel = new Vector3[4];
+    readonly bool[] hasPrev = new bool[4];
+    readonly Vector3[] tipBuf = new Vector3[2];
+    Vector3 prevCenter; bool hasPrevCenter;
+
+    bool HandInside(Transform hand, Transform space, bool isLeft, out bool crossed)
     {
-        Vector3 tipWorld;
+        crossed = false;
+        int n = 0;
         var hi = useHandTrackingFingertip ? HandInput.Instance : null;
         if (hi != null && hi.UsingHands)
         {
             var d = isLeft ? hi.left : hi.right;
-            if (!d.valid) return false;
-            tipWorld = d.indexTip;
+            if (d.valid) tipBuf[n++] = d.indexTip;
         }
-        else
+        else if (hand != null && hand.gameObject.activeInHierarchy)
         {
-            if (hand == null || !hand.gameObject.activeInHierarchy) return false;
-            tipWorld = hand.position + hand.forward * (tipForwardMeters * Scale(space));
+            float sc = Scale(space);
+            tipBuf[n++] = hand.position + hand.forward * (tipForwardMeters * sc);
+            tipBuf[n++] = hand.TransformPoint(lizardFingertipOffset * (sc / Mathf.Max(1e-6f, hand.lossyScale.x)));
         }
-        // 都換到 TrackingSpace 本地(實際公尺)比較
-        Vector3 tip = GuideRigUtil.ToLocal(space, tipWorld);
+        int baseIdx = isLeft ? 0 : 2;
+        if (n < 2) hasPrev[baseIdx + 1] = false;
+        if (n == 0) { hasPrev[baseIdx] = false; return false; }
+
+        // 都換到 TrackingSpace 本地(實際公尺),再轉到按鈕自己的方向(x 右、y 上、z 法線)
         Vector3 center = GuideRigUtil.ToLocal(space, transform.position);
-        return (tip - center).magnitude <= touchRadiusMeters;
+        Quaternion rel = space != null ? Quaternion.Inverse(space.rotation) * transform.rotation : transform.rotation;
+        Quaternion inv = Quaternion.Inverse(rel);
+        float hx = TotalWidth * 0.5f + touchBoxMarginMeters, hy = TotalHeight * 0.5f + touchBoxMarginMeters;
+        bool inside = false;
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 tip = GuideRigUtil.ToLocal(space, tipBuf[i]);
+            if ((tip - center).magnitude <= touchRadiusMeters) inside = true;
+            Vector3 q = inv * (tip - center);
+            // 按鈕正面朝玩家:玩家在 -z 那側(和 GamePauseMenu「Canvas +Z 朝外」一樣);兩側都算,避免方向弄反
+            float depth = Mathf.Abs(q.z);
+            bool inRect = Mathf.Abs(q.x) <= hx && Mathf.Abs(q.y) <= hy;
+            if (inRect && depth <= Mathf.Max(touchBoxFrontMeters, touchBoxBackMeters) && (q.z <= 0f ? -q.z <= touchBoxFrontMeters : q.z <= touchBoxBackMeters)) inside = true;
+
+            int k = baseIdx + i;
+            if (hasPrev[k])
+            {
+                Vector3 a = prevRel[k];
+                if (a.z * q.z < 0f && Mathf.Abs(a.z - q.z) < 0.4f)
+                {
+                    float t = a.z / (a.z - q.z);
+                    Vector3 hit = Vector3.Lerp(a, q, t);
+                    if (Mathf.Abs(hit.x) <= hx && Mathf.Abs(hit.y) <= hy) crossed = true;
+                }
+            }
+            prevRel[k] = q; hasPrev[k] = true;
+        }
+        return inside;
     }
 
     static float Scale(Transform space) => space != null ? space.lossyScale.x : 1f;
@@ -509,6 +566,7 @@ public class GuidePokeButton : MonoBehaviour
     void Press(OVRInput.Controller controller)
     {
         leftDwell = rightDwell = 0f;
+        System.Array.Clear(hasPrev, 0, hasPrev.Length); hasPrevCenter = false;
         armed = false;   // 要放開再碰一次才會再按
         pressedUntil = Now + pressedFeedbackSeconds;
         Debug.Log($"[Guide] 按鈕「{label}」被{(controller == OVRInput.Controller.LTouch ? "左" : "右")}手按下,發出 {eventName}");
@@ -543,8 +601,16 @@ public class GuidePokeButton : MonoBehaviour
         faceRect.localPosition = new Vector3(0f, 0f, pressed ? pressDepthMeters * MillimetersPerMeter : 0f);
     }
 
+    // 目前顯示中的按鈕(GuideHandPokeBlock 用來讓蜥蜴手停在按鈕表面)
+    public static readonly System.Collections.Generic.List<GuidePokeButton> Active = new System.Collections.Generic.List<GuidePokeButton>();
+    void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+
+    // 按鈕面(含圖示)在按鈕座標裡的半寬、半高(實際公尺)
+    public Vector2 HalfExtentsMeters => new Vector2(TotalWidth * 0.5f, TotalHeight * 0.5f);
+
     void OnDisable()
     {
+        Active.Remove(this);
         if (ownsInstruction && runner != null && runner.ExtraInstruction == touchHintInstruction) runner.SetExtraInstruction("");
         ownsInstruction = false;
         // 協程被停掉時,確保不會一直震

@@ -61,6 +61,10 @@ public class GuideSubtitle : MonoBehaviour
     public bool avoidWalls = true;
     [Tooltip("離牆幾公尺(實際公尺)")]
     public float wallMarginMeters = 0.1f;
+    [Tooltip("面板下緣碰到地面(前面是上坡、土堆)時往上抬,不會穿進地裡")]
+    public bool avoidGround = true;
+    [Tooltip("面板下緣至少比地面高幾公尺(實際公尺)")]
+    public float groundClearanceMeters = 0.03f;
     [Tooltip("最近離眼睛幾公尺")]
     public float minDistanceMeters = 0.35f;
 
@@ -446,11 +450,57 @@ public class GuideSubtitle : MonoBehaviour
             float clear = GuideRigUtil.ClearDistance(fromW, dirW, (distanceMeters + wallMarginMeters) * s) / s;
             wantDist = Mathf.Clamp(clear - wallMarginMeters, minDistanceMeters, distanceMeters);
         }
+        // 前面是比眼睛還高的土堆/上坡:往上抬也不夠,就拉近到土堆前面(和牆一樣)
+        if (avoidGround && space != null)
+        {
+            float step = Mathf.Max(0.05f, (distanceMeters - minDistanceMeters) / 8f);
+            for (float d = wantDist; d > minDistanceMeters; d -= step)
+            {
+                if (GroundOk(rot, d, unitsWide, space)) break;
+                wantDist = Mathf.Max(minDistanceMeters, d - step);
+            }
+        }
         // 變近要馬上(不然會先穿進牆),變遠慢慢來
         currentDist = currentDist <= 0f || wantDist < currentDist ? wantDist : Mathf.MoveTowards(currentDist, wantDist, dt * 0.8f);
         float f = currentDist / distanceMeters;
         panelRoot.localScale = Vector3.one * (panelWidthMeters / unitsWide * f);
-        panelRoot.localPosition = anchorPos + rot * Vector3.forward * currentDist;
+        Vector3 local = PanelLocal(rot, currentDist, unitsWide, space);
+        panelRoot.localPosition = local;
         panelRoot.localRotation = rot;   // Canvas 的正面朝 -Z,所以 +Z 朝外 = 面向玩家
+    }
+
+    // 面板放在 dist 時的位置(地面凹凸:下緣碰到地面就往上抬,最多抬到眼睛高度)
+    Vector3 PanelLocal(Quaternion rot, float dist, float unitsWide, Transform space)
+    {
+        Vector3 local = anchorPos + rot * Vector3.forward * dist;
+        if (!avoidGround || space == null) return local;
+        float s = Mathf.Max(1e-4f, space.lossyScale.x);
+        float f = dist / distanceMeters;
+        float halfH = PanelHalfHeight(unitsWide, f);
+        Vector3 bottomW = space.TransformPoint(local - rot * Vector3.up * halfH);
+        float eyeY = space.TransformPoint(anchorPos).y;
+        Vector3 lifted = GuideRigUtil.KeepAboveGround(bottomW, eyeY, groundClearanceMeters * s, panelWidthMeters * f * 0.4f * s);
+        if (lifted.y > bottomW.y) local += space.InverseTransformVector(Vector3.up * (lifted.y - bottomW.y));
+        return local;
+    }
+
+    float PanelHalfHeight(float unitsWide, float f) =>
+        (panelRoot.rect.height > 1f ? panelRoot.rect.height : 900f) * 0.5f * (panelWidthMeters / unitsWide * f);
+
+    // 放在 dist 時,面板下緣(左、中、右)都在地面上方(從上往下找地面)
+    bool GroundOk(Quaternion rot, float dist, float unitsWide, Transform space)
+    {
+        float s = Mathf.Max(1e-4f, space.lossyScale.x);
+        float f = dist / distanceMeters;
+        Vector3 local = PanelLocal(rot, dist, unitsWide, space);
+        Vector3 bottom = local - rot * Vector3.up * PanelHalfHeight(unitsWide, f);
+        float halfW = panelWidthMeters * f * 0.45f;
+        for (int i = -1; i <= 1; i++)
+        {
+            Vector3 w = space.TransformPoint(bottom + rot * Vector3.right * (halfW * i));
+            if (Physics.Raycast(w + Vector3.up * (0.6f * s), Vector3.down, out RaycastHit h, 0.6f * s, ~(1 << 2), QueryTriggerInteraction.Ignore)
+                && !GuideRigUtil.IsPlayer(h.collider)) return false;
+        }
+        return true;
     }
 }

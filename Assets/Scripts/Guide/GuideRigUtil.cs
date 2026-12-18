@@ -51,7 +51,7 @@ public static class GuideRigUtil
 
     static Transform playerRoot;
 
-    static bool IsPlayer(Collider c)
+    public static bool IsPlayer(Collider c)
     {
         if (playerRoot == null)
         {

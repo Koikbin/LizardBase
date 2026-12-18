@@ -24,7 +24,9 @@ public class GuideCrawlRelay : MonoBehaviour
         if (!lockMovementBeforeStep) return;
         if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
         if (locomotion == null) return;
-        bool before = runner != null && runner.IsRunning && runner.StepIndex + 1 < stepNumber;
+        // 引導還沒開始播(剛進場景、第一個面板還沒出來)也算「還沒到」:一開場就不能爬
+        bool before = runner != null && !runner.IsFinished && !done
+                      && (!runner.IsRunning || runner.StepIndex + 1 < stepNumber);
         if (before && locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = LockReason;
         else if (!before && locomotion.MoveBlockedBy == LockReason) locomotion.MoveBlockedBy = null;
     }

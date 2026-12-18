@@ -6603,6 +6603,10 @@ PrefabInstance:
       propertyPath: showRestartLevel
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8314311041429647498, guid: d71545738f2cbc64d8ccaa33a8664c20, type: 3}
+      propertyPath: buttonSpacingMeters
+      value: 0.13
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -8833,6 +8837,7 @@ GameObject:
   - component: {fileID: 1406137288}
   - component: {fileID: 1406137290}
   - component: {fileID: 1406137289}
+  - component: {fileID: 1406137291}
   m_Layer: 0
   m_Name: "\u9078\u64C7\u624B\u628A\u6216\u5F92\u624B"
   m_TagString: Untagged
@@ -8870,10 +8875,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuideCrawlRelay
   runner: {fileID: 6955993027717456156}
-  stepNumber: 6
+  stepNumber: 7
   player: {fileID: 1823779647}
   crawlMeters: 1.5
   eventName: crawled
+  lockMovementBeforeStep: 1
 --- !u!114 &1406137290
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8887,7 +8893,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InputModeChoice
   runner: {fileID: 6955993027717456156}
-  stepNumber: 3
+  stepNumber: 1
   doneEvent: input_chosen
   controllersButton: {fileID: 1943868445}
   handsButton: {fileID: 1728611008}
@@ -8897,6 +8903,22 @@ MonoBehaviour:
   putDownControllersHint: "\u8ACB\u653E\u4E0B\u624B\u628A\uFF0C\u628A\u96D9\u624B\u8209\u5230\u773C\u524D"
   detectedControllersLine: "\u5DF2\u5207\u63DB\u6210\u624B\u628A"
   detectedHandsLine: "\u5DF2\u5207\u63DB\u6210\u5F92\u624B"
+--- !u!114 &1406137291
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1406137287}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b857f721bc934741a81fa37b433a5c9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuidePauseTutorial
+  runner: {fileID: 6955993027717456156}
+  stepNumber: 2
+  controllersHint: "\u6309\u4E00\u4E0B\u5DE6\u624B\u628A\u7684 \u2261 \u9375\u3000\u6253\u958B\u66AB\u505C\u9078\u55AE\n\u518D\u78B0\u300C\u7E7C\u7E8C\u904A\u6232\u300D\u56DE\u4F86"
+  handsHint: "\u770B\u8457\u5DE6\u624B\u638C\u5FC3\u3000\u98DF\u6307\u548C\u62C7\u6307\u634F\u4E00\u4E0B\u3000\u6253\u958B\u66AB\u505C\u9078\u55AE\n\u518D\u78B0\u300C\u7E7C\u7E8C\u904A\u6232\u300D\u56DE\u4F86"
 --- !u!1 &1416784164
 GameObject:
   m_ObjectHideFlags: 0
@@ -9009,6 +9031,7 @@ MonoBehaviour:
   gripRight: 0
   gripsHeld: 0
   requireFistWithHands: 1
+  expansionFistAt: 0.3
   fistsHeld: 0
   expansionBlocked: 0
   blockedShrinkSeconds: 1.5
@@ -10355,7 +10378,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2033998984389440352, guid: f0ce107bb04256b4b9b256a4cf62f8a9, type: 3}
       propertyPath: showAtStepNumber
-      value: 5
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 4833930327913192121, guid: f0ce107bb04256b4b9b256a4cf62f8a9, type: 3}
       propertyPath: m_Name
@@ -11788,6 +11811,9 @@ MonoBehaviour:
   forwardMeters: 0.4
   belowEyeMeters: 0.3
   sideMeters: 0.09
+  groundClearanceMeters: 0.05
+  handAboveGroundMeters: 0.15
+  wallMarginMeters: 0.06
   recenterDistanceMeters: 0.35
   recenterAngleDegrees: 45
   sizeMeters: {x: 0.14, y: 0.07}
@@ -11795,6 +11821,11 @@ MonoBehaviour:
   tipForwardMeters: 0.05
   useHandTrackingFingertip: 1
   dwellSeconds: 0.2
+  touchBoxMarginMeters: 0.03
+  touchBoxFrontMeters: 0.05
+  touchBoxBackMeters: 0.12
+  lizardFingertipOffset: {x: 0, y: -0.04, z: 0.09}
+  pressOnPassThrough: 1
   acceptLeftHand: 1
   acceptRightHand: 1
   logHandsEverySeconds: 0
@@ -11807,6 +11838,17 @@ MonoBehaviour:
   labelColor: {r: 1, g: 1, b: 1, a: 1}
   pressDepthMeters: 0.015
   pressedFeedbackSeconds: 0.25
+  iconPrefab: {fileID: 0}
+  iconSizeMeters: {x: 0.17, y: 0.14}
+  iconGapMeters: 0.01
+  iconYaw: 180
+  iconHoverScale: 1.1
+  showTouchHint: 1
+  touchHintText: "\u4F38\u624B\u78B0\u9019\u88E1"
+  hintUntilPresses: 2
+  hintUntilOwnPresses: 0
+  touchHintColor: {r: 1, g: 0.85, b: 0.3, a: 1}
+  touchHintInstruction: "\u4F4E\u982D\u770B\u80F8\u524D\u7684\u6309\u9215\u3000\u4F38\u624B\u78B0\u4E00\u4E0B"
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
@@ -12133,6 +12175,7 @@ MonoBehaviour:
   marginDb: 15
   ratioDb: 0
   tonalThresholdDb: 25
+  tonalHoldThresholdDb: 18
   tonalWindowSeconds: 0.15
   onsetSeconds: 0.1
   releaseSeconds: 0.3
@@ -12166,6 +12209,7 @@ MonoBehaviour:
   saveWav: 1
   logMarkers: 0
   editorSpaceKeyBlow: 1
+  editorKeyMarkers: 1
 --- !u!4 &1783850464
 Transform:
   m_ObjectHideFlags: 0
@@ -12512,7 +12556,7 @@ Transform:
   m_GameObject: {fileID: 1823779643}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.0096, y: 0.005, z: -0.1154}
+  m_LocalPosition: {x: -0.0096, y: 0.005, z: -0.36540002}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -13465,7 +13509,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GuideExpansionRelay
   runner: {fileID: 6955993027717456156}
   expansion: {fileID: 1446580909}
-  measureStep: 7
+  measureStep: 8
   autoConfirm: 1
   stillSpeedMeters: 0.06
   stillSeconds: 2
@@ -13533,7 +13577,7 @@ MonoBehaviour:
   runner: {fileID: 0}
   expansion: {fileID: 0}
   relay: {fileID: 0}
-  onlyStep: 7
+  onlyStep: 8
   interval: 0.5
 --- !u!1 &1939994464
 GameObject:
@@ -13650,6 +13694,9 @@ MonoBehaviour:
   forwardMeters: 0.4
   belowEyeMeters: 0.3
   sideMeters: -0.09
+  groundClearanceMeters: 0.05
+  handAboveGroundMeters: 0.15
+  wallMarginMeters: 0.06
   recenterDistanceMeters: 0.35
   recenterAngleDegrees: 45
   sizeMeters: {x: 0.14, y: 0.07}
@@ -13657,6 +13704,11 @@ MonoBehaviour:
   tipForwardMeters: 0.05
   useHandTrackingFingertip: 1
   dwellSeconds: 0.2
+  touchBoxMarginMeters: 0.03
+  touchBoxFrontMeters: 0.05
+  touchBoxBackMeters: 0.12
+  lizardFingertipOffset: {x: 0, y: -0.04, z: 0.09}
+  pressOnPassThrough: 1
   acceptLeftHand: 1
   acceptRightHand: 1
   logHandsEverySeconds: 0
@@ -13669,6 +13721,17 @@ MonoBehaviour:
   labelColor: {r: 1, g: 1, b: 1, a: 1}
   pressDepthMeters: 0.015
   pressedFeedbackSeconds: 0.25
+  iconPrefab: {fileID: 0}
+  iconSizeMeters: {x: 0.17, y: 0.14}
+  iconGapMeters: 0.01
+  iconYaw: 180
+  iconHoverScale: 1.1
+  showTouchHint: 1
+  touchHintText: "\u4F38\u624B\u78B0\u9019\u88E1"
+  hintUntilPresses: 2
+  hintUntilOwnPresses: 0
+  touchHintColor: {r: 1, g: 0.85, b: 0.3, a: 1}
+  touchHintInstruction: "\u4F4E\u982D\u770B\u80F8\u524D\u7684\u6309\u9215\u3000\u4F38\u624B\u78B0\u4E00\u4E0B"
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
@@ -13744,7 +13807,7 @@ MonoBehaviour:
   catchThreshold: 1.2
   catchStep: 0.03
   allowDepthToggle: 1
-  showDepthState: 1
+  showDepthState: 0
   depthStateOffset: {x: -0.17, y: -0.14, z: 0.6}
   depthStateFontSize: 0.2
   depthOnColor: {r: 0.3, g: 1, b: 0.4, a: 1}
@@ -15189,6 +15252,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 6955993027717456156}
     - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: appearAtStep
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
       propertyPath: bodyReference
       value: 
       objectReference: {fileID: 569467271}
@@ -16304,6 +16371,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2995508866963189540, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6955993027717456159}
+    - targetCorrespondingSourceObject: {fileID: 2995508866963189540, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6955993027717456160}
   m_SourcePrefab: {fileID: 100100000, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
 --- !u!114 &6955993027717456156 stripped
 MonoBehaviour:
@@ -16346,6 +16416,32 @@ MonoBehaviour:
   successLine: "\u4EFB\u52D9\u6210\u529F\uFF01||\u4F60\u8490\u96C6\u4E86\u8DB3\u5920\u7684\u6C34\u548C\u879E\u87FB\n\u63A2\u67E5\u4E86\u5730\u4E0B\u6D1E\u7A74\n\u4E5F\u62FF\u56DE\u4E86\u4EBA\u985E\u907A\u5931\u7684
     USB||\u4EBA\u985E\u7684\u5E0C\u671B\u3000\u9760\u4F60\u5EF6\u7E8C\u4E0B\u53BB\u4E86"
   pageSeconds: 0
+--- !u!114 &6955993027717456160
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6955993027717456158}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1357e8aa2dc8b934997e777f35209142, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuideMirrorPanel
+  runner: {fileID: 0}
+  stepNumber: 3
+  source: {fileID: 0}
+  sourceModel: {fileID: 0}
+  follow: {fileID: 0}
+  mirrorLayer: 31
+  distanceMeters: 0.6
+  belowEyeMeters: 0.34
+  sizeMeters: 0.34
+  textureSize: 512
+  background: {r: 0.08, g: 0.12, b: 0.2, a: 1}
+  frameColor: {r: 0.55, g: 0.85, b: 1, a: 1}
+  fieldOfView: 40
+  framePadding: 1.05
 --- !u!4 &7374525712771308749
 Transform:
   m_ObjectHideFlags: 0
@@ -16417,6 +16513,10 @@ PrefabInstance:
       propertyPath: shootMode
       value: 
       objectReference: {fileID: 1483055283}
+    - target: {fileID: 2708444340134667508, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
+      propertyPath: appearAtStep
+      value: 11
+      objectReference: {fileID: 0}
     - target: {fileID: 3750265734843434934, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
       propertyPath: m_Name
       value: ShootButton

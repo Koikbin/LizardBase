@@ -226,6 +226,25 @@ public class LabAntConveyor : MonoBehaviour
 
     bool FadeByAlpha => useHologram || antModel == null || modelMaterials == null || modelMaterials.Length == 0;
 
+    [Tooltip("每隻螞蟻貼著自己腳下的地面爬(地面凹凸不平時不會鑽進地裡)")]
+    public bool followGround = true;
+
+    // 從螞蟻上方往下打射線找地面;找不到回傳 NaN(維持直線高度)
+    float AntGroundY(Vector3 p, float s)
+    {
+        Vector3 origin = p + Vector3.up * (0.4f * s);
+        float best = float.MaxValue, y = float.NaN;
+        int n = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, 0.9f * s, groundMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var hit = groundHits[i];
+            if (hit.collider.GetComponentInParent<AntTarget>() != null || hit.collider.GetComponentInParent<AntWander>() != null) continue;
+            if (hit.distance < best) { best = hit.distance; y = hit.point.y; }
+        }
+        return y;
+    }
+    readonly RaycastHit[] groundHits = new RaycastHit[8];
+
     float LineLength() => Vector3.Distance(startPoint.position, endPoint.position);
 
     Vector3 Direction()
@@ -238,7 +257,19 @@ public class LabAntConveyor : MonoBehaviour
     {
         Vector3 dir = Direction();
         float s = builtScale > 0f ? builtScale : RigScale();
-        t.position = startPoint.position + dir * Mathf.Clamp(distance, 0f, length) + Vector3.up * (meshLift + liftMeters * s);
+        Vector3 onLine = startPoint.position + dir * Mathf.Clamp(distance, 0f, length);
+        // 地面凹凸不平:每隻螞蟻往下找自己腳下的地面,貼著地面爬(不然直線中間會鑽進地裡)
+        if (followGround)
+        {
+            float gy = AntGroundY(onLine, s);
+            if (!float.IsNaN(gy))
+            {
+                onLine.y = gy;
+                float ahead = AntGroundY(onLine + new Vector3(dir.x, 0f, dir.z).normalized * (0.03f * s), s);
+                if (!float.IsNaN(ahead)) dir = (new Vector3(dir.x, 0f, dir.z).normalized * (0.03f * s) + Vector3.up * (ahead - gy)).normalized;
+            }
+        }
+        t.position = onLine + Vector3.up * (meshLift + liftMeters * s);
         Vector3 flat = new Vector3(dir.x, 0f, dir.z);
         // 面朝前進方向;路線有坡度時頭跟著上下
         t.rotation = flat.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(dir, Vector3.up) : Quaternion.identity;
@@ -467,7 +498,8 @@ public class LabAntConveyor : MonoBehaviour
 
     void OnDestroy()
     {
-        if (mesh != null) Destroy(mesh);
+        // 只刪自己產生的網格;用專案裡的螞蟻模型(antModel)時不能刪(頭盔上會真的把模型刪掉)
+        if (mesh != null && mesh != antModel) Destroy(mesh);
     }
 
     void OnDrawGizmos()
