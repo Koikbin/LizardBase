@@ -247,18 +247,36 @@ public class HeronNeckAim : MonoBehaviour
             Vector3 axisW = Vector3.Cross(neckDirW, sideW.normalized).normalized;
             shaken = Quaternion.AngleAxis(deg, inverseParent * axisW) * smoothedDelta;
         }
-        ApplyToBones(shaken);
+        // 被舌頭打中紅黃標靶:整條脖子往側面甩(用真實時間,天敵慢動作定住時也看得到);左右跟身體彎折同一邊
+        float flinch = heron.FlinchDegrees * neckFlinchMul;
+        if (Mathf.Abs(flinch) > 0.05f)
+        {
+            Vector3 neckDirW = (parentRot * (shaken * restDirParent)).normalized;
+            Vector3 sideW = Vector3.Cross(Vector3.up, neckDirW);
+            if (sideW.sqrMagnitude < 0.01f) sideW = Vector3.Cross(Vector3.up, transform.forward);
+            Vector3 axisW = Vector3.Cross(neckDirW, sideW.normalized).normalized;
+            shaken = Quaternion.AngleAxis(flinch, inverseParent * axisW) * shaken;
+            flinchActive = true;
+        }
+        // 甩頭時不限制每幀轉角(不然 0.06 秒甩不到位)
+        ApplyToBones(shaken, flinchActive);
+        flinchActive = false;
         DisplayedBeakTipWorld = BeakTipWorld;
         heron.CheckBeakContact(DisplayedBeakTipWorld);   // 用這一幀最後的姿勢判定有沒有咬到
     }
 
     // 把總彎曲量依權重分給各骨頭。繞同一根軸累積,所以父骨頭的轉動不會改變子骨頭要用的軸。
-    void ApplyToBones(Quaternion delta)
+    [Header("被打中甩頭")]
+    [Tooltip("脖子甩的角度 = 身體彎折角度(HeronThreat.Hit Flinch Deg)× 這個倍數")]
+    public float neckFlinchMul = 2f;
+    bool flinchActive;
+
+    void ApplyToBones(Quaternion delta, bool unlimited = false)
     {
         float angle;
         Vector3 axis;
         ToSignedAngleAxis(delta, out angle, out axis);
-        float limit = Mathf.Max(0f, maxBoneDegPerFrame);
+        float limit = unlimited ? 360f : Mathf.Max(0f, maxBoneDegPerFrame);
         for (int i = 0; i < BoneCount; i++)
         {
             Vector3 axisInParent = Quaternion.Inverse(parentRelChain[i]) * axis;

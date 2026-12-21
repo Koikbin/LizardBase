@@ -76,6 +76,16 @@ public class InfoPanel : MonoBehaviour
     [Tooltip("面板往上仰幾度(正數 = 下緣靠近玩家)")]
     public float tiltDegrees = 5f;
 
+    [Header("語音")]
+    [Tooltip("勾選 = 面板出現時念下方說明(在 VoiceBank 找 InfoPanel_<物件名稱> 的語音;沒有語音就不出聲)。按「開始」就停")]
+    public bool speakBody = true;
+    [Range(0f, 1f)] public float voiceVolume = 1f;
+    [Tooltip("出現後隔幾秒才開始念")]
+    [Min(0f)] public float voiceDelaySeconds = 0.4f;
+    [Tooltip("AI 引導正在說話時最多等幾秒才開始念(等太久就切掉引導的語音)")]
+    [Min(0f)] public float voiceWaitMaxSeconds = 4f;
+    float shownAt;
+
     [Tooltip("面板出現時不能移動(爬行),按「開始」才恢復。避免還沒看完就爬過去穿過面板")]
     public bool lockMovementWhileShown = true;
 
@@ -178,6 +188,45 @@ public class InfoPanel : MonoBehaviour
         Invoke(nameof(EnableButton), buttonDelaySeconds);
         IsShown = true;
         SetMovementLock(true);
+        CancelInvoke(nameof(SpeakBody));
+        shownAt = Time.time;
+        if (speakBody) Invoke(nameof(SpeakBody), voiceDelaySeconds);
+    }
+
+    // 語音收集工具(VoiceTools)也用這個:念的內容 = 畫面上的下方說明
+    public string SpokenText => !string.IsNullOrEmpty(body) ? body : bodyText != null ? bodyText.text : "";
+
+    AudioSource voiceSource;
+
+    void SpeakBody()
+    {
+        if (!IsShown) return;
+        var guide = VoiceGuide.Active;
+        if (guide == null || guide.bank == null) return;
+        var e = guide.bank.Find(SpokenText);
+        if (e == null || e.clip == null) { Debug.Log($"[InfoPanel] {name} 說明沒有語音", this); return; }
+        // AI 引導正在說話(例如「小心，天敵追出來了！」):等它講完再念,最多等 Voice Wait Max Seconds
+        if (guide.IsSpeaking && Time.time - shownAt < voiceWaitMaxSeconds) { Invoke(nameof(SpeakBody), 0.2f); return; }
+        if (voiceSource == null)
+        {
+            voiceSource = gameObject.AddComponent<AudioSource>();
+            voiceSource.playOnAwake = false;
+            voiceSource.spatialBlend = 0f;
+            voiceSource.priority = 0;
+            voiceSource.dopplerLevel = 0f;
+        }
+        if (guide.IsSpeaking) guide.Stop("說明面板開始念");   // 等太久了:不要兩段語音疊在一起
+        voiceSource.Stop();
+        voiceSource.clip = e.clip;
+        voiceSource.volume = voiceVolume;
+        voiceSource.Play();
+        Debug.Log($"[InfoPanel] {name} 念說明 {e.id}({e.clip.length:F1} 秒)", this);
+    }
+
+    void StopVoice()
+    {
+        CancelInvoke(nameof(SpeakBody));
+        if (voiceSource != null && voiceSource.isPlaying) voiceSource.Stop();
     }
 
     float currentYaw, targetYaw, yawVelocity, buttonYaw;
@@ -195,7 +244,7 @@ public class InfoPanel : MonoBehaviour
     {
         if (!IsShown || !followHead || head == null) return;
         // 低頭看按鈕、伸手去碰時,頭的水平方向會亂跳:低頭超過約 35° 就不跟
-        if (head.forward.y < -lookDownIgnore) { Place(false); return; }
+        if (head.forward.y < -lookDownIgnore) { Place(ButtonLeftBehind()); return; }
         float hy = HeadYaw();
         float diff = Mathf.Abs(Mathf.DeltaAngle(currentYaw, hy));
         if (!following && diff > followAngleDegrees) following = true;
@@ -205,8 +254,24 @@ public class InfoPanel : MonoBehaviour
             if (diff < 2f) following = false;
         }
         currentYaw = Mathf.SmoothDampAngle(currentYaw, targetYaw, ref yawVelocity, 0.35f);
-        // 按鈕固定在出現的位置(伸手去碰時不會跑掉);只有面板已經轉開很多(轉身)才重擺
-        Place(Mathf.Abs(Mathf.DeltaAngle(buttonYaw, currentYaw)) > buttonRecenterDegrees);
+        // 按鈕固定在出現的位置(伸手去碰時不會跑掉);只有面板已經轉開很多(轉身)或玩家被移走才重擺
+        Place(Mathf.Abs(Mathf.DeltaAngle(buttonYaw, currentYaw)) > buttonRecenterDegrees || ButtonLeftBehind());
+    }
+
+    [Tooltip("頭離按鈕擺放時的位置超過幾公尺(實際公尺,水平)就把按鈕重擺到胸前。\n" +
+             "2026-12-21:面板在玩家爬出窗戶的動畫中出現,爬完被移到窗外、視角又重設轉 -99°,按鈕留在原地離手 1~1.8 m")]
+    public float buttonRecenterMeters = 0.35f;
+    Vector3 buttonHeadPos;
+
+    bool ButtonLeftBehind()
+    {
+        if (button == null || head == null) return false;
+        float s = PlayerScale();
+        Vector3 d = head.position - buttonHeadPos; d.y = 0f;
+        if (d.magnitude > buttonRecenterMeters * s) return true;
+        // 按鈕跑到頭後面或太遠(視角重設、被瞬移)
+        Vector3 toB = button.transform.position - head.position;
+        return toB.magnitude > (buttonForwardMeters + 0.4f) * s;
     }
 
     // 依 currentYaw 把面板擺到頭前方;placeButton = 按鈕也重擺
@@ -248,7 +313,7 @@ public class InfoPanel : MonoBehaviour
     }
 
     [Tooltip("從眼睛看過去,按鈕上緣和面板下緣(含說明欄)之間至少留多少(按鈕那個距離的實際公尺)。按鈕被抬離地面時面板跟著往上抬,不會疊在一起")]
-    public float buttonPanelGapMeters = 0.03f;
+    public float buttonPanelGapMeters = 0.06f;
 
     // 從眼睛看:面板下緣要在按鈕上緣的上方,不然按鈕會蓋在面板上(趴在地上時按鈕被抬離地面最常發生)
     void KeepPanelAboveButton(float below, float s)
@@ -267,6 +332,7 @@ public class InfoPanel : MonoBehaviour
     {
         // 按鈕:伸手碰得到的胸口前方,面向眼睛,不埋進地裡(按鈕不掛在面板底下,面板移動時不會跟著晃)
         buttonYaw = currentYaw;
+        buttonHeadPos = head.position;
         float bf = Mathf.Min(buttonForwardMeters, Mathf.Max(0.15f, clear - wallMarginMeters));
         Vector3 buttonPos = head.position + fwd * (bf * s) - Vector3.up * (buttonBelowEyeMeters * s);
         buttonPos = GuideRigUtil.KeepAboveGround(buttonPos, head.position.y, (buttonSizeMeters.y * 0.5f + buttonAboveGroundMeters) * s, (buttonSizeMeters.x * 0.5f + 0.02f) * s);
@@ -292,6 +358,7 @@ public class InfoPanel : MonoBehaviour
         CancelInvoke(nameof(EnableButton));
         SetContentVisible(false);
         if (button != null) button.gameObject.SetActive(false);
+        StopVoice();
         IsShown = false;
         SetMovementLock(false);
     }

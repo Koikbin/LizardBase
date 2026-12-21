@@ -28096,6 +28096,10 @@ MonoBehaviour:
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
+  touchMarginMeters: 0.03
+  frontDepthMeters: 0.06
+  backDepthMeters: 0.15
+  instantPressDepthMeters: 0.02
 --- !u!1 &618389771
 GameObject:
   m_ObjectHideFlags: 0
@@ -46033,6 +46037,10 @@ MonoBehaviour:
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
+  touchMarginMeters: 0.03
+  frontDepthMeters: 0.06
+  backDepthMeters: 0.15
+  instantPressDepthMeters: 0.02
 --- !u!4 &951418133
 Transform:
   m_ObjectHideFlags: 0
@@ -55582,6 +55590,14 @@ MonoBehaviour:
   postLabCounterLine: "\u6211\u5011\u73FE\u5728\u7528\u820C\u982D\u653B\u64CA\u4ED6\uFF0C\u8B93\u4ED6\u5931\u53BB\u884C\u52D5\u80FD\u529B\uFF01"
   postLabChargeLine: "\u5929\u6575\u885D\u904E\u4F86\u4E86\uFF01\u6E96\u5099\u7528\u820C\u982D\u653B\u64CA\u4ED6\uFF01"
   postLabDoneLine: "\u5929\u6575\u88AB\u6253\u8DD1\u4E86\uFF01"
+  postLabInflateFirst: 1
+  postLabSkipShoot: 1
+  postLabInflateChargeLine: "\u5929\u6575\u885D\u904E\u4F86\u4E86\uFF01\u5148\u81A8\u8139\u64CB\u4F4F\u4ED6\uFF01"
+  postLabInflateCounterLine: "\u64CB\u4E0B\u4E86\uFF01\u5FEB\u7528\u820C\u982D\u53CD\u64CA\uFF01"
+  postLabInflateStunLine: "\u6211\u5011\u88AB\u5929\u6575\u5544\u4E2D\u4E86\uFF01\u5FEB\u81A8\u8139\u4FDD\u8B77\u81EA\u5DF1\uFF01"
+  postLabInflatePanel: {fileID: 0}
+  postLabInflatePanelName: "\u9762\u677F_USB_\u81A8\u8139"
+  sayPostLabDoneLine: 0
   counterEnabled: 1
   counterTargets: {fileID: 0}
   counterTargetCount: 3
@@ -58117,6 +58133,10 @@ MonoBehaviour:
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
+  touchMarginMeters: 0.03
+  frontDepthMeters: 0.06
+  backDepthMeters: 0.15
+  instantPressDepthMeters: 0.02
 --- !u!1 &1217695858
 GameObject:
   m_ObjectHideFlags: 0
@@ -62595,6 +62615,10 @@ MonoBehaviour:
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
+  touchMarginMeters: 0.03
+  frontDepthMeters: 0.06
+  backDepthMeters: 0.15
+  instantPressDepthMeters: 0.02
 --- !u!1 &1312686444
 GameObject:
   m_ObjectHideFlags: 0
@@ -69155,7 +69179,7 @@ MonoBehaviour:
   controllerZoneGrabRadius: 0.5
   controllerZoneReleaseRadius: 0.6
   zoneGrabRadius: 0.3
-  zoneReleaseRadius: 0.4
+  zoneReleaseRadius: 0.55
   zoneWallMaxNormalY: 0.7
   pullGain: 3.75
   climbPullGain: 1
@@ -69166,8 +69190,8 @@ MonoBehaviour:
   gravity: -9.8
   climbWithoutGrip: 1
   useHandTracking: 1
-  groundGrabMargin: 0.04
-  groundReleaseMargin: 0.07
+  groundGrabMargin: 0.08
+  groundReleaseMargin: 0.11
   requirePalmDownWithHands: 0
   steerByHead: 1
   enableHandSnapTurn: 0
@@ -69250,6 +69274,7 @@ MonoBehaviour:
   climbSlideOutUnderOverhang: 1
   climbOverhangProbe: 0.1
   climbOverhangHoldSeconds: 1
+  logHandHeightEverySeconds: 5
 --- !u!143 &1463769403
 CharacterController:
   m_ObjectHideFlags: 0
@@ -86555,8 +86580,10 @@ MonoBehaviour:
   passClip: {fileID: 0}
   deadClip: {fileID: 0}
   painClip: {fileID: 0}
+  counterPunchClip: {fileID: 0}
   volume: 0.7
   targetHitVolume: 0.35
+  counterPunchVolume: 1
   painVolume: 0.9
   painDelay: 0.35
   painMinInterval: 1.5
@@ -92397,6 +92424,7 @@ MonoBehaviour:
   shakeBlendSpeed: 6
   logOnWindup: 1
   reachTolerance: 0.0125
+  neckFlinchMul: 2
 --- !u!82 &1974190510
 AudioSource:
   m_ObjectHideFlags: 0
@@ -92603,6 +92631,9 @@ MonoBehaviour:
   recoilSpeed: 0.6
   painBodySwayDeg: 10
   painBodySwayHz: 2.5
+  hitFlinchDeg: 22
+  hitFlinchSeconds: 1.1
+  hitFlinchSwayHz: 2.2
   painAfterRecoilArrived: 0
   hapticOnBlocked: 1
   hapticAmplitude: 0.7
@@ -97808,6 +97839,8 @@ MonoBehaviour:
   antProgressFormat: "\u879E\u87FB {0}/{1}"
   waterProgressFormat: "\u6C34\u73E0 {0}/{1}"
   oreProgressFormat: "\u7926\u77F3 {0}/{1}(\u53EF\u9078)"
+  antEnoughLine: "\u879E\u87FB\u6536\u96C6\u5920\u4E86\uFF01\n\u518D\u7528\u820C\u982D\u559D\u8449\u5B50\u4E0A\u7684\u6C34\u73E0"
+  waterEnoughLine: "\u6C34\u5206\u88DC\u5145\u5920\u4E86\uFF01\n\u518D\u7528\u820C\u982D\u5403\u879E\u87FB"
   completeFormat: "\u4F60\u6210\u529F\u5B8C\u6210{0}\u4EFB\u52D9\u4E86\uFF01\n\u8ACB\u79FB\u52D5\u5230\u50B3\u9001\u9580"
   portalArrows: {fileID: 2079091285}
   portalEnterExtraMeters: 0.3
@@ -100156,6 +100189,10 @@ MonoBehaviour:
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
+  touchMarginMeters: 0.03
+  frontDepthMeters: 0.06
+  backDepthMeters: 0.15
+  instantPressDepthMeters: 0.02
 --- !u!1 &2136526337
 GameObject:
   m_ObjectHideFlags: 0

@@ -141,7 +141,7 @@ public class WindowClimbIn : MonoBehaviour
         else
         {
             if (w.landing == null) { why = "沒有室內落點"; return false; }
-            if (!InAllowed) { why = "現在不能往內爬(還沒成功防禦過)"; return false; }
+            if (!InAllowed) { why = "現在不能往內爬(天敵關還沒開始,或還沒成功防禦過)"; return false; }
         }
         why = "";
         return true;

@@ -123,9 +123,9 @@ MonoBehaviour:
     instruction: 
     image: {fileID: 0}
     completeEvent: 
-    allowContinue: 0
+    allowContinue: 1
     acceptEarly: 0
-    autoAdvanceSeconds: 4
+    autoAdvanceSeconds: 0
     completeLine: 
     completeLineSeconds: 2
     pauseAfterSeconds: 0

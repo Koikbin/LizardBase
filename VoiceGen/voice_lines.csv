@@ -16,6 +16,9 @@ HeronLevel_postLabChargeLine,天敵衝過來了！準備用舌頭攻擊他！,4,
 HeronLevel_postLabCounterLine,天敵衝過來了！用舌頭打標靶！,4,,+15%,,場景1.0 / 天敵關 . postLabCounterLine
 HeronLevel_postLabCounterLine_v2,我們現在用舌頭攻擊他，讓他失去行動能力！,8,,+15%,,場景1.0 / 天敵關 . postLabCounterLine
 HeronLevel_postLabDoneLine,天敵被打跑了！,4,,+15%,,場景1.0 / 天敵關 . postLabDoneLine
+HeronLevel_postLabInflateChargeLine,天敵衝過來了！先膨脹擋住他！,4,,+15%,,場景1.0 / 天敵關 . postLabInflateChargeLine
+HeronLevel_postLabInflateCounterLine,擋下了！快用舌頭反擊！,4,,+15%,,場景1.0 / 天敵關 . postLabInflateCounterLine
+HeronLevel_postLabInflateStunLine,我們被天敵啄中了！快膨脹保護自己！,4,,+15%,,場景1.0 / 天敵關 . postLabInflateStunLine
 HeronLevel_postLabStartLine,小心，天敵追出來了！,4,,+15%,,場景1.0 / 天敵關 . postLabStartLine
 HeronLevel_postLabStunLine,我們被天敵啄中，失去行動能力了！快用舌頭攻擊他！,4,,+15%,,場景1.0 / 天敵關 . postLabStunLine
 HeronLevel_stunLine,你被天敵攻擊了，暫時動不了！快膨脹保護自己！,4,,+15%,,場景1.0 / 天敵關 . stunLine
@@ -28,6 +31,11 @@ HeronLevel_warningLine,小心，天敵來了！,4,,+15%,,場景1.0 / 天敵關 .
 HeronLevel_warningLine_v2,小心，天敵來了！\n等提示出現再張開雙臂膨脹,4,,+15%,,場景1.0 / 天敵關 . warningLine
 HeronLevel_windupLine,雙手握拳，張開雙臂，讓身體膨脹！,4,,+15%,,場景1.0 / 天敵關 . windupLine
 HeronLevel_windupLine_v2,現在！雙手往兩旁張開，讓身體膨脹！,4,,+15%,,場景1.0 / 天敵關 . windupLine
+InfoPanel_說明面板_爬行,雙手往前伸、碰到地面後往身體拉，就能往前爬。\n眼睛看哪裡，就往哪裡爬。,0,,,,實驗室 / 說明面板_爬行 . 說明
+InfoPanel_面板_USB_打標靶,天敵靠近時會切換成噴射模式，對著吹龍吹氣，把殘骸噴到標靶上打退天敵。\n再爬進實驗室，用舌頭吃掉 USB 硬碟。,0,,,,場景1.0 / 任務選單(MissionHub)/說明面板/面板_USB_打標靶 . 說明
+InfoPanel_面板_USB_膨脹,雙手往身體兩旁張開（手肘也打開），身體就會膨脹。不用握拳，也不要往頭上舉。\n等天敵要啄你、看到提示再張開，太早張開會沒力，就擋不住了。,0,,,,場景1.0 / 任務選單(MissionHub)/說明面板/面板_USB_膨脹 . 說明
+InfoPanel_面板_地洞_舌頭拉動,對著吹龍吹氣，讓舌頭黏住石頭，等圓圈填滿，\n雙手一起往後拉，就能把自己拉過去。找到地洞的出口！\n發光的水晶礦石也可以吃，有餘裕再蒐集，不是必要。,0,,,,場景1.0 / 任務選單(MissionHub)/說明面板/面板_地洞_舌頭拉動 . 說明
+InfoPanel_面板_森林_吐舌頭,對著吹龍吹氣，舌頭就會吐出來。\n用舌頭黏住螞蟻和水珠吃掉：螞蟻 3 隻、水珠 3 顆。,0,,,,場景1.0 / 任務選單(MissionHub)/說明面板/面板_森林_吐舌頭 . 說明
 LabGuideScript_s01_p1,我們正要前往 Nova7 星球\n之前的研究團隊在那裡遺失了重要的機密資料,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 任務說明(之後顯示硬碟截圖)) 第1頁
 LabGuideScript_s01_p1_v2,你是人類最後的希望\n一隻即將被派往太空的蜥蜴,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 身分) 第1頁
 LabGuideScript_s01_p2,在你出發之前\n你需要了解在那裡生存的必要技能,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 任務說明(之後顯示硬碟截圖)) 第2頁
@@ -51,7 +59,7 @@ LabGuideScript_s06_done,很好！你已經學會爬行了,2.5,,,,Assets/Scripts/
 LabGuideScript_s06_hint,手要碰到地面再往後拉　才會前進,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第6步(6 爬行練習(GuideCrawlRelay)) 逾時提示
 LabGuideScript_s06_p1,透過角蜥的基因\n你現在擁有膨脹的技能,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第6步(5 膨脹技能(之後顯示角蜥圖片)) 第1頁
 LabGuideScript_s06_p2,遭遇未知天敵時　雙手握拳　張開你的雙臂\n膨脹身體來獲得短暫的防禦能力,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第6步(5 膨脹技能(之後顯示角蜥圖片)) 第2頁
-LabGuideScript_s07,準備完成\n太空船正在等你　出發吧！,4,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(7 出發(結束後畫面漸黑 → 場景1 火箭內))
+LabGuideScript_s07,準備完成\n太空船正在等你　出發吧！,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(7 出發(結束後畫面漸黑 → 場景1 火箭內))
 LabGuideScript_s07_c1,請配合量測\n雙手要靠在一起,4,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(6 量測:手肘合起) 條件提示(calib_hands_apart)
 LabGuideScript_s07_c2,請配合量測\n手肘也要併攏,4,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(6 量測:手肘合起) 條件提示(calib_elbows_open)
 LabGuideScript_s07_c3,請保持不動\n雙手靠近就好　不用碰在一起,4,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(6 量測:手肘合起) 條件提示(calib_moving)
@@ -68,6 +76,7 @@ LabMissionSuccess_successLine_p1,任務成功！,0,,,,實驗室 / AIGuide . succ
 LabMissionSuccess_successLine_p2,你蒐集了足夠的水和螞蟻\n探查了地下洞穴\n也拿回了人類遺失的 USB,0,,,,實驗室 / AIGuide . successLine 第2頁
 LabMissionSuccess_successLine_p3,人類的希望　靠你延續下去了,0,,,,實驗室 / AIGuide . successLine 第3頁
 MissionEndSequence_completeLine,你成功完成任務\n準備返航,4,,,,場景1.0 / 沼澤活力/任務結束 . completeLine
+MissionHub_antEnoughLine,螞蟻收集夠了！\n再用舌頭喝葉子上的水珠,0,,,,場景1.0 / 任務選單(MissionHub) . antEnoughLine
 MissionHub_arriveLine,你已經抵達 Nova7 星球\n爬下斜坡　離開太空艙,0,,,,場景1.0 / 任務選單(MissionHub) . arriveLine
 MissionHub_arriveLine_v2,你已經抵達 Nova7 星球\n往前爬　去叢林收集水和螞蟻,0,,,,場景1.0 / 任務選單(MissionHub) . arriveLine
 MissionHub_cave_completeLine,成功走出地洞！\n走進傳送門　前往下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[1].completeLine
@@ -84,6 +93,7 @@ MissionHub_nextMenuLine,選擇下一個任務,0,,,,場景1.0 / 任務選單(Miss
 MissionHub_reportLine,回報太空艙\n三個任務全部完成！,4,,,,場景1.0 / 任務選單(MissionHub) . reportLine
 MissionHub_usb_completeLine,拿到 USB 了！\n穿過沼澤　走進對岸的傳送門,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[2].completeLine
 MissionHub_usb_startLine,拿取 USB 任務\n躲過天敵　爬進實驗室　吃掉人類的 USB,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[2].startLine
+MissionHub_waterEnoughLine,水分補充夠了！\n再用舌頭吃螞蟻,0,,,,場景1.0 / 任務選單(MissionHub) . waterEnoughLine
 Scene1GuideScript_s01,現在你在 Nova7,3,,,,Assets/Scripts/Guide/Scene1GuideScript.asset 第1步(場景標題)
 Scene1GuideScript_s02,你已經到了外星\n請努力找回我們的機密資料,6,,,,Assets/Scripts/Guide/Scene1GuideScript.asset 第2步(第一關開場)
 Scene1GuideScript_s03,先補充體力\n用舌頭吃掉 5 隻螞蟻,0,,,,Assets/Scripts/Guide/Scene1GuideScript.asset 第3步(第一關:吃滿 5 隻螞蟻(等 ant_goal_reached))

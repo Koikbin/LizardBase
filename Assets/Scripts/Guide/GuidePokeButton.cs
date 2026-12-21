@@ -366,7 +366,10 @@ public class GuidePokeButton : MonoBehaviour
     bool ownsInstruction;
 
     int ownPresses;
-    bool HintActive => showTouchHint && (hintUntilOwnPresses > 0 ? ownPresses < hintUntilOwnPresses : TotalPresses < hintUntilPresses);
+    // 2026-12-21 使用者要求拿掉「伸手碰這裡 ▼」字樣(和字幕下方的「低頭看胸前的按鈕 伸手碰一下」):全部按鈕一起關。
+    // 場景裡的 Show Touch Hint 勾選照舊保留,要恢復就把這個改回 true
+    public static bool AllowTouchHint = false;
+    bool HintActive => AllowTouchHint && showTouchHint && (hintUntilOwnPresses > 0 ? ownPresses < hintUntilOwnPresses : TotalPresses < hintUntilPresses);
 
     // 新手提示期間,在字幕下方說明按鈕在哪(只在字幕下方沒有別的額外說明時才放,收的時候只收自己放的)
     void UpdateHintInstruction()
@@ -465,12 +468,13 @@ public class GuidePokeButton : MonoBehaviour
         var lh = GuideRigUtil.ResolveHand(leftHand, rig, true);
         var rh = GuideRigUtil.ResolveHand(rightHand, rig, false);
 
-        bool lIn = acceptLeftHand && HandInside(lh, space, true);
-        bool rIn = acceptRightHand && HandInside(rh, space, false);
+        int lState = acceptLeftHand ? TouchState(lh, space, true) : 0;
+        int rState = acceptRightHand ? TouchState(rh, space, false) : 0;
+        bool lIn = lState > 0, rIn = rState > 0;
         if (logHandsEverySeconds > 0f && Now >= nextHandLog)
         {
             nextHandLog = Now + logHandsEverySeconds;
-            Debug.Log($"[Guide] 按鈕「{label}」手的距離:左 {HandReport(lh, space, true)} | 右 {HandReport(rh, space, false)} | 要 ≤ {touchRadiusMeters:F2} m");
+            Debug.Log($"[Guide] 按鈕「{label}」手的距離:左 {HandReport(lh, space, true)} | 右 {HandReport(rh, space, false)} | 範圍 左右 ±{TotalWidth * 0.5f + touchMarginMeters:F2} 上下 ±{TotalHeight * 0.5f + touchMarginMeters:F2} 前後 -{frontDepthMeters:F2}~+{backDepthMeters:F2}{(armed ? "" : "(手要先離開)")}");
         }
         hovering = lIn || rIn;
 
@@ -485,8 +489,8 @@ public class GuidePokeButton : MonoBehaviour
         leftDwell = lIn ? leftDwell + dt : 0f;
         rightDwell = rIn ? rightDwell + dt : 0f;
 
-        if (leftDwell >= dwellSeconds) Press(OVRInput.Controller.LTouch);
-        else if (rightDwell >= dwellSeconds) Press(OVRInput.Controller.RTouch);
+        if (lState == 2 || leftDwell >= dwellSeconds) Press(OVRInput.Controller.LTouch);
+        else if (rState == 2 || rightDwell >= dwellSeconds) Press(OVRInput.Controller.RTouch);
     }
 
     float nextHandLog;
@@ -512,11 +516,25 @@ public class GuidePokeButton : MonoBehaviour
         }
         Vector3 tip = GuideRigUtil.ToLocal(space, tipWorld);
         Vector3 center = GuideRigUtil.ToLocal(space, transform.position);
-        return $"{src} {(tip - center).magnitude:F2} m";
+        string box = TipLocal(hand, space, isLeft, out var p) ? $"(左右 {p.x:+0.00;-0.00} 上下 {p.y:+0.00;-0.00} 前後 {p.z:+0.00;-0.00})" : "";
+        return $"{src} {(tip - center).magnitude:F2} m{box}";
     }
 
-    bool HandInside(Transform hand, Transform space, bool isLeft)
+    [Header("碰觸範圍(按鈕前後的方盒,實際公尺)")]
+    [Tooltip("2026-12-21 試玩紀錄:手指在 7 公分內卻常常按不下去(球形判定 + 停留 0.2 秒,手指一戳穿過按鈕就跑出球外、碰到邊角也不算)。\n" +
+             "改成按鈕面前後的方盒:左右上下比按鈕多這麼多也算")]
+    public float touchMarginMeters = 0.03f;
+    [Tooltip("指尖在按鈕面前方多遠內算「靠近」(要停留 Dwell Seconds)")]
+    public float frontDepthMeters = 0.06f;
+    [Tooltip("指尖穿過按鈕面後方多深內都算碰到")]
+    public float backDepthMeters = 0.15f;
+    [Tooltip("指尖離按鈕面這麼近、或已經穿到後面 = 直接按下,不用停留")]
+    public float instantPressDepthMeters = 0.02f;
+
+    // 指尖在按鈕座標的位置(實際公尺;x 左右、y 上下、z 往按鈕後面為正)。拿不到 = false
+    bool TipLocal(Transform hand, Transform space, bool isLeft, out Vector3 local)
     {
+        local = default;
         Vector3 tipWorld;
         var hi = useHandTrackingFingertip ? HandInput.Instance : null;
         if (hi != null && hi.UsingHands)
@@ -530,11 +548,26 @@ public class GuidePokeButton : MonoBehaviour
             if (hand == null || !hand.gameObject.activeInHierarchy) return false;
             tipWorld = hand.position + hand.forward * (tipForwardMeters * Scale(space));
         }
-        // 都換到 TrackingSpace 本地(實際公尺)比較
-        Vector3 tip = GuideRigUtil.ToLocal(space, tipWorld);
-        Vector3 center = GuideRigUtil.ToLocal(space, transform.position);
-        return (tip - center).magnitude <= touchRadiusMeters;
+        // 按鈕的縮放 = 玩家縮放,本地座標就是實際公尺
+        local = transform.InverseTransformPoint(tipWorld);
+        // 按鈕正面(-Z)應該朝眼睛;手動擺的按鈕如果反過來,把 z 翻過來
+        var h = GuideRigUtil.ResolveHead(head, rig);
+        if (h != null && transform.InverseTransformPoint(h.position).z > 0f) local.z = -local.z;
+        return true;
     }
+
+    // 0 = 沒碰到;1 = 在按鈕前面靠近(要停留);2 = 碰到按鈕面或穿過去(直接按)
+    int TouchState(Transform hand, Transform space, bool isLeft)
+    {
+        if (!TipLocal(hand, space, isLeft, out var p)) return 0;
+        bool inXY = Mathf.Abs(p.x) <= TotalWidth * 0.5f + touchMarginMeters && Mathf.Abs(p.y) <= TotalHeight * 0.5f + touchMarginMeters;
+        if (inXY && p.z >= -instantPressDepthMeters && p.z <= backDepthMeters) return 2;
+        if (inXY && p.z >= -frontDepthMeters && p.z <= backDepthMeters) return 1;
+        // 原本的球形範圍照樣算(停留)
+        return p.magnitude <= touchRadiusMeters ? 1 : 0;
+    }
+
+    bool HandInside(Transform hand, Transform space, bool isLeft) => TouchState(hand, space, isLeft) > 0;
 
     static float Scale(Transform space) => space != null ? space.lossyScale.x : 1f;
 

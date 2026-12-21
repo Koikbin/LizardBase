@@ -646,6 +646,7 @@ public class LizardLocomotion : MonoBehaviour
             && (InGrabAnythingZone(transform.position) || InGrabAnythingZone(leftHand.position) || InGrabAnythingZone(rightHand.position));
         UpdateGrab(leftHand, leftGrip);
         UpdateGrab(rightHand, rightGrip);
+        LogHandHeights(deltaTime);
 
         Vector3 leftMove = CalculateBodyMove(leftHand, deltaTime);
         Vector3 rightMove = CalculateBodyMove(rightHand, deltaTime);
@@ -676,9 +677,10 @@ public class LizardLocomotion : MonoBehaviour
         UpdateWallHold();
         if (IsClimbing) climbGraceLeft = controllersLikeHands ? controllerReleaseGrace : 0f;
         else climbGraceLeft = controllersLikeHands && !airborne && !characterController.isGrounded ? climbGraceLeft - deltaTime : 0f;
-        bool supported = IsClimbing || wallHold || climbGraceLeft > 0f;
+        bool intentHold = UpdateClimbIntent();
+        bool supported = IsClimbing || wallHold || climbGraceLeft > 0f || intentHold;
         if (wasSupported && !supported && !characterController.isGrounded)
-            Debug.Log($"[Loco] 從牆上放開,會往下掉:{lastClimbRelease}(左手 追蹤={leftHand.tracked} 抓牆={leftHand.onClimbable},右手 追蹤={rightHand.tracked} 抓牆={rightHand.onClimbable})");
+            Debug.Log($"[Loco] 從牆上放開,會往下掉:{(climbIntentEndReason.Length > 0 ? climbIntentEndReason : lastClimbRelease)}(左手 追蹤={leftHand.tracked} 抓牆={leftHand.onClimbable},右手 追蹤={rightHand.tracked} 抓牆={rightHand.onClimbable})");
         wasSupported = supported;
 
         if (supported)
@@ -1329,6 +1331,76 @@ public class LizardLocomotion : MonoBehaviour
         hand.isGrabbing = isGrabbing;
         hand.onClimbable = onClimbable;
         if (touchingGroundAnyPalm || touchingClimbable) hand.lastGroundTime = Time.time;   // 跳躍不看掌心朝向
+    }
+
+    [Tooltip("除錯:用手在地面上(不是爬牆)時,每隔幾秒記錄兩手手掌最低離校準地面多高、抓地的時間比例。0 = 不記錄")]
+    [SerializeField] private float logHandHeightEverySeconds = 5f;
+    float hhTimer, hhGrabL, hhGrabR, hhTotal;
+    float hhMinL = float.MaxValue, hhMinR = float.MaxValue;
+    int hhHoverL, hhHoverR;   // 手掌在地面上方 Grab Margin ~ 15 公分之間(懸空、差一點就抓到)的幀數
+    int hhFrames;
+
+    // 2026-12-21 使用者回報:往前爬時手抓不夠深、常常懸空。記下實際手掌高度,調 Ground Grab Margin 用
+    void LogHandHeights(float dt)
+    {
+        if (logHandHeightEverySeconds <= 0f || !handMode || trackingSpace == null || IsClimbing) return;
+        float g = GroundHeight;
+        float yl = trackingSpace.InverseTransformPoint(leftHand.position).y - g;
+        float yr = trackingSpace.InverseTransformPoint(rightHand.position).y - g;
+        if (leftHand.tracked) { hhMinL = Mathf.Min(hhMinL, yl); if (yl > groundGrabMargin && yl < 0.15f && !leftHand.isGrabbing) hhHoverL++; }
+        if (rightHand.tracked) { hhMinR = Mathf.Min(hhMinR, yr); if (yr > groundGrabMargin && yr < 0.15f && !rightHand.isGrabbing) hhHoverR++; }
+        if (leftHand.isGrabbing) hhGrabL += dt;
+        if (rightHand.isGrabbing) hhGrabR += dt;
+        hhTotal += dt;
+        hhFrames++;
+        hhTimer += dt;
+        if (hhTimer < logHandHeightEverySeconds) return;
+        string M(float v) => v == float.MaxValue ? "沒追蹤到" : $"{v * 100f:F0} cm";
+        Debug.Log($"[Loco] 手掌高度(離校準地面,{hhTimer:F0} 秒):最低 左 {M(hhMinL)} 右 {M(hhMinR)} | 抓地時間 左 {hhGrabL / hhTotal:P0} 右 {hhGrabR / hhTotal:P0}" +
+                  $" | 懸空差一點({groundGrabMargin * 100f:F0}~15 cm) 左 {(float)hhHoverL / hhFrames:P0} 右 {(float)hhHoverR / hhFrames:P0} | 抓住門檻 {groundGrabMargin * 100f:F0} cm、放開 {groundReleaseMargin * 100f:F0} cm");
+        hhTimer = hhTotal = hhGrabL = hhGrabR = 0f;
+        hhMinL = hhMinR = float.MaxValue;
+        hhHoverL = hhHoverR = hhFrames = 0;
+    }
+
+    [Header("還在往上爬就不掉(用手)")]
+    [Tooltip("2026-12-21 使用者要求:手往下拉時常常超過放開距離、兩手都離開牆就掉下去。\n" +
+             "兩手都放開牆後,只要有一隻手還舉著(不在校準地面高度)、而且離牆在 Climb Intent Wall Meters 內,就當作還在往上爬,身體先停在牆上不掉。0 = 關掉")]
+    [SerializeField] private float climbIntentHoldSeconds = 2f;
+    [Tooltip("手離牆多近(真實公尺)算還在爬")]
+    [SerializeField] private float climbIntentWallMeters = 0.8f;
+    private float lastClimbTime = -99f;
+    private bool climbIntentActive;
+    private string climbIntentEndReason = "";
+
+    // 剛放開牆、手還舉著靠近牆 = 玩家在換手往上抓,先不要掉
+    private bool UpdateClimbIntent()
+    {
+        if (IsClimbing) { lastClimbTime = Time.time; climbIntentEndReason = ""; climbIntentActive = false; return false; }
+        bool hold = false;
+        string why = "";
+        if (climbIntentHoldSeconds <= 0f || !handMode) why = "";
+        else if (characterController.isGrounded) why = "已經著地";
+        else if (airborne) why = "跳躍中";
+        else if (Time.time - lastClimbTime > climbIntentHoldSeconds) why = $"兩手離開牆超過 {climbIntentHoldSeconds:F1} 秒";
+        else
+        {
+            hold = HandReachingWall(leftHand) || HandReachingWall(rightHand);
+            if (!hold) why = $"兩手都放下了或離牆超過 {climbIntentWallMeters:F2} m";
+        }
+        if (hold && !climbIntentActive && logGrabEvents) Debug.Log("[Loco] 兩手放開牆,但手還舉著靠近牆 → 當作還在往上爬,先不掉");
+        if (!hold && climbIntentActive) climbIntentEndReason = "放開牆後沒有再抓住(" + why + ")";
+        climbIntentActive = hold;
+        return hold;
+    }
+
+    private bool HandReachingWall(Hand hand)
+    {
+        if (hand == null || !hand.tracked || TouchingVirtualGround(hand)) return false;
+        float r = climbIntentWallMeters * SizeScale;
+        FindSurfaces(hand.position, r, out _, out bool climb);
+        if (climb) return true;
+        return ZoneClimbOn && InGrabAnythingZone(hand.position) && ZoneWallTouch(hand.position, r);
     }
 
     // 用手:手掌在 TrackingSpace 的高度(真實公尺,從真實地板算)低於地面 + 餘裕 = 抓地。

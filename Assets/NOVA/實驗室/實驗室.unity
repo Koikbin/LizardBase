@@ -11833,6 +11833,10 @@ MonoBehaviour:
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
+  touchMarginMeters: 0.03
+  frontDepthMeters: 0.06
+  backDepthMeters: 0.15
+  instantPressDepthMeters: 0.02
 --- !u!1001 &1743257034
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12419,7 +12423,7 @@ MonoBehaviour:
   controllerZoneGrabRadius: 0.5
   controllerZoneReleaseRadius: 0.6
   zoneGrabRadius: 0.3
-  zoneReleaseRadius: 0.4
+  zoneReleaseRadius: 0.55
   zoneWallMaxNormalY: 0.7
   pullGain: 1.5
   climbPullGain: 1
@@ -12430,8 +12434,8 @@ MonoBehaviour:
   gravity: -9.8
   climbWithoutGrip: 1
   useHandTracking: 1
-  groundGrabMargin: 0.04
-  groundReleaseMargin: 0.07
+  groundGrabMargin: 0.08
+  groundReleaseMargin: 0.11
   requirePalmDownWithHands: 0
   steerByHead: 1
   enableHandSnapTurn: 0
@@ -12514,6 +12518,7 @@ MonoBehaviour:
   climbSlideOutUnderOverhang: 1
   climbOverhangProbe: 0.1
   climbOverhangHoldSeconds: 1
+  logHandHeightEverySeconds: 5
 --- !u!143 &1823779646
 CharacterController:
   m_ObjectHideFlags: 0
@@ -13723,6 +13728,10 @@ MonoBehaviour:
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
+  touchMarginMeters: 0.03
+  frontDepthMeters: 0.06
+  backDepthMeters: 0.15
+  instantPressDepthMeters: 0.02
 --- !u!1 &1965543802
 GameObject:
   m_ObjectHideFlags: 0

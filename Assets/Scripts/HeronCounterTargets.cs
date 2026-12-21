@@ -64,6 +64,10 @@ public class HeronCounterTargets : MonoBehaviour
     Material fillMat, ringMat, timerMat;
     Mesh ringMesh;
     Vector3 lastHitPos;
+    Vector3 targetAnchor;   // 這個標靶出現時的嘴尖位置(標靶繞著它擺)
+    // 最後一次打中:標靶位置、和當時的嘴尖位置(天敵往「標靶 → 嘴尖」的反方向彎)
+    public Vector3 LastHitPos => lastHitPos;
+    public Vector3 LastHitAnchor { get; private set; }
     float lastHitAt = -10f;
     Transform popVisual;
     Transform hintPivot, hintCube;
@@ -119,6 +123,7 @@ public class HeronCounterTargets : MonoBehaviour
         Vector3 up = Vector3.Cross(toViewer, right);
         Vector2 o = Offsets[order[HitCount % order.Length]] * spread;
         targetPos = anchor + toViewer * towardViewer + right * o.x + up * o.y;
+        targetAnchor = anchor;
         visual.gameObject.SetActive(true);
     }
 
@@ -144,6 +149,7 @@ public class HeronCounterTargets : MonoBehaviour
             HitCount++;
             HitSerial++;
             lastHitPos = targetPos;
+            LastHitAnchor = targetAnchor;
             lastHitAt = Time.unscaledTime;
             Debug.Log($"[HeronCounter] 舌頭打中標靶 {HitCount}/{Total}(用了 {elapsed:F2} 秒)", this);
             if (HitCount >= Total)

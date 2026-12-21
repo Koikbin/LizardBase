@@ -261,6 +261,12 @@ public class HeronThreat : MonoBehaviour
     public float painBodySwayDeg = 10f;
     [Tooltip("吃痛時身體擺動的速度(次/秒)")]
     public float painBodySwayHz = 2.5f;
+    [Tooltip("被舌頭打中紅黃標靶時,身體往旁邊彎折的角度(度,左右輪流)")]
+    public float hitFlinchDeg = 22f;
+    [Tooltip("彎折後左右搖擺、慢慢停下來要多久(秒,真實時間;天敵慢動作時也照常彎)")]
+    [Min(0.05f)] public float hitFlinchSeconds = 1.1f;
+    [Tooltip("彎過去之後左右搖擺的速度(次/秒)")]
+    [Min(0.1f)] public float hitFlinchSwayHz = 2.2f;
     [Tooltip("勾選 = 退開到位停下後也一直吃痛擺身體、甩頭(天敵關在兩次遭遇之間自動設定)")]
     public bool painAfterRecoilArrived = false;
 
@@ -1817,13 +1823,51 @@ public class HeronThreat : MonoBehaviour
     // 天敵身體面向的水平方向(不含模型的 Model Yaw Offset、前傾、吃痛擺動)
     public Vector3 FacingDirection => Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
 
+    float flinchStart = -10f, flinchSide = 1f;
+
+    // 被打中:身體往一邊彎折,之後左右搖擺慢慢停下(用真實時間,天敵被定住時也看得到)。沒給位置 = 左右輪流
+    public void HitFlinch()
+    {
+        flinchSide = -flinchSide;
+        flinchStart = Time.time;
+    }
+
+    // 以打中的標靶為基準:標靶在嘴的左邊 → 身體往右彎(被打開),反之往左;標靶在正上/正下方 → 左右輪流
+    public void HitFlinchFrom(Vector3 hitPoint, Vector3 reference)
+    {
+        Vector3 away = Flat(reference - hitPoint);
+        Vector3 right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
+        float x = Vector3.Dot(away, right);
+        if (away.sqrMagnitude > 1e-10f && Mathf.Abs(x) > away.magnitude * 0.2f) flinchSide = Mathf.Sign(x);
+        else flinchSide = -flinchSide;
+        flinchStart = Time.time;
+        Debug.Log($"[Heron] 被標靶打中,身體往{(flinchSide > 0f ? "右" : "左")}彎(天敵自己的左右)", this);
+    }
+
+    // 0.06 秒內甩到最大,之後邊晃邊彈回來
+    // 目前彎折的角度(度,正負 = 左右);HeronNeckAim 用它讓脖子和頭一起甩
+    public float FlinchDegrees => FlinchDeg();
+
+    float FlinchDeg()
+    {
+        float t = Time.time - flinchStart;
+        if (hitFlinchDeg <= 0f || t < 0f || t > hitFlinchSeconds) return 0f;
+        const float attack = 0.06f;
+        // 先甩到被打的反方向,之後左右搖擺(cos 從 1 開始)、越擺越小
+        float v = t < attack ? Mathf.Sin(t / attack * Mathf.PI * 0.5f)
+            : Mathf.Exp(-(t - attack) * 3f / hitFlinchSeconds) * Mathf.Cos((t - attack) * hitFlinchSwayHz * 2f * Mathf.PI);
+        float fade = 1f - Mathf.Clamp01((t - hitFlinchSeconds * 0.8f) / (hitFlinchSeconds * 0.2f));   // 最後 20% 收到 0,不會突然跳
+        return flinchSide * hitFlinchDeg * v * fade;
+    }
+
     void ApplyRotation(float tilt)
     {
         // 吃痛時身體左右擺(繞面向軸滾動;HeronHipLean 會讓腳留在地上)
         float sway = PainShaking && painBodySwayDeg > 0f
             ? Mathf.Sin(HeronTime * painBodySwayHz * 2f * Mathf.PI) * painBodySwayDeg : 0f;
-        transform.rotation = Quaternion.Euler(0f, yaw, 0f)
-                           * Quaternion.Euler(-tilt, 0f, sway)
+        float flinch = FlinchDeg();   // 被打中:往旁邊彎(滾)+ 一點扭(偏)
+        transform.rotation = Quaternion.Euler(0f, yaw + flinch * 0.5f, 0f)
+                           * Quaternion.Euler(-tilt, 0f, sway - flinch)
                            * Quaternion.Euler(0f, modelYawOffsetDeg, 0f);
     }
 

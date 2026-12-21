@@ -114,6 +114,10 @@ public class MissionHub : MonoBehaviour
     public string antProgressFormat = "螞蟻 {0}/{1}";
     public string waterProgressFormat = "水珠 {0}/{1}";
     public string oreProgressFormat = "礦石 {0}/{1}(可選)";
+    [Tooltip("螞蟻吃夠了、但水珠還沒喝夠時說的話。空的 = 不說")]
+    [TextArea(1, 4)] public string antEnoughLine = "螞蟻收集夠了！\n再用舌頭喝葉子上的水珠";
+    [Tooltip("水珠喝夠了、但螞蟻還沒吃夠時說的話。空的 = 不說")]
+    [TextArea(1, 4)] public string waterEnoughLine = "水分補充夠了！\n再用舌頭吃螞蟻";
 
     [Header("完成")]
     [Tooltip("完成一關時說的話,{0} = 關卡名稱。空的 = 用各關自己的 Complete Line")]
@@ -295,6 +299,7 @@ public class MissionHub : MonoBehaviour
         {
             UpdateProgress();
             if (IsComplete(active)) CompleteLevel(active);
+            else AnnounceEnough(active);
         }
 
         // 傳送門
@@ -450,6 +455,7 @@ public class MissionHub : MonoBehaviour
         antStart = AntWander.EatenCount;
         waterCount = 0;
         oreCount = 0;
+        antEnoughSaid = waterEnoughSaid = false;
         eventSeen = false;
         usbInLab = usbDriveEaten = false;
         pendingLine = null;
@@ -504,6 +510,24 @@ public class MissionHub : MonoBehaviour
         if (!string.IsNullOrWhiteSpace(l.completeEvent) && !eventSeen) return false;
         if (l.completeZone != null && !l.completeZone.Contains(player.position)) return false;
         return true;
+    }
+
+    bool antEnoughSaid, waterEnoughSaid;
+
+    // 螞蟻、水珠其中一項先收集夠了:說一次,提醒還差哪一項(兩項都夠 = 直接說完成,不說這句)
+    void AnnounceEnough(Level l)
+    {
+        if (l.antGoal <= 0 || l.waterGoal <= 0) return;
+        if (!antEnoughSaid && Ants >= l.antGoal)
+        {
+            antEnoughSaid = true;
+            if (waterCount < l.waterGoal) { PlayLine(antEnoughLine); Log("螞蟻收集夠了"); }
+        }
+        if (!waterEnoughSaid && waterCount >= l.waterGoal)
+        {
+            waterEnoughSaid = true;
+            if (Ants < l.antGoal) { PlayLine(waterEnoughLine); Log("水珠收集夠了"); }
+        }
     }
 
     string lastProgress;

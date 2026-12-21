@@ -97,3 +97,17 @@ MissionHub_labEnteredLine,我們進到實驗室了！\n找到桌上的 USB 硬�
 MissionHub_driveSeenLine,那塊硬碟就是 USB！\n對著它吹氣伸出舌頭　黏住不放就能吃掉,Clear and inviting.,"That drive is the USB! Blow into the blower to shoot out your tongue, and hold on until you swallow it."
 MissionHub_driveEatenLine,成功取得 USB！\n從另一側的窗戶爬出去,Clear and inviting.,Got the USB! Climb out through the window on the other side.
 CaveFallDeath_deathLine,掉下去了！\n從這一關的開頭重新開始,"Startled, then calm and reassuring.",<gasp> You fell! <short pause> Restarting this mission from the beginning.
+HeronLevel_postLabInflateChargeLine,天敵衝過來了！先膨脹擋住他！,Urgent and decisive. Fast.,It's charging! Puff up and block it!
+HeronLevel_postLabInflateCounterLine,擋下了！快用舌頭反擊！,"Excited, rallying. Fast.",Blocked! Now strike back with your tongue!
+HeronLevel_postLabInflateStunLine,我們被天敵啄中了！快膨脹保護自己！,Worried but fighting back. Very fast.,It got us! Puff up and protect yourself!
+InfoPanel_面板_USB_打標靶,"天敵靠近時會切換成噴射模式，對著吹龍吹氣，把殘骸噴到標靶上打退天敵。
+再爬進實驗室，用舌頭吃掉 USB 硬碟。","Clear, steady mission briefing.","When the predator gets close, you'll switch to blast mode. <short pause> Blow into the blower to fire debris at the target and drive it back. <short pause> Then climb into the lab and grab the USB drive with your tongue."
+InfoPanel_面板_USB_膨脹,"雙手往身體兩旁張開（手肘也打開），身體就會膨脹。不用握拳，也不要往頭上舉。
+等天敵要啄你、看到提示再張開，太早張開會沒力，就擋不住了。","Clear, steady mission briefing.","Spread your arms out to your sides, elbows open too, and your body will puff up. <short pause> No need to make fists, and don't raise them over your head. <short pause> Wait until the predator is about to strike and you see the signal. <short pause> Open too early and you'll run out of strength."
+InfoPanel_面板_地洞_舌頭拉動,"對著吹龍吹氣，讓舌頭黏住石頭，等圓圈填滿，
+雙手一起往後拉，就能把自己拉過去。找到地洞的出口！
+發光的水晶礦石也可以吃，有餘裕再蒐集，不是必要。","Clear, steady mission briefing.","Blow into the blower so your tongue sticks to a rock, and wait for the circle to fill. <short pause> Then pull back with both hands to drag yourself over. Find the way out of the cave! <short pause> You can also eat the glowing crystals, but they're optional."
+InfoPanel_面板_森林_吐舌頭,"對著吹龍吹氣，舌頭就會吐出來。
+用舌頭黏住螞蟻和水珠吃掉：螞蟻 3 隻、水珠 3 顆。","Clear, steady mission briefing.",Blow into the blower and your tongue will shoot out. <short pause> Catch ants and water drops with your tongue: three ants and three drops.
+MissionHub_antEnoughLine,螞蟻收集夠了！再用舌頭喝葉子上的水珠,"Happy and encouraging, then clear directions.",That's enough ants! <short pause> Now use your tongue to drink the water drops on the leaves.
+MissionHub_waterEnoughLine,水分補充夠了！再用舌頭吃螞蟻,"Happy and encouraging, then clear directions.",You've had enough water! <short pause> Now use your tongue to catch some ants.

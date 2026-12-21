@@ -154,6 +154,30 @@ MonoBehaviour:
     rate: +15%
     pitch: 
     clip: {fileID: 8300000, guid: c47272be30ab61847b7ca37705e8d907, type: 3}
+  - id: HeronLevel_postLabInflateChargeLine
+    text: "\u5929\u6575\u885D\u904E\u4F86\u4E86\uFF01\u5148\u81A8\u8139\u64CB\u4F4F\u4ED6\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . postLabInflateChargeLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 16f0e83aee1be974baf07cc09e98d8cb, type: 3}
+  - id: HeronLevel_postLabInflateCounterLine
+    text: "\u64CB\u4E0B\u4E86\uFF01\u5FEB\u7528\u820C\u982D\u53CD\u64CA\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . postLabInflateCounterLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 239578c2a1220a84dab611a7ed614757, type: 3}
+  - id: HeronLevel_postLabInflateStunLine
+    text: "\u6211\u5011\u88AB\u5929\u6575\u5544\u4E2D\u4E86\uFF01\u5FEB\u81A8\u8139\u4FDD\u8B77\u81EA\u5DF1\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . postLabInflateStunLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 72636970ce5142345843c7a280edd7f8, type: 3}
   - id: HeronLevel_postLabStartLine
     text: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u8FFD\u51FA\u4F86\u4E86\uFF01"
     source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . postLabStartLine"
@@ -250,6 +274,52 @@ MonoBehaviour:
     rate: +15%
     pitch: 
     clip: {fileID: 8300000, guid: f48ce680e67fe9241bfe1148825cea80, type: 3}
+  - id: "InfoPanel_\u8AAA\u660E\u9762\u677F_\u722C\u884C"
+    text: "\u96D9\u624B\u5F80\u524D\u4F38\u3001\u78B0\u5230\u5730\u9762\u5F8C\u5F80\u8EAB\u9AD4\u62C9\uFF0C\u5C31\u80FD\u5F80\u524D\u722C\u3002\n\u773C\u775B\u770B\u54EA\u88E1\uFF0C\u5C31\u5F80\u54EA\u88E1\u722C\u3002"
+    source: "\u5BE6\u9A57\u5BA4 / \u8AAA\u660E\u9762\u677F_\u722C\u884C . \u8AAA\u660E"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 0}
+  - id: "InfoPanel_\u9762\u677F_USB_\u6253\u6A19\u9776"
+    text: "\u5929\u6575\u9760\u8FD1\u6642\u6703\u5207\u63DB\u6210\u5674\u5C04\u6A21\u5F0F\uFF0C\u5C0D\u8457\u5439\u9F8D\u5439\u6C23\uFF0C\u628A\u6B98\u9AB8\u5674\u5230\u6A19\u9776\u4E0A\u6253\u9000\u5929\u6575\u3002\n\u518D\u722C\u9032\u5BE6\u9A57\u5BA4\uFF0C\u7528\u820C\u982D\u5403\u6389
+      USB \u786C\u789F\u3002"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub)/\u8AAA\u660E\u9762\u677F/\u9762\u677F_USB_\u6253\u6A19\u9776
+      . \u8AAA\u660E"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 55c7a7ab09ce2864f9f036dbbe994cb5, type: 3}
+  - id: "InfoPanel_\u9762\u677F_USB_\u81A8\u8139"
+    text: "\u96D9\u624B\u5F80\u8EAB\u9AD4\u5169\u65C1\u5F35\u958B\uFF08\u624B\u8098\u4E5F\u6253\u958B\uFF09\uFF0C\u8EAB\u9AD4\u5C31\u6703\u81A8\u8139\u3002\u4E0D\u7528\u63E1\u62F3\uFF0C\u4E5F\u4E0D\u8981\u5F80\u982D\u4E0A\u8209\u3002\n\u7B49\u5929\u6575\u8981\u5544\u4F60\u3001\u770B\u5230\u63D0\u793A\u518D\u5F35\u958B\uFF0C\u592A\u65E9\u5F35\u958B\u6703\u6C92\u529B\uFF0C\u5C31\u64CB\u4E0D\u4F4F\u4E86\u3002"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub)/\u8AAA\u660E\u9762\u677F/\u9762\u677F_USB_\u81A8\u8139
+      . \u8AAA\u660E"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: c8445e136703f4949b9c0d4ea64ebfa0, type: 3}
+  - id: "InfoPanel_\u9762\u677F_\u5730\u6D1E_\u820C\u982D\u62C9\u52D5"
+    text: "\u5C0D\u8457\u5439\u9F8D\u5439\u6C23\uFF0C\u8B93\u820C\u982D\u9ECF\u4F4F\u77F3\u982D\uFF0C\u7B49\u5713\u5708\u586B\u6EFF\uFF0C\n\u96D9\u624B\u4E00\u8D77\u5F80\u5F8C\u62C9\uFF0C\u5C31\u80FD\u628A\u81EA\u5DF1\u62C9\u904E\u53BB\u3002\u627E\u5230\u5730\u6D1E\u7684\u51FA\u53E3\uFF01\n\u767C\u5149\u7684\u6C34\u6676\u7926\u77F3\u4E5F\u53EF\u4EE5\u5403\uFF0C\u6709\u9918\u88D5\u518D\u8490\u96C6\uFF0C\u4E0D\u662F\u5FC5\u8981\u3002"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub)/\u8AAA\u660E\u9762\u677F/\u9762\u677F_\u5730\u6D1E_\u820C\u982D\u62C9\u52D5
+      . \u8AAA\u660E"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 8a463180e4f3c304c99706b62015b28f, type: 3}
+  - id: "InfoPanel_\u9762\u677F_\u68EE\u6797_\u5410\u820C\u982D"
+    text: "\u5C0D\u8457\u5439\u9F8D\u5439\u6C23\uFF0C\u820C\u982D\u5C31\u6703\u5410\u51FA\u4F86\u3002\n\u7528\u820C\u982D\u9ECF\u4F4F\u879E\u87FB\u548C\u6C34\u73E0\u5403\u6389\uFF1A\u879E\u87FB
+      3 \u96BB\u3001\u6C34\u73E0 3 \u9846\u3002"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub)/\u8AAA\u660E\u9762\u677F/\u9762\u677F_\u68EE\u6797_\u5410\u820C\u982D
+      . \u8AAA\u660E"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: a319b8e3a9566604d877fd245d2601cf, type: 3}
   - id: LabGuideScript_s01_p1
     text: "\u6211\u5011\u6B63\u8981\u524D\u5F80 Nova7 \u661F\u7403\n\u4E4B\u524D\u7684\u7814\u7A76\u5718\u968A\u5728\u90A3\u88E1\u907A\u5931\u4E86\u91CD\u8981\u7684\u6A5F\u5BC6\u8CC7\u6599"
     source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C1\u6B65(1 \u4EFB\u52D9\u8AAA\u660E(\u4E4B\u5F8C\u986F\u793A\u786C\u789F\u622A\u5716))
@@ -458,7 +528,7 @@ MonoBehaviour:
     text: "\u6E96\u5099\u5B8C\u6210\n\u592A\u7A7A\u8239\u6B63\u5728\u7B49\u4F60\u3000\u51FA\u767C\u5427\uFF01"
     source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C7\u6B65(7 \u51FA\u767C(\u7D50\u675F\u5F8C\u756B\u9762\u6F38\u9ED1
       \u2192 \u5834\u666F1 \u706B\u7BAD\u5167))"
-    seconds: 4
+    seconds: 0
     voice: 
     rate: 
     pitch: 
@@ -603,6 +673,14 @@ MonoBehaviour:
     rate: 
     pitch: 
     clip: {fileID: 8300000, guid: 4a6f01a9f59b0cd45b10171664908e7b, type: 3}
+  - id: MissionHub_antEnoughLine
+    text: "\u879E\u87FB\u6536\u96C6\u5920\u4E86\uFF01\n\u518D\u7528\u820C\u982D\u559D\u8449\u5B50\u4E0A\u7684\u6C34\u73E0"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . antEnoughLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: bbb2a116c754925449e6f627e7bd8067, type: 3}
   - id: MissionHub_arriveLine
     text: "\u4F60\u5DF2\u7D93\u62B5\u9054 Nova7 \u661F\u7403\n\u722C\u4E0B\u659C\u5761\u3000\u96E2\u958B\u592A\u7A7A\u8259"
     source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . arriveLine"
@@ -733,6 +811,14 @@ MonoBehaviour:
     rate: 
     pitch: 
     clip: {fileID: 8300000, guid: fabb169b0329bcf43b4c769dc4768524, type: 3}
+  - id: MissionHub_waterEnoughLine
+    text: "\u6C34\u5206\u88DC\u5145\u5920\u4E86\uFF01\n\u518D\u7528\u820C\u982D\u5403\u879E\u87FB"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . waterEnoughLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 8fdb9172dd81a4f46a143b9e18ee0b20, type: 3}
   - id: Scene1GuideScript_s01
     text: "\u73FE\u5728\u4F60\u5728 Nova7"
     source: "Assets/Scripts/Guide/Scene1GuideScript.asset \u7B2C1\u6B65(\u5834\u666F\u6A19\u984C)"

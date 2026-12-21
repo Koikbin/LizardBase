@@ -10,6 +10,7 @@ using UnityEngine;
 //   扣血       :低沉「咚」+ 雜音
 //   過關       :明亮和弦
 //   死亡       :往下三個音
+//   舌頭打中紅黃標靶:功夫片打擊聲(咻 + 啪!+ 低沉咚 + 一點回音;放音檔到 Counter Punch Clip 就用音檔)
 //   天敵吃痛   :沙啞往下滑的鳥叫兩聲(2D 播,稍微延遲避開「標靶填滿」;放音檔到 Pain Clip 就用音檔)
 public class HeronSfx : MonoBehaviour
 {
@@ -27,10 +28,13 @@ public class HeronSfx : MonoBehaviour
     public AudioClip deadClip;
     [Tooltip("天敵開始吃痛(被打退、啄完甩頭)時的慘叫,從天敵身上播。留空 = 用程式產生的鳥叫")]
     public AudioClip painClip;
+    [Tooltip("舌頭打中紅黃小標靶的打擊聲(功夫片那種「咻—啪!」)。留空 = 用程式產生的")]
+    public AudioClip counterPunchClip;
 
     [Header("音量")]
     [Range(0f, 1f)] public float volume = 0.7f;
     [Range(0f, 1f)] public float targetHitVolume = 0.35f;
+    [Range(0f, 1f)] public float counterPunchVolume = 1f;
     [Tooltip("慘叫音量(聲音本身已經壓縮推到接近滿格)")]
     [Range(0f, 1f)] public float painVolume = 1f;
     [Tooltip("吃痛開始後隔幾秒(真實)才叫,避免跟「標靶填滿」的音效疊在一起聽不到")]
@@ -69,6 +73,7 @@ public class HeronSfx : MonoBehaviour
         if (passClip == null) passClip = Chord("過關", new[] { 523f, 659f, 784f, 1047f }, 1.2f);
         if (deadClip == null) deadClip = Tones("死亡", new[] { 392f, 330f, 262f }, 0.3f, 0.05f, Wave.Triangle, 1f);
         if (painClip == null) painClip = Squawk("天敵吃痛");
+        if (counterPunchClip == null) counterPunchClip = KungFuPunch("功夫打擊");
 
     }
 
@@ -115,7 +120,11 @@ public class HeronSfx : MonoBehaviour
         // 反擊:舌頭打中小標靶、完美防禦
         var ct = level.counterTargets;
         int ch = ct != null ? ct.HitSerial : 0;
-        if (ch > lastCounterHits) Play(ct != null && ct.HitCount >= ct.Total ? targetFullClip : targetHitClip, ct != null && ct.HitCount >= ct.Total ? volume : Mathf.Max(targetHitVolume, 0.6f));
+        if (ch > lastCounterHits)
+        {
+            Play(counterPunchClip, counterPunchVolume);
+            if (ct != null && ct.HitCount >= ct.Total) Play(targetFullClip, volume * 0.6f);   // 最後一個:打擊聲 + 小聲的完成音
+        }
         lastCounterHits = ch;
         if (level.PerfectSerial > lastPerfect) Play(targetFullClip, volume);
         lastPerfect = level.PerfectSerial;
@@ -237,6 +246,58 @@ public class HeronSfx : MonoBehaviour
         float peak = 0f;
         for (int i = 0; i < d.Length; i++) { d[i] = (float)System.Math.Tanh(d[i] * 3f); peak = Mathf.Max(peak, Mathf.Abs(d[i])); }
         if (peak > 1e-4f) for (int i = 0; i < d.Length; i++) d[i] *= 0.98f / peak;
+        return Make(name, d);
+    }
+
+    // 功夫片打擊聲:先一聲短「咻」(風聲往上掃),接著「啪!」(很亮的爆裂雜音)疊低沉的「咚」,後面帶一點回音
+    static AudioClip KungFuPunch(string name)
+    {
+        float whoosh = 0.09f, seconds = 0.55f;
+        int n = (int)(seconds * Rate), w = (int)(whoosh * Rate);
+        var d = new float[n];
+        var rnd = new System.Random(23);
+        // 咻:雜音過簡單的一階濾波,截止頻率往上掃、音量漸強
+        float lp = 0f, prev = 0f;
+        for (int i = 0; i < w; i++)
+        {
+            float u = i / (float)w;
+            float a = Mathf.Lerp(0.05f, 0.6f, u * u);
+            float x = (float)(rnd.NextDouble() * 2 - 1);
+            lp += a * (x - lp);
+            float hp = lp - prev; prev = lp;   // 去掉低頻,聽起來比較像風
+            d[i] += 0.5f * u * u * (lp * 0.5f + hp * 1.5f);
+        }
+        // 啪 + 咚
+        float phase = 0f, crackLp = 0f;
+        for (int i = w; i < n; i++)
+        {
+            float t = (i - w) / (float)Rate;
+            float x = (float)(rnd.NextDouble() * 2 - 1);
+            crackLp += 0.55f * (x - crackLp);
+            float crack = (x * 0.6f + crackLp * 0.8f) * Mathf.Exp(-t * 45f);
+            float f = Mathf.Lerp(190f, 55f, Mathf.Min(1f, t / 0.18f));
+            phase += f / Rate;
+            float body = Mathf.Sin(phase * Mathf.PI * 2f) * Mathf.Exp(-t * 14f);
+            float slap = Mathf.Sin(t * 1150f * Mathf.PI * 2f) * Mathf.Exp(-t * 70f);
+            d[i] += 1.1f * crack + 0.9f * body + 0.35f * slap;
+        }
+        // 回音:兩次延遲疊回去(老電影棚內的感覺)
+        int e1 = (int)(0.075f * Rate), e2 = (int)(0.16f * Rate);
+        for (int i = n - 1; i >= 0; i--)
+        {
+            if (i - e1 >= 0) d[i] += 0.28f * d[i - e1];
+            if (i - e2 >= 0) d[i] += 0.14f * d[i - e2];
+        }
+        // 壓縮推大聲、拉到接近滿格,最後 50 ms 淡出
+        float peak = 0f;
+        for (int i = 0; i < n; i++) { d[i] = (float)System.Math.Tanh(d[i] * 2.2f); peak = Mathf.Max(peak, Mathf.Abs(d[i])); }
+        int fade = (int)(0.05f * Rate);
+        for (int i = 0; i < n; i++)
+        {
+            float g = peak > 1e-4f ? 0.95f / peak : 1f;
+            if (i > n - fade) g *= (n - i) / (float)fade;
+            d[i] *= g;
+        }
         return Make(name, d);
     }
 

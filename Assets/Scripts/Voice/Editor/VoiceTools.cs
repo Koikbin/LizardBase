@@ -124,6 +124,13 @@ public static class VoiceTools
             {
                 if (mb == null) continue;
                 string type = mb.GetType().Name;
+                // 關卡說明面板:念下方說明,編號 InfoPanel_<物件名稱>
+                if (mb is InfoPanel ip)
+                {
+                    if (ip.enabled && ip.speakBody)
+                        Add($"InfoPanel_{ip.gameObject.name}", ip.SpokenText, $"{scene.name} / {GetPath(ip.transform)} . 說明", 0f, null);
+                    continue;
+                }
                 if (!typeSet.Contains(type)) continue;
                 // 元件本身取消勾選 = 不用(例如停用中的 HeronGuideLines);物件沒啟用的照收(有些物件是之後才打開)
                 if (!mb.enabled)
