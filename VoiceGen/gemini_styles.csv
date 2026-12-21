@@ -89,3 +89,11 @@ HeronLevel_postLabCounterLine_v2,我們現在用舌頭攻擊他，讓他失去�
 MissionHub_arriveLine_v2,你已經抵達 Nova7 星球，往前爬，去叢林收集水和螞蟻,"Quiet, with suspense, just landed on a strange planet.",You've arrived on planet Nova7. Crawl ahead into the jungle and gather water and ants.
 MissionHub_forest_trainingLine,練習：對著吹龍吹氣，吃掉眼前走過去的螞蟻,"Friendly and clear, a quick practice.",Practice: blow into the blower and eat the ants walking past you.
 MissionHub_forest_trainingDoneLine,很好！你學會用舌頭吃螞蟻了，森林任務開始,"Pleased, then upbeat as the mission begins.",Great! You've learned to catch ants with your tongue. The forest mission starts now.
+HeronLevel_windupLine_v2,現在！雙手往兩旁張開，讓身體膨脹！,"Urgent, forceful command. Fast.",Now! Spread your arms out wide and puff up!
+HeronLevel_timingWindupLine_v2,看準天敵啄下來的瞬間，雙手往兩旁張開膨脹！,"Urgent, forceful command. Fast.","Right as it strikes, spread your arms out wide and puff up!"
+HeronLevel_warningLine_v2,小心，天敵來了！\n等提示出現再張開雙臂膨脹,"Alarmed, urgent warning. Fast.","Look out, predator! Wait for the signal, then puff up."
+HeronLevel_againLine_v2,小心，天敵又來了！\n等提示出現再張開雙臂膨脹,"Alarmed, urgent warning. Fast.","It's back! Wait for the signal, then puff up."
+MissionHub_labEnteredLine,我們進到實驗室了！\n找到桌上的 USB 硬碟　用舌頭把它吃掉,Clear and inviting.,We're inside the lab! Find the USB drive on the desk and eat it with your tongue.
+MissionHub_driveSeenLine,那塊硬碟就是 USB！\n對著它吹氣伸出舌頭　黏住不放就能吃掉,Clear and inviting.,"That drive is the USB! Blow into the blower to shoot out your tongue, and hold on until you swallow it."
+MissionHub_driveEatenLine,成功取得 USB！\n從另一側的窗戶爬出去,Clear and inviting.,Got the USB! Climb out through the window on the other side.
+CaveFallDeath_deathLine,掉下去了！\n從這一關的開頭重新開始,"Startled, then calm and reassuring.",<gasp> You fell! <short pause> Restarting this mission from the beginning.

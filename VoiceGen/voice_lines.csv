@@ -1,9 +1,11 @@
 ﻿id,text,seconds,voice,rate,pitch,source
+CaveFallDeath_deathLine,掉下去了！\n從這一關的開頭重新開始,0,,,,場景1.0 / 地洞掉落死亡(掉下石頭=重來這一關) . deathLine
 ColdDeathGuideScript_s01,你的身體已經失溫\n無法移動,0,,,,Assets/Scripts/CaveCold/ColdDeathGuideScript.asset 第1步(地洞失溫死亡)
 HeronAimHint_hintLine,移動到正確角度才打得到,0,,+15%,,場景1.0 / 天敵關/瞄準提示(半透明舌頭) . hintLine
 HeronAimHint_introLine,噴射功能已開啟，使用它攻擊天敵,0,,+15%,,場景1.0 / 天敵關/瞄準提示(半透明舌頭) . introLine
 HeronAimHint_weakLine,吹大力一點,0,,+15%,,場景1.0 / 天敵關/瞄準提示(半透明舌頭) . weakLine
 HeronLevel_againLine,小心，天敵又來了！,4,,+15%,,場景1.0 / 天敵關 . againLine
+HeronLevel_againLine_v2,小心，天敵又來了！\n等提示出現再張開雙臂膨脹,4,,+15%,,場景1.0 / 天敵關 . againLine
 HeronLevel_betweenLine,趁現在爬進實驗室！,6,,+15%,,場景1.0 / 天敵關 . betweenLine
 HeronLevel_counterFailLine,沒打到，天敵又要啄了！,4,,+15%,,場景1.0 / 天敵關 . counterFailLine
 HeronLevel_counterLine,擋下了！快用舌頭打標靶！,4,,+15%,,場景1.0 / 天敵關 . counterLine
@@ -20,9 +22,12 @@ HeronLevel_stunLine,你被天敵攻擊了，暫時動不了！快膨脹保護自
 HeronLevel_stunLine_v2,我們被天敵啄中，失去行動能力了！快膨脹保護自己！,4,,+15%,,場景1.0 / 天敵關 . stunLine
 HeronLevel_targetLine,噴射殘骸到標靶上！,4,,+15%,,場景1.0 / 天敵關 . targetLine
 HeronLevel_timingWindupLine,看準天敵啄下來的瞬間，雙手握拳張開雙臂膨脹！,4,,+15%,,場景1.0 / 天敵關 . timingWindupLine
+HeronLevel_timingWindupLine_v2,看準天敵啄下來的瞬間，雙手往兩旁張開膨脹！,4,,+15%,,場景1.0 / 天敵關 . timingWindupLine
 HeronLevel_tooCloseLine,來不及了，準備膨脹防禦！,4,,+15%,,場景1.0 / 天敵關 . tooCloseLine
 HeronLevel_warningLine,小心，天敵來了！,4,,+15%,,場景1.0 / 天敵關 . warningLine
+HeronLevel_warningLine_v2,小心，天敵來了！\n等提示出現再張開雙臂膨脹,4,,+15%,,場景1.0 / 天敵關 . warningLine
 HeronLevel_windupLine,雙手握拳，張開雙臂，讓身體膨脹！,4,,+15%,,場景1.0 / 天敵關 . windupLine
+HeronLevel_windupLine_v2,現在！雙手往兩旁張開，讓身體膨脹！,4,,+15%,,場景1.0 / 天敵關 . windupLine
 LabGuideScript_s01_p1,我們正要前往 Nova7 星球\n之前的研究團隊在那裡遺失了重要的機密資料,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 任務說明(之後顯示硬碟截圖)) 第1頁
 LabGuideScript_s01_p1_v2,你是人類最後的希望\n一隻即將被派往太空的蜥蜴,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 身分) 第1頁
 LabGuideScript_s01_p2,在你出發之前\n你需要了解在那裡生存的必要技能,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 任務說明(之後顯示硬碟截圖)) 第2頁
@@ -67,11 +72,14 @@ MissionHub_arriveLine,你已經抵達 Nova7 星球\n爬下斜坡　離開太空�
 MissionHub_arriveLine_v2,你已經抵達 Nova7 星球\n往前爬　去叢林收集水和螞蟻,0,,,,場景1.0 / 任務選單(MissionHub) . arriveLine
 MissionHub_cave_completeLine,成功走出地洞！\n走進傳送門　前往下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[1].completeLine
 MissionHub_cave_startLine,地洞任務：探查地下洞穴\n用舌頭黏住石頭拉動身體　找到出口,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[1].startLine
+MissionHub_driveEatenLine,成功取得 USB！\n從另一側的窗戶爬出去,0,,,,場景1.0 / 任務選單(MissionHub) . driveEatenLine
+MissionHub_driveSeenLine,那塊硬碟就是 USB！\n對著它吹氣伸出舌頭　黏住不放就能吃掉,0,,,,場景1.0 / 任務選單(MissionHub) . driveSeenLine
 MissionHub_firstMenuLine,選擇你要先進行的任務\n三個任務都要完成,0,,,,場景1.0 / 任務選單(MissionHub) . firstMenuLine
 MissionHub_forest_completeLine,水和螞蟻都收集夠了！\n走進傳送門　前往下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].completeLine
 MissionHub_forest_startLine,森林任務：收集水和螞蟻\n先吃掉太空艙旁的螞蟻　再到南邊的樹叢喝水珠,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].startLine
 MissionHub_forest_trainingDoneLine,很好！你學會用舌頭吃螞蟻了\n森林任務開始,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].trainingDoneLine
 MissionHub_forest_trainingLine,練習：對著吹龍吹氣\n吃掉眼前走過去的螞蟻,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].trainingLine
+MissionHub_labEnteredLine,我們進到實驗室了！\n找到桌上的 USB 硬碟　用舌頭把它吃掉,0,,,,場景1.0 / 任務選單(MissionHub) . labEnteredLine
 MissionHub_nextMenuLine,選擇下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . nextMenuLine
 MissionHub_reportLine,回報太空艙\n三個任務全部完成！,4,,,,場景1.0 / 任務選單(MissionHub) . reportLine
 MissionHub_usb_completeLine,拿到 USB 了！\n穿過沼澤　走進對岸的傳送門,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[2].completeLine

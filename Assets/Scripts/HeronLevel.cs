@@ -138,7 +138,7 @@ public class HeronLevel : MonoBehaviour
     [Range(0.01f, 1f)] public float tellScale = 0.25f;
     [Tooltip("撲出去前這麼多秒(真實)內才膨脹到擋得住 = 完美防禦(反擊時間比較多)")]
     [Min(0f)] public float perfectWindowSeconds = 0.8f;
-    [TextArea(1, 3)] public string timingWindupLine = "看準天敵啄下來的瞬間，雙手握拳張開雙臂膨脹！";
+    [TextArea(1, 3)] public string timingWindupLine = "看準天敵啄下來的瞬間，雙手往兩旁張開膨脹！";
     [TextArea(1, 3)] public string perfectLine = "完美防禦！快用舌頭打標靶！";
 
     [Header("進實驗室前(主控權給玩家)")]
@@ -341,7 +341,7 @@ public class HeronLevel : MonoBehaviour
     [Min(0.5f)] public float betweenLineSeconds = 6f;
     [TextArea(1, 3)] public string targetLine = "把螞蟻殘骸吹到天敵頭上的標靶！";
     [TextArea(1, 3)] public string filledLine = "成功防禦！天敵暫時失去攻擊能力";
-    [TextArea(1, 3)] public string windupLine = "雙手握拳，張開雙臂，讓身體膨脹！";
+    [TextArea(1, 3)] public string windupLine = "現在！雙手往兩旁張開，讓身體膨脹！";
     [Tooltip("標靶段天敵逼近到 Too Close Distance,直接進膨脹防禦時的字幕")]
     [TextArea(1, 3)] public string tooCloseLine = "來不及了，準備膨脹防禦！";
     [TextArea(1, 3)] public string blockedLine = "成功防禦！天敵暫時失去攻擊能力";

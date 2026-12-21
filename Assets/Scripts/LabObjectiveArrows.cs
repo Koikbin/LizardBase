@@ -26,6 +26,8 @@ public class LabObjectiveArrows : MonoBehaviour
     [Header("什麼時候顯示")]
     [Tooltip("勾選 = 進實驗室前,天敵退開時也用視野邊緣箭頭指向要爬進去的窗戶")]
     public bool showEnterArrow = true;
+    [Tooltip("勾選 = USB 任務開始後、天敵還沒出現前,就用箭頭(窗戶上方向下箭頭 + 視野邊緣箭頭)告訴玩家實驗室的窗戶在哪裡;天敵出現就收起來")]
+    public bool showLabBeforeHeron = true;
     [Tooltip("勾選 = 不管天敵關有沒有過,一直顯示(擺位置/調大小用,打包前要關)")]
     public bool alwaysShow = false;
     [Tooltip("勾選 = 吃到硬碟後玩家離開實驗室室內範圍(爬出去)就收掉箭頭")]
@@ -72,7 +74,7 @@ public class LabObjectiveArrows : MonoBehaviour
     [Header("除錯")]
     public bool logEvents = true;
 
-    public enum Goal { None, Drive, Exit, Done, Enter }
+    public enum Goal { None, Drive, Exit, Done, Enter, Approach }   // Approach = 天敵還沒出現,指向實驗室窗戶
 
     [Header("目前(唯讀)")]
     [SerializeField] Goal goal = Goal.None;
@@ -171,16 +173,19 @@ public class LabObjectiveArrows : MonoBehaviour
     }
 
     // 入口窗戶的窗洞中心
-    bool EnterTarget(out Vector3 center)
+    bool EnterTarget(out Vector3 center) => EnterTarget(out center, out _);
+
+    bool EnterTarget(out Vector3 center, out float top)
     {
-        center = Vector3.zero;
-        if (enterWindow != null) { center = enterWindow.position; return true; }
+        center = Vector3.zero; top = 0f;
+        if (enterWindow != null) { center = enterWindow.position; top = center.y; return true; }
         if (windowClimb == null || windowClimb.windows == null) return false;
         foreach (var w in windowClimb.windows)
         {
             if (w == null || w.opening == null || w.landing == null) continue;
             var box = w.opening.GetComponent<Collider>();
             center = box != null ? box.bounds.center : w.opening.transform.position;
+            top = box != null ? box.bounds.max.y : center.y;
             return true;
         }
         return false;
@@ -190,6 +195,8 @@ public class LabObjectiveArrows : MonoBehaviour
     {
         Goal want;
         if (showEnterArrow && level != null && level.ClimbTime) want = Goal.Enter;
+        else if (showLabBeforeHeron && level != null && level.CurrentPhase == HeronLevel.Phase.Idle
+                 && !string.IsNullOrEmpty(level.onlyDuringLevel) && MissionHub.IsPlaying(level.onlyDuringLevel) && !InsideLab()) want = Goal.Approach;
         else if (!alwaysShow && (level == null || level.CurrentPhase != HeronLevel.Phase.Passed)) want = goal == Goal.Done ? Goal.Done : Goal.None;
         else if (goal == Goal.Done) want = Goal.Done;
         else if (!DriveEaten) want = Goal.Drive;
@@ -202,6 +209,7 @@ public class LabObjectiveArrows : MonoBehaviour
             string msg = want == Goal.Drive ? "箭頭指向硬碟"
                        : want == Goal.Exit ? "吃到硬碟了,箭頭改指向出口窗戶"
                        : want == Goal.Enter ? "天敵退開,箭頭指向要爬進去的窗戶"
+                       : want == Goal.Approach ? "USB 任務開始,箭頭指向實驗室窗戶"
                        : want == Goal.Done ? "離開實驗室,箭頭收掉" : "箭頭關閉";
             Debug.Log("[LabObjectiveArrows] " + msg, this);
         }
@@ -298,6 +306,11 @@ public class LabObjectiveArrows : MonoBehaviour
         else if (goal == Goal.Enter)
         {
             haveTarget = EnterTarget(out targetPos);
+            wantColor = enterColor;
+        }
+        else if (goal == Goal.Approach)
+        {
+            haveTarget = EnterTarget(out targetPos, out top);
             wantColor = enterColor;
         }
         if (haveTarget) markerForGoal = goal != Goal.Enter;   // 入口窗戶的牆上已經有路線箭頭,不再加向下箭頭;淡出時維持原本的

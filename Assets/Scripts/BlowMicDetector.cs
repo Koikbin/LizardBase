@@ -49,10 +49,10 @@ public class BlowMicDetector : MonoBehaviour
     public float tonalHoldThresholdDb = 18f;
     [Tooltip("尖銳度看最近幾秒內的最大值（吹的開頭、結尾偶爾不夠尖，不要因此重新計時）")]
     public float tonalWindowSeconds = 0.15f;
-    [Tooltip("條件連續成立超過幾秒才開閘門")]
-    public float onsetSeconds = 0.1f;
-    [Tooltip("條件不成立後再等幾秒才關閘門（吹龍停吹後要時間彈回去）")]
-    public float releaseSeconds = 0.3f;
+    [Tooltip("條件連續成立超過幾秒才開閘門。分析每 0.05 秒一格，0.09 = 2 格（0.10 秒）就開；0.1 要 3 格。2026-12-21 舌頭反應太慢 0.1→0.09")]
+    public float onsetSeconds = 0.09f;
+    [Tooltip("條件不成立後再等幾秒才關閘門（吹龍停吹後要時間彈回去）。2026-12-21 舌頭太晚收回 0.3→0.2")]
+    public float releaseSeconds = 0.2f;
     [Tooltip("閘門已經開著時，hiDb 只要高於「門檻 − 這個值」就不關（開門難、維持容易）。尖銳度另有 tonalHoldThresholdDb，hi-lo 條件不變。" +
              "2026-11-21 實測：輕輕長吹時吹龍聲在 -54 ~ -62 徘徊，門檻 -55 會一直斷掉；10 dB 時兩口長吹都整口連續，吹氣誤開沒增加")]
     public float holdMarginDb = 10f;

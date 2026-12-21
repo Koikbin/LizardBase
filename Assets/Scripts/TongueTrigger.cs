@@ -25,8 +25,8 @@ public class TongueTrigger : MonoBehaviour
     public LengthSource lengthSource = LengthSource.MicOnly;
     [Tooltip("麥克風吹龍偵測。留空會自動找")]
     public BlowMicDetector micInput;
-    [Tooltip("麥克風閘門關閉後舌頭縮回的速度(0~1 長度/秒)。有指定 Depth Input 時改用它的 Retract Speed 換算,這個值不用")]
-    public float micRetractPerSecond = 5f;
+    [Tooltip("麥克風閘門關閉後舌頭縮回的速度(0~1 長度/秒)。有指定 Depth Input 時用它的 Retract Speed 換算,但至少這麼快(2026-12-21 太晚收回:5→8)")]
+    public float micRetractPerSecond = 8f;
     [Tooltip("DepthAssist:閘門開著時舌頭變短的速度上限(0~1 長度/秒)。0 = 不限制。" +
              "2026-11-21 用 15:44 的紀錄模擬:不限制時吹氣中舌頭突然掉 8 次,每秒 5 還有 4 次,每秒 2 = 0 次")]
     public float assistMaxDropPerSecond = 2f;
@@ -63,7 +63,7 @@ public class TongueTrigger : MonoBehaviour
 
     public float maxLength = 1.5f;
     public float catchDistance = 0.3f;  // 已不使用,改看下面的 Catch Length / Width / Height
-    public float smoothing = 12f;       // 越大越跟手,延遲越小
+    public float smoothing = 18f;       // 越大越跟手,延遲越小
     public float catchAbove = 0.5f;     // t 超過這個才抓
     public float eatBelow = 0.1f;       // t 低於這個才吃
     public float threatAbove = 0.15f;   // t 超過這個,螞蟻才開始怕舌尖
@@ -349,7 +349,7 @@ public class TongueTrigger : MonoBehaviour
             if (depthInput != null)
             {
                 float span = depthInput.Extended - depthInput.Retracted;
-                if (depthInput.retractSpeed > 0f && span > 0.0001f) rate = depthInput.retractSpeed / span;
+                if (depthInput.retractSpeed > 0f && span > 0.0001f) rate = Mathf.Max(micRetractPerSecond, depthInput.retractSpeed / span);
             }
             blowLength = Mathf.MoveTowards(blowLength, 0f, rate * Time.deltaTime);
         }

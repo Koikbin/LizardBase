@@ -408,6 +408,7 @@ public class GamePauseMenu : MonoBehaviour
         b.touchRadiusMeters = Mathf.Min(buttonSizeMeters.x, buttonSizeMeters.y) * 0.75f;
         b.normalColor = buttonColor;
         b.useUnscaledTime = true;
+        b.showTouchHint = false;                   // 暫停選單不顯示「伸手碰這裡 ▼」
         buttons[ev] = b;
     }
 

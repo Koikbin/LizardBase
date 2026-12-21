@@ -81,6 +81,14 @@ public class LabAntConveyor : MonoBehaviour
     public bool flashOnRelocate = true;
     public bool flashOnRespawn = true;
 
+    [Header("出現時的音效(和閃光同時;沒有閃光材質也會響)")]
+    [Tooltip("留空 = 用程式產生的「啵」一聲(往上滑的短音)")]
+    public AudioClip appearClip;
+    [Range(0f, 1f)] public float appearVolume = 0.5f;
+    [Tooltip("兩次音效最少間隔幾秒(一次出現好幾隻時只響一聲)")]
+    [Min(0f)] public float appearSoundGapSeconds = 0.15f;
+    public bool playAppearSound = true;
+
     [Header("被吃掉")]
     [Tooltip("被吃掉後隱藏多久才從起點淡入(秒)")]
     [Min(0.05f)] public float hiddenSeconds = 0.3f;
@@ -238,7 +246,9 @@ public class LabAntConveyor : MonoBehaviour
     {
         Vector3 dir = Direction();
         float s = builtScale > 0f ? builtScale : RigScale();
-        t.position = startPoint.position + dir * Mathf.Clamp(distance, 0f, length) + Vector3.up * (meshLift + liftMeters * s);
+        Vector3 onLine = startPoint.position + dir * Mathf.Clamp(distance, 0f, length);
+        if (snapAntsToGround) onLine.y = NearestGroundY(onLine, onLine.y, s);
+        t.position = onLine + Vector3.up * (meshLift + liftMeters * s);
         Vector3 flat = new Vector3(dir.x, 0f, dir.z);
         // 面朝前進方向;路線有坡度時頭跟著上下
         t.rotation = flat.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(dir, Vector3.up) : Quaternion.identity;
@@ -329,6 +339,7 @@ public class LabAntConveyor : MonoBehaviour
 
     void SpawnFlash(Vector3 pos)
     {
+        PlayAppearSound();
         if (flashMaterial == null) return;
         var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         go.name = "螞蟻閃光";
@@ -341,6 +352,48 @@ public class LabAntConveyor : MonoBehaviour
         r.receiveShadows = false;
         go.transform.localScale = Vector3.zero;
         flashes.Add(new Flash { t = go.transform, r = r, age = 0f });
+    }
+
+    // ---------- 出現音效 ----------
+
+    AudioSource sfxSource;
+    float lastSoundAt = -10f;
+    static AudioClip generatedPop;
+
+    void PlayAppearSound()
+    {
+        if (!playAppearSound || Time.time - lastSoundAt < appearSoundGapSeconds) return;
+        lastSoundAt = Time.time;
+        if (sfxSource == null)
+        {
+            sfxSource = gameObject.AddComponent<AudioSource>();
+            sfxSource.playOnAwake = false;
+            sfxSource.spatialBlend = 0f;   // 2D:玩家縮小後 3D 衰減會太小聲
+        }
+        var clip = appearClip != null ? appearClip : (generatedPop != null ? generatedPop : (generatedPop = MakePop()));
+        sfxSource.PlayOneShot(clip, appearVolume);
+    }
+
+    // 「啵」:0.16 秒,頻率 500 → 1500 Hz 往上滑,快速起音、指數衰減,加一點高八度泛音
+    static AudioClip MakePop()
+    {
+        const int rate = 44100;
+        const float len = 0.16f;
+        int n = (int)(rate * len);
+        var data = new float[n];
+        float phase = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)rate;
+            float p = t / len;
+            float freq = Mathf.Lerp(500f, 1500f, Mathf.Sqrt(p));
+            phase += 2f * Mathf.PI * freq / rate;
+            float env = Mathf.Min(1f, t / 0.005f) * Mathf.Exp(-p * 5f);
+            data[i] = (Mathf.Sin(phase) * 0.8f + Mathf.Sin(phase * 2f) * 0.2f) * env * 0.8f;
+        }
+        var clip = AudioClip.Create("螞蟻出現(程式產生)", n, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
     }
 
     void UpdateFlashes(float dt)
@@ -444,8 +497,10 @@ public class LabAntConveyor : MonoBehaviour
 
         startPoint.position = center - right * (halfWidthMeters * s);
         endPoint.position = center + right * (halfWidthMeters * s);
-        startPoint.position = new Vector3(startPoint.position.x, GroundY(startPoint.position, h.position.y, s), startPoint.position.z);
-        endPoint.position = new Vector3(endPoint.position.x, GroundY(endPoint.position, h.position.y, s), endPoint.position.z);
+        // 兩端:從中心地面上方往下找,取高度最接近中心地面的那一層
+        // (坡地往上那端的地面可能比頭還高;從頭往下打會穿過地表、打到底下的地洞,螞蟻就跑到地底)
+        startPoint.position = new Vector3(startPoint.position.x, NearestGroundY(startPoint.position, center.y, s), startPoint.position.z);
+        endPoint.position = new Vector3(endPoint.position.x, NearestGroundY(endPoint.position, center.y, s), endPoint.position.z);
 
         placedHeadPos = h.position;
         placedYaw = yaw;
@@ -462,6 +517,28 @@ public class LabAntConveyor : MonoBehaviour
             if (hit.distance < best) { best = hit.distance; y = hit.point.y; }
         }
         if (best == float.MaxValue && placedHeadPos != Vector3.zero) return startPoint.position.y;   // 沒打到:維持上次的高度
+        return y;
+    }
+
+    [Header("貼地")]
+    [Tooltip("路線兩端和每隻螞蟻找地面時,往上、往下各找幾公尺(實際)。坡地、地面凸起時螞蟻跟著地面走,不會埋進去")]
+    public float groundSearchMeters = 0.5f;
+    [Tooltip("打勾 = 每隻螞蟻每幀貼著腳下的地面(路線中間地面凸起也不會埋進去)")]
+    public bool snapAntsToGround = true;
+
+    // 在 refY 上下 groundSearchMeters 內找地面,回傳最接近 refY 的那一層;找不到就回傳 refY
+    float NearestGroundY(Vector3 p, float refY, float s)
+    {
+        float range = groundSearchMeters * s;
+        Vector3 origin = new Vector3(p.x, refY + range, p.z);
+        float bestDiff = float.MaxValue, y = refY;
+        foreach (var hit in Physics.RaycastAll(origin, Vector3.down, range * 2f, groundMask, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.GetComponentInParent<AntTarget>() != null) continue;
+            if (hit.collider.GetComponentInParent<OVRCameraRig>() != null) continue;
+            float d = Mathf.Abs(hit.point.y - refY);
+            if (d < bestDiff) { bestDiff = d; y = hit.point.y; }
+        }
         return y;
     }
 

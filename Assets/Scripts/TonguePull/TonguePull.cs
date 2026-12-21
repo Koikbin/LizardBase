@@ -244,6 +244,17 @@ public class TonguePull : MonoBehaviour
 
     // ---------- 每幀 ----------
 
+    [Tooltip("這些關卡(MissionHub 關卡 id)進行中不能用舌頭黏住拉動。usb = 天敵關")]
+    public string[] disabledDuringLevels = { "usb" };
+
+    bool DisabledThisLevel()
+    {
+        string cur = MissionHub.CurrentLevel;
+        if (string.IsNullOrEmpty(cur) || disabledDuringLevels == null) return false;
+        foreach (var id in disabledDuringLevels) if (!string.IsNullOrEmpty(id) && id.Trim() == cur) return true;
+        return false;
+    }
+
     void Update()
     {
         if (tongue == null || locomotion == null || controller == null)
@@ -258,6 +269,14 @@ public class TonguePull : MonoBehaviour
         {
             nextSearch = Time.unscaledTime + 1f;
             mic = tongue.micInput != null ? tongue.micInput : FindFirstObjectByType<BlowMicDetector>();
+        }
+
+        // 這幾關不能用舌頭黏住拉動(2026-12-21:天敵關 usb 先拿掉)
+        if (DisabledThisLevel())
+        {
+            if (state != State.Idle) Abort("這一關不能用舌頭拉動");
+            UpdateHaptics();
+            return;
         }
 
         if (state != State.Idle)

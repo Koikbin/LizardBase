@@ -1095,7 +1095,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -8796,7 +8796,7 @@ Transform:
   m_GameObject: {fileID: 221772488}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0.6021954, z: -0, w: 0.7983487}
-  m_LocalPosition: {x: -9.999994, y: 14.692094, z: -23.000004}
+  m_LocalPosition: {x: -9.2, y: 15.92, z: -23.42}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -16913,7 +16913,7 @@ MonoBehaviour:
   gripLeft: 0
   gripRight: 0
   gripsHeld: 0
-  requireFistWithHands: 1
+  requireFistWithHands: 0
   expansionFistAt: 0.3
   fistsHeld: 0
   expansionBlocked: 0
@@ -16949,6 +16949,8 @@ MonoBehaviour:
   elbowCalibrated: 0
   minA: 0
   maxA: 0
+  handLossHoldSeconds: 0.8
+  handLost: 0
 --- !u!1 &383792330
 GameObject:
   m_ObjectHideFlags: 0
@@ -20349,75 +20351,6 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 3323128638984224473, guid: 5d6530e8e7c1a1742a7f04ffe87de166, type: 2}
---- !u!1001 &451011329
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2708444340134667508, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: runner
-      value: 
-      objectReference: {fileID: 616079930399701973}
-    - target: {fileID: 2708444340134667508, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: shootMode
-      value: 
-      objectReference: {fileID: 1264147267}
-    - target: {fileID: 2708444340134667508, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: appearAtStep
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3750265734843434934, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_Name
-      value: ShootButton
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
 --- !u!1 &451825835
 GameObject:
   m_ObjectHideFlags: 0
@@ -23030,7 +22963,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -23313,7 +23246,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -28138,7 +28071,7 @@ MonoBehaviour:
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
-  logHandsEverySeconds: 0
+  logHandsEverySeconds: 1
   sprite: {fileID: 0}
   label: "\u91CD\u4F86"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -29978,7 +29911,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -33322,6 +33255,74 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 5229964175775404742, guid: 5d6530e8e7c1a1742a7f04ffe87de166, type: 2}
+--- !u!1 &739049971
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 739049974}
+  - component: {fileID: 739049973}
+  - component: {fileID: 739049972}
+  m_Layer: 2
+  m_Name: "\u5730\u6D1E\u6DF1\u5751\u7BC4\u570D(\u8173\u5E95\u9032\u4F86=\u6B7B\u6389)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &739049972
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 739049971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50b05035101fcfa408bdec32ef4ae4f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameZone
+  role: 0
+  gizmoColor: {r: 1, g: 0.1, b: 0.1, a: 0.25}
+--- !u!65 &739049973
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 739049971}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 11, y: 6.5, z: 14}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!4 &739049974
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 739049971}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -15.5, y: 8.25, z: -20}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2058934813}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &746537224
 GameObject:
   m_ObjectHideFlags: 0
@@ -34178,6 +34179,10 @@ PrefabInstance:
       propertyPath: runner
       value: 
       objectReference: {fileID: 616079930399701973}
+    - target: {fileID: 8562402656776033444, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: logHandsEverySeconds
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -34582,6 +34587,7 @@ MonoBehaviour:
   exitWindow: {fileID: 0}
   enterWindow: {fileID: 0}
   showEnterArrow: 1
+  showLabBeforeHeron: 1
   alwaysShow: 0
   hideWhenLeftLab: 1
   showMarker: 1
@@ -35839,6 +35845,10 @@ PrefabInstance:
     - target: {fileID: -6192446194179181827, guid: 1d8fd514672e7e3499bbe179f3ace5cb, type: 3}
       propertyPath: maxStepHeight
       value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: -6192446194179181827, guid: 1d8fd514672e7e3499bbe179f3ace5cb, type: 3}
+      propertyPath: fleeBodyRadius
+      value: 0.2
       objectReference: {fileID: 0}
     - target: {fileID: -6192446194179181827, guid: 1d8fd514672e7e3499bbe179f3ace5cb, type: 3}
       propertyPath: groundMask.m_Bits
@@ -40672,6 +40682,10 @@ PrefabInstance:
       value: 0.08
       objectReference: {fileID: 0}
     - target: {fileID: -6192446194179181827, guid: 1d8fd514672e7e3499bbe179f3ace5cb, type: 3}
+      propertyPath: fleeBodyRadius
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: -6192446194179181827, guid: 1d8fd514672e7e3499bbe179f3ace5cb, type: 3}
       propertyPath: groundMask.m_Bits
       value: 1
       objectReference: {fileID: 0}
@@ -42848,7 +42862,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -45994,7 +46008,7 @@ MonoBehaviour:
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
-  logHandsEverySeconds: 0
+  logHandsEverySeconds: 1
   sprite: {fileID: 0}
   label: "\u62FF\u53D6 USB"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -53095,6 +53109,10 @@ PrefabInstance:
       value: 0.08
       objectReference: {fileID: 0}
     - target: {fileID: -6192446194179181827, guid: 1d8fd514672e7e3499bbe179f3ace5cb, type: 3}
+      propertyPath: fleeBodyRadius
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: -6192446194179181827, guid: 1d8fd514672e7e3499bbe179f3ace5cb, type: 3}
       propertyPath: groundMask.m_Bits
       value: 1
       objectReference: {fileID: 0}
@@ -54808,7 +54826,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -55550,7 +55568,7 @@ MonoBehaviour:
   tellSeconds: 0.7
   tellScale: 0.25
   perfectWindowSeconds: 0.8
-  timingWindupLine: "\u770B\u6E96\u5929\u6575\u5544\u4E0B\u4F86\u7684\u77AC\u9593\uFF0C\u96D9\u624B\u63E1\u62F3\u5F35\u958B\u96D9\u81C2\u81A8\u8139\uFF01"
+  timingWindupLine: "\u770B\u6E96\u5929\u6575\u5544\u4E0B\u4F86\u7684\u77AC\u9593\uFF0C\u96D9\u624B\u5F80\u5169\u65C1\u5F35\u958B\u81A8\u8139\uFF01"
   perfectLine: "\u5B8C\u7F8E\u9632\u79A6\uFF01\u5FEB\u7528\u820C\u982D\u6253\u6A19\u9776\uFF01"
   timingBeforeLab: 0
   counterBeforeLab: 0
@@ -55647,14 +55665,14 @@ MonoBehaviour:
   faceLockDeadzone: 15
   faceLockDegPerSecond: 120
   aimHint: {fileID: 0}
-  warningLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01"
-  againLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u53C8\u4F86\u4E86\uFF01"
+  warningLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01\n\u7B49\u63D0\u793A\u51FA\u73FE\u518D\u5F35\u958B\u96D9\u81C2\u81A8\u8139"
+  againLine: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u53C8\u4F86\u4E86\uFF01\n\u7B49\u63D0\u793A\u51FA\u73FE\u518D\u5F35\u958B\u96D9\u81C2\u81A8\u8139"
   betweenLine: "\u8D81\u73FE\u5728\u722C\u9032\u5BE6\u9A57\u5BA4\uFF01"
   betweenLineDelay: 3
   betweenLineSeconds: 6
   targetLine: "\u5674\u5C04\u6B98\u9AB8\u5230\u6A19\u9776\u4E0A\uFF01"
   filledLine: "\u6210\u529F\u9632\u79A6\uFF01\u5929\u6575\u66AB\u6642\u5931\u53BB\u653B\u64CA\u80FD\u529B"
-  windupLine: "\u96D9\u624B\u63E1\u62F3\uFF0C\u5F35\u958B\u96D9\u81C2\uFF0C\u8B93\u8EAB\u9AD4\u81A8\u8139\uFF01"
+  windupLine: "\u73FE\u5728\uFF01\u96D9\u624B\u5F80\u5169\u65C1\u5F35\u958B\uFF0C\u8B93\u8EAB\u9AD4\u81A8\u8139\uFF01"
   tooCloseLine: "\u4F86\u4E0D\u53CA\u4E86\uFF0C\u6E96\u5099\u81A8\u8139\u9632\u79A6\uFF01"
   blockedLine: "\u6210\u529F\u9632\u79A6\uFF01\u5929\u6575\u66AB\u6642\u5931\u53BB\u653B\u64CA\u80FD\u529B"
   speaker: 
@@ -58074,7 +58092,7 @@ MonoBehaviour:
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
-  logHandsEverySeconds: 0
+  logHandsEverySeconds: 1
   sprite: {fileID: 0}
   label: "\u68EE\u6797"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -62552,7 +62570,7 @@ MonoBehaviour:
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
-  logHandsEverySeconds: 0
+  logHandsEverySeconds: 1
   sprite: {fileID: 0}
   label: "\u91CD\u4F86"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -64325,7 +64343,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -65961,10 +65979,16 @@ MonoBehaviour:
   flashOnAppear: 1
   flashOnRelocate: 1
   flashOnRespawn: 1
+  appearClip: {fileID: 0}
+  appearVolume: 0.5
+  appearSoundGapSeconds: 0.15
+  playAppearSound: 1
   hiddenSeconds: 0.3
   respawnGapRatio: 1.3
   rig: {fileID: 0}
   trackingSpace: {fileID: 0}
+  groundSearchMeters: 0.5
+  snapAntsToGround: 1
 --- !u!4 &1382706310
 Transform:
   m_ObjectHideFlags: 0
@@ -66762,7 +66786,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -67519,7 +67543,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -67919,7 +67943,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -69219,6 +69243,8 @@ MonoBehaviour:
   climbStickToWall: 1
   climbReachUpNoPull: 1
   climbStickSearch: 0.6
+  climbStickPull: 0
+  climbStickTouch: 0.05
   climbStickSpeed: 0.6
   climbStickGap: 0.01
   climbSlideOutUnderOverhang: 1
@@ -71019,7 +71045,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -73438,11 +73464,11 @@ MonoBehaviour:
   expansion: {fileID: 381500814}
   lengthSource: 0
   micInput: {fileID: 0}
-  micRetractPerSecond: 5
+  micRetractPerSecond: 8
   assistMaxDropPerSecond: 2
   maxLength: 8
   catchDistance: 0.2
-  smoothing: 12
+  smoothing: 18
   catchAbove: 0.5
   eatBelow: 0.1
   threatAbove: 0.15
@@ -79103,6 +79129,10 @@ PrefabInstance:
     - target: {fileID: 910358076361047943, guid: 53d1d850dacac224fb47a603906850f7, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6965021278983708280, guid: 53d1d850dacac224fb47a603906850f7, type: 3}
+      propertyPath: body
+      value: "\u96D9\u624B\u5F80\u8EAB\u9AD4\u5169\u65C1\u5F35\u958B\uFF08\u624B\u8098\u4E5F\u6253\u958B\uFF09\uFF0C\u8EAB\u9AD4\u5C31\u6703\u81A8\u8139\u3002\u4E0D\u7528\u63E1\u62F3\uFF0C\u4E5F\u4E0D\u8981\u5F80\u982D\u4E0A\u8209\u3002\n\u7B49\u5929\u6575\u8981\u5544\u4F60\u3001\u770B\u5230\u63D0\u793A\u518D\u5F35\u958B\uFF0C\u592A\u65E9\u5F35\u958B\u6703\u6C92\u529B\uFF0C\u5C31\u64CB\u4E0D\u4F4F\u4E86\u3002"
       objectReference: {fileID: 0}
     - target: {fileID: 6965021278983708280, guid: 53d1d850dacac224fb47a603906850f7, type: 3}
       propertyPath: title
@@ -86194,7 +86224,7 @@ MonoBehaviour:
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
   fleeTipHeight: 0.3
-  fleeBodyRadius: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
   eatAlarmRadius: 1.5
   fleeSpeed: 0.8
@@ -86797,7 +86827,7 @@ MonoBehaviour:
   climbOutAnytime: 1
   handHoldSeconds: 0.2
   maxFeetDistance: 0.6
-  easyClimbOut: 1
+  easyClimbOut: 0
   climbOutReachDown: 0.5
   climbOutReachInward: 0.45
   climbOutReachSide: 0.05
@@ -94315,8 +94345,8 @@ MonoBehaviour:
   tonalThresholdDb: 25
   tonalHoldThresholdDb: 18
   tonalWindowSeconds: 0.15
-  onsetSeconds: 0.1
-  releaseSeconds: 0.3
+  onsetSeconds: 0.09
+  releaseSeconds: 0.2
   holdMarginDb: 10
   maxOpenSeconds: 10
   rearmQuietSeconds: 0.5
@@ -96434,6 +96464,61 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -5983607006600712914, guid: 5d6530e8e7c1a1742a7f04ffe87de166, type: 2}
+--- !u!1 &2058934811
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2058934813}
+  - component: {fileID: 2058934812}
+  m_Layer: 0
+  m_Name: "\u5730\u6D1E\u6389\u843D\u6B7B\u4EA1(\u6389\u4E0B\u77F3\u982D=\u91CD\u4F86\u9019\u4E00\u95DC)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2058934812
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2058934811}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65bc4cf5b2466e446bcf91ddd42421c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CaveFallDeath
+  pitZone: {fileID: 739049972}
+  levelId: cave
+  restartCheckpoint: "\u5730\u6D1E\u8D77\u9EDE"
+  restartDelay: 2
+  lineRunner: {fileID: 616079930399701973}
+  deathLine: "\u6389\u4E0B\u53BB\u4E86\uFF01\n\u5F9E\u9019\u4E00\u95DC\u7684\u958B\u982D\u91CD\u65B0\u958B\u59CB"
+  speaker: 
+  locomotion: {fileID: 0}
+  controller: {fileID: 0}
+  logEvents: 1
+--- !u!4 &2058934813
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2058934811}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 739049974}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2059125238
 GameObject:
   m_ObjectHideFlags: 0
@@ -97650,7 +97735,7 @@ MonoBehaviour:
     trainingAntGoal: 2
     trainingLine: "\u7DF4\u7FD2\uFF1A\u5C0D\u8457\u5439\u9F8D\u5439\u6C23\n\u5403\u6389\u773C\u524D\u8D70\u904E\u53BB\u7684\u879E\u87FB"
     trainingDoneLine: "\u5F88\u597D\uFF01\u4F60\u5B78\u6703\u7528\u820C\u982D\u5403\u879E\u87FB\u4E86\n\u68EE\u6797\u4EFB\u52D9\u958B\u59CB"
-    antGoal: 5
+    antGoal: 3
     waterGoal: 3
     completeEvent: 
     completeZone: {fileID: 0}
@@ -97659,6 +97744,8 @@ MonoBehaviour:
     arrowTarget: {fileID: 0}
     portal: {fileID: 610834010}
     portalZone: {fileID: 610834012}
+    portalNearPlayer: 0
+    portalNearMeters: 1.5
   - id: cave
     displayName: "\u5730\u6D1E"
     button: {fileID: 2134275443}
@@ -97680,6 +97767,8 @@ MonoBehaviour:
     arrowTarget: {fileID: 0}
     portal: {fileID: 1097237096}
     portalZone: {fileID: 1097237098}
+    portalNearPlayer: 0
+    portalNearMeters: 1.5
   - id: usb
     displayName: "\u62FF\u53D6 USB"
     button: {fileID: 951418132}
@@ -97696,13 +97785,15 @@ MonoBehaviour:
     trainingDoneLine: 
     antGoal: 0
     waterGoal: 0
-    completeEvent: drive_eaten
+    completeEvent: heron_postlab_done
     completeZone: {fileID: 0}
     completeLine: "\u62FF\u5230 USB \u4E86\uFF01\n\u7A7F\u904E\u6CBC\u6FA4\u3000\u8D70\u9032\u5C0D\u5CB8\u7684\u50B3\u9001\u9580"
     optionalOreGoal: 0
     arrowTarget: {fileID: 0}
     portal: {fileID: 863817736}
     portalZone: {fileID: 863817737}
+    portalNearPlayer: 1
+    portalNearMeters: 1.5
   runner: {fileID: 616079930399701973}
   checkpoints: {fileID: 1802829885}
   rocketSpawn: {fileID: 918228690}
@@ -97721,14 +97812,25 @@ MonoBehaviour:
   portalArrows: {fileID: 2079091285}
   portalEnterExtraMeters: 0.3
   portalExitExtraMeters: 1.2
+  usbLevelId: usb
+  labEnteredEvent: heron_level_passed
+  labEnteredLine: "\u6211\u5011\u9032\u5230\u5BE6\u9A57\u5BA4\u4E86\uFF01\n\u627E\u5230\u684C\u4E0A\u7684
+    USB \u786C\u789F\u3000\u7528\u820C\u982D\u628A\u5B83\u5403\u6389"
+  driveSeenEvent: drive_seen
+  driveSeenLine: "\u90A3\u584A\u786C\u789F\u5C31\u662F USB\uFF01\n\u5C0D\u8457\u5B83\u5439\u6C23\u4F38\u51FA\u820C\u982D\u3000\u9ECF\u4F4F\u4E0D\u653E\u5C31\u80FD\u5403\u6389"
+  driveEatenEvent: drive_eaten
+  driveEatenLine: "\u6210\u529F\u53D6\u5F97 USB\uFF01\n\u5F9E\u53E6\u4E00\u5074\u7684\u7A97\u6236\u722C\u51FA\u53BB"
   forestAntTotal: 20
   antSpawnCenter: {fileID: 0}
   antSpawnRadius: 2
   reportLine: "\u56DE\u5831\u592A\u7A7A\u8259\n\u4E09\u500B\u4EFB\u52D9\u5168\u90E8\u5B8C\u6210\uFF01"
   reportSeconds: 4
   labScenePath: "Assets/NOVA/\u5BE6\u9A57\u5BA4/\u5BE6\u9A57\u5BA4.unity"
-  menuButtonBelowEyeMeters: 0.15
+  menuButtonBelowEyeMeters: 0.05
   buttonSpacingMeters: 0.2
+  menuFacesHead: 1
+  transitionClip: {fileID: 0}
+  transitionVolume: 0.6
   fadeSeconds: 0.6
   holdDarkSeconds: 0.3
   logEvents: 1
@@ -100029,7 +100131,7 @@ MonoBehaviour:
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
-  logHandsEverySeconds: 0
+  logHandsEverySeconds: 1
   sprite: {fileID: 0}
   label: "\u5730\u6D1E"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -242614,7 +242716,6 @@ GameObject:
   - component: {fileID: 8971117059189610642}
   - component: {fileID: 3219357838920118274}
   - component: {fileID: 8971117059189610643}
-  - component: {fileID: 8971117059189610644}
   m_Layer: 0
   m_Name: "\u7269\u4EF6_166"
   m_TagString: Untagged
@@ -489224,39 +489325,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TongueGrabSurface
   grabbable: 1
---- !u!114 &8971117059189610644
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3243275900762012736}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c4726f98b6aacbc44b8a37472aaa39de, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TongueFood
-  kind: 1
-  amountPerBite: 15
-  bites: 1
-  swallowWhole: 1
-  catchPadding: 0.08
-  respawnSeconds: 0
-  shrinkBaseSeconds: 0.5
-  shrinkSecondsPerMeter: 2
-  shrinkInPlace: 1
-  dragEffect: 1
-  dragMaxTiltDeg: 25
-  dragBreakDeg: 32
-  dragBreakDistance: 0.12
-  springStiffness: 160
-  springDamping: 9
-  chunkMaterial: {fileID: 0}
-  chunkSize: 0.06
-  depletedBrightness: 0.2
-  depletedGlow: 0.05
-  depletedOpacity: 1
-  dimEachBite: 1
 --- !u!4 &8971529942368699538
 Transform:
   m_ObjectHideFlags: 0
@@ -499375,7 +499443,6 @@ SceneRoots:
   - {fileID: 2073149239}
   - {fileID: 1297629994}
   - {fileID: 877183750}
-  - {fileID: 451011329}
   - {fileID: 933810418}
   - {fileID: 543450652003907171}
   - {fileID: 612809948}
@@ -499385,3 +499452,4 @@ SceneRoots:
   - {fileID: 749915491}
   - {fileID: 1894644875}
   - {fileID: 1379151735}
+  - {fileID: 2058934813}

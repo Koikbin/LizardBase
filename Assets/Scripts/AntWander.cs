@@ -22,7 +22,7 @@ public class AntWander : MonoBehaviour, ITongueEdible
     public float fleeTipRadius = 0.3f;       // 舌尖靠近多近會逃(水平距離)
     public float fleeTipHeight = 0.3f;       // 舌尖和螞蟻的高度差在這之內才算靠近(玩家身體也用這個)
     [Tooltip("玩家身體(CharacterController 外緣)水平距離多近會逃,和舌尖靠近一樣會驚動附近的螞蟻。0 = 身體靠近不逃")]
-    public float fleeBodyRadius = 0.3f;
+    public float fleeBodyRadius = 0.2f;
     public float alarmRadius = 1.0f;         // 一隻逃時,多近的鄰居也逃
     public float eatAlarmRadius = 1.5f;      // 有螞蟻被吃掉時,離牠被抓的地方多近的螞蟻會逃
     public float fleeSpeed = 0.8f;

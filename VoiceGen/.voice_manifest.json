@@ -87,5 +87,13 @@
  "MissionHub_reportLine": "2abb1c52d5a2ff79f0dc14552971ec8304e7d0ff",
  "MissionHub_usb_completeLine": "3dd00f965c6b9ac7eff1b01437efb00f5100cc73",
  "MissionHub_usb_startLine": "84557ead28a38f8cbce00433fe3722bf19ff0510",
- "SwampVitality_leaveLine_v2": "50f6397eed1830d04ec3e3e99fa3c81129ff44c6"
+ "SwampVitality_leaveLine_v2": "50f6397eed1830d04ec3e3e99fa3c81129ff44c6",
+ "CaveFallDeath_deathLine": "8f7334e423f3d39a5b4165f2dcaa2b68a9edca70",
+ "HeronLevel_againLine_v2": "19d513287670d85f135407dda7dd431d484d5d1a",
+ "HeronLevel_timingWindupLine_v2": "b3a8ec719838d27216909f30fa047f5a0a910bb4",
+ "HeronLevel_warningLine_v2": "cfe5ec97bdd2884de8f6b93d97ed320f04524b16",
+ "HeronLevel_windupLine_v2": "eda5faf307c661d65be00356883a8d1c099d2f85",
+ "MissionHub_driveEatenLine": "10e9d050315815989dc7d4aa9ef617c0b69f36c6",
+ "MissionHub_driveSeenLine": "f9dc486b3fa86d4a8be6b231c9850b5b61e02d78",
+ "MissionHub_labEnteredLine": "7d30a6bd2b087f15be7b7e8de042eba7f1290167"
 }

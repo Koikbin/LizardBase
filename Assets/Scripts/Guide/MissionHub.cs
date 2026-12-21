@@ -71,9 +71,21 @@ public class MissionHub : MonoBehaviour
         public GameZone completeZone;
         [TextArea(1, 4)] public string completeLine;
 
+        [Header("可選收集(不影響完成,只顯示進度)")]
+        [Tooltip("顯示「礦石 0/N(可選)」,吃到地洞水晶礦石(TongueFood Kind = OreEnergy)每咬一口算 1。0 = 不顯示")]
+        [Min(0)] public int optionalOreGoal;
+
+        [Header("關卡進行中的指引箭頭")]
+        [Tooltip("這一關進行中(還沒完成)時箭頭指向這裡。留空 = 有 Complete Zone 就指向它的中心(例如地洞出口);都沒有 = 不顯示")]
+        public Transform arrowTarget;
+
         [Header("傳送門(完成後出現)")]
         public GameObject portal;
         public GameZone portalZone;
+        [Tooltip("勾選 = 完成時把傳送門搬到玩家旁邊(眼前優先,前面被擋住就換左右、後面);不勾 = 在場景裡擺的位置出現")]
+        public bool portalNearPlayer;
+        [Tooltip("搬到玩家旁邊時離玩家多遠(實際公尺,自動乘 rig 縮放)")]
+        public float portalNearMeters = 1.5f;
     }
 
     [Header("關卡")]
@@ -101,12 +113,29 @@ public class MissionHub : MonoBehaviour
     [Tooltip("森林關的進度,{0}/{1} 螞蟻、{2}/{3} 水珠。只顯示有設定的那一項")]
     public string antProgressFormat = "螞蟻 {0}/{1}";
     public string waterProgressFormat = "水珠 {0}/{1}";
+    public string oreProgressFormat = "礦石 {0}/{1}(可選)";
 
     [Header("完成")]
     [Tooltip("完成一關時說的話,{0} = 關卡名稱。空的 = 用各關自己的 Complete Line")]
     [TextArea(1, 4)] public string completeFormat = "你成功完成{0}任務了！\n請移動到傳送門";
     [Tooltip("完成後指向傳送門的箭頭(目標上方 + 視野邊緣)")]
     public GuideTargetArrows portalArrows;
+    [Tooltip("走進傳送門的判定範圍:Portal Zone 的方框往外放寬幾公尺(實際公尺)。腳底或眼睛正下方在裡面就算走到")]
+    public float portalEnterExtraMeters = 0.3f;
+    [Tooltip("選單開著時,離開 Portal Zone 方框外多遠(實際公尺)才收起選單。比上面大,伸手碰按鈕、身體晃一下不會一開一關")]
+    public float portalExitExtraMeters = 1.2f;
+
+    [Header("拿取 USB:實驗室裡的字幕(一直顯示到下一句)")]
+    [Tooltip("這一關的 id")]
+    public string usbLevelId = "usb";
+    [Tooltip("爬進實驗室時天敵關發的事件(HeronLevel 過關)。天敵關會在同一幀停掉字幕,所以下一幀才播")]
+    public string labEnteredEvent = "heron_level_passed";
+    [TextArea(1, 4)] public string labEnteredLine = "我們進到實驗室了！\n找到桌上的 USB 硬碟　用舌頭把它吃掉";
+    [Tooltip("進實驗室後看到硬碟(DataDriveEat 的 seen 事件)")]
+    public string driveSeenEvent = "drive_seen";
+    [TextArea(1, 4)] public string driveSeenLine = "那塊硬碟就是 USB！\n對著它吹氣伸出舌頭　黏住不放就能吃掉";
+    public string driveEatenEvent = "drive_eaten";
+    [TextArea(1, 4)] public string driveEatenLine = "成功取得 USB！\n從另一側的窗戶爬出去";
 
     [Header("森林的螞蟻(開場時補到這麼多隻,散在森林起點附近)")]
     [Min(0)] public int forestAntTotal = 20;
@@ -124,6 +153,13 @@ public class MissionHub : MonoBehaviour
     [Tooltip("任務按鈕比眼睛低幾公尺(實際公尺)。玩家趴在地上,太低會埋進地裡")]
     public float menuButtonBelowEyeMeters = 0.15f;
     public float buttonSpacingMeters = 0.2f;
+    [Tooltip("勾選 = 任務按鈕擺在跳出當下「臉朝的方向」正前方(不看身體方向)")]
+    public bool menuFacesHead = true;
+
+    [Header("轉場音效(選了任務、黑畫面傳送時播)")]
+    [Tooltip("留空 = 用程式產生的「咻」一聲")]
+    public AudioClip transitionClip;
+    [Range(0f, 1f)] public float transitionVolume = 0.6f;
 
     [Header("傳送")]
     public float fadeSeconds = 0.6f;
@@ -141,6 +177,8 @@ public class MissionHub : MonoBehaviour
     bool activeDone;
     int antStart;
     int waterCount;
+    int oreCount;
+    readonly Dictionary<GameZone, Transform> zoneMarkers = new Dictionary<GameZone, Transform>();
     bool eventSeen;
     bool menuOpen;
     Level menuPortal;             // 在哪個傳送門開的選單(離開範圍就收起來);null = 開場選單
@@ -225,8 +263,31 @@ public class MissionHub : MonoBehaviour
         else OpenMenu(null);
     }
 
+    // ---------- 拿取 USB:實驗室裡的字幕 ----------
+
+    bool usbInLab, usbDriveEaten;
+    string pendingLine;
+
+    void UsbLabLine(string ev)
+    {
+        if (active == null || activeDone || string.IsNullOrEmpty(usbLevelId) || active.id != usbLevelId) return;
+        if (ev == labEnteredEvent && !usbInLab)
+        {
+            usbInLab = true;
+            if (!usbDriveEaten) pendingLine = labEnteredLine;
+        }
+        else if (ev == driveSeenEvent && usbInLab && !usbDriveEaten) pendingLine = driveSeenLine;
+        else if (ev == driveEatenEvent && !usbDriveEaten)
+        {
+            usbDriveEaten = true;
+            pendingLine = driveEatenLine;
+        }
+    }
+
     void Update()
     {
+        // 實驗室字幕:等到下一幀才播(發事件的系統常在同一幀停掉字幕)
+        if (pendingLine != null) { string line = pendingLine; pendingLine = null; PlayLine(line); }
         if (busy || player == null) return;
 
         // 進行中的關卡:檢查完成條件
@@ -240,9 +301,10 @@ public class MissionHub : MonoBehaviour
         foreach (var l in levels)
         {
             if (l == null || l.portal == null || !l.portal.activeSelf || l.portalZone == null) continue;
-            bool inside = l.portalZone.Contains(player.position);
+            bool open = menuOpen && menuPortal == l;
+            bool inside = InPortal(l, open ? portalExitExtraMeters : portalEnterExtraMeters);
             if (inside && !menuOpen) EnterPortal(l);
-            else if (!inside && menuOpen && menuPortal == l) CloseMenu(CompleteLineOf(l));
+            else if (!inside && open) CloseMenu(CompleteLineOf(l));
         }
     }
 
@@ -265,6 +327,7 @@ public class MissionHub : MonoBehaviour
             b.SetLabel(open[i].displayName);
             b.sideMeters = x0 + i * buttonSpacingMeters;
             b.belowEyeMeters = menuButtonBelowEyeMeters;
+            if (menuFacesHead) b.bodyReference = null;   // 用按鈕出現當下頭的水平方向
             b.gameObject.SetActive(true);
         }
         Log("跳出任務選單:" + string.Join("、", open.ConvertAll(l => l.displayName)));
@@ -283,6 +346,7 @@ public class MissionHub : MonoBehaviour
     {
         if (active != null && !activeDone && !string.IsNullOrEmpty(active.completeEvent) && ev == active.completeEvent.Trim())
             eventSeen = true;
+        UsbLabLine(ev);
 
         if (!menuOpen || busy || !ev.StartsWith(ChoosePrefix)) return;
         var l = Find(ev.Substring(ChoosePrefix.Length));
@@ -300,7 +364,7 @@ public class MissionHub : MonoBehaviour
         if (active != null && active.portal != null) active.portal.SetActive(false);
         // 已經站在那一關起點附近(落地選森林):不用黑畫面傳送
         if (teleport && l.start != null && player != null && Vector3.Distance(player.position, l.start.position) < 2f * PlayerScale()) teleport = false;
-        if (teleport && l.start != null) yield return Teleport(l.start);
+        if (teleport && l.start != null) { PlayTransitionSound(); yield return Teleport(l.start); }
         if (l.trainingProps != null) l.trainingProps.SetActive(true);
         if (l.panels != null)
         {
@@ -385,25 +449,50 @@ public class MissionHub : MonoBehaviour
         activeDone = Completed.Contains(l.id);
         antStart = AntWander.EatenCount;
         waterCount = 0;
+        oreCount = 0;
         eventSeen = false;
+        usbInLab = usbDriveEaten = false;
+        pendingLine = null;
         if (checkpoints != null && !string.IsNullOrEmpty(l.checkpointName) && !checkpoints.SetCurrent(l.checkpointName))
             Debug.LogWarning($"[MissionHub] LevelCheckpoints 沒有起點「{l.checkpointName}」", this);
 
         if (activeDone)
         {
+            if (l.portal != null && l.portalNearPlayer) PlacePortalNearPlayer(l);
             if (l.portal != null) l.portal.SetActive(true);
             PlayLine(CompleteLineOf(l));
             if (portalArrows != null && l.portal != null) portalArrows.target = l.portal.transform;
             return;
         }
         PlayLine(l.startLine);
+        if (portalArrows != null) portalArrows.target = LevelArrowTarget(l);
         UpdateProgress();
         Log($"開始「{l.displayName}」");
     }
 
     void OnFoodEaten(TongueFood f)
     {
-        if (active != null && !activeDone && f != null && f.kind == ResourceKind.Water) waterCount++;
+        if (active == null || activeDone || f == null) return;
+        if (f.kind == ResourceKind.Water) waterCount++;
+        else if (f.kind == ResourceKind.OreEnergy) oreCount++;
+    }
+
+    // 關卡進行中的箭頭目標:Arrow Target,沒有就用完成範圍(地洞出口)的中心
+    Transform LevelArrowTarget(Level l)
+    {
+        if (l.arrowTarget != null) return l.arrowTarget;
+        if (l.completeZone == null) return null;
+        if (!zoneMarkers.TryGetValue(l.completeZone, out var m) || m == null)
+        {
+            // GameZone 沒有網格,箭頭看不出大小:在範圍中心放一個空物件當目標
+            m = new GameObject(l.completeZone.name + "_箭頭目標").transform;
+            m.SetParent(transform, true);   // 不能放在範圍底下:範圍的上層可能是停用的,箭頭只指啟用中的目標
+            zoneMarkers[l.completeZone] = m;
+        }
+        // 用 TransformPoint 算中心:範圍物件(例如 地洞失溫/地洞出口)停用時 bounds 是 0,不能用 Center
+        var box = l.completeZone.GetComponent<BoxCollider>();
+        m.position = box != null ? l.completeZone.transform.TransformPoint(box.center) : l.completeZone.transform.position;
+        return m;
     }
 
     int Ants => AntWander.EatenCount - antStart;
@@ -425,6 +514,7 @@ public class MissionHub : MonoBehaviour
         var parts = new List<string>();
         if (active.antGoal > 0) parts.Add(string.Format(antProgressFormat, Mathf.Min(Ants, active.antGoal), active.antGoal));
         if (active.waterGoal > 0) parts.Add(string.Format(waterProgressFormat, Mathf.Min(waterCount, active.waterGoal), active.waterGoal));
+        if (active.optionalOreGoal > 0) parts.Add(string.Format(oreProgressFormat, Mathf.Min(oreCount, active.optionalOreGoal), active.optionalOreGoal));
         string text = string.Join("　", parts.ToArray());
         if (groundReminder != null && !GameProgress.GroundCalibrated) text = text.Length > 0 ? text + "\n" + groundReminder.reminder : groundReminder.reminder;
         if (text == lastProgress) return;
@@ -441,11 +531,43 @@ public class MissionHub : MonoBehaviour
         Completed.Add(l.id);
         lastProgress = null;
         if (runner != null) runner.SetExtraInstruction(string.Empty);
+        if (l.portal != null && l.portalNearPlayer) PlacePortalNearPlayer(l);
         if (l.portal != null) l.portal.SetActive(true);
         PlayLine(CompleteLineOf(l));
-        if (portalArrows != null && l.portal != null) portalArrows.target = l.portal.transform;
+        if (portalArrows != null) portalArrows.target = l.portal != null ? l.portal.transform : null;
         Log($"完成「{l.displayName}」(已完成 {Completed.Count}/{levels.Count})");
         GuideEvents.Raise("mission_done_" + l.id);
+    }
+
+    // 傳送門搬到玩家旁邊:從眼睛方向開始,依序試 0、±45、±90、±135、180 度;
+    // 玩家到那裡中間不能有牆、那裡要有差不多平的地面。都不行就放在玩家腳下正前方(不檢查)
+    void PlacePortalNearPlayer(Level l)
+    {
+        if (player == null) return;
+        float s = PlayerScale();
+        float dist = l.portalNearMeters * s;
+        Vector3 from = player.position + Vector3.up * (0.15f * s);
+        float yaw = head != null ? Mathf.Atan2(head.forward.x, head.forward.z) * Mathf.Rad2Deg : player.eulerAngles.y;
+        int mask = ~(1 << 2);   // 玩家在 Ignore Raycast
+        float[] tries = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
+        Vector3 spot = player.position + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * dist;
+        bool found = false;
+        foreach (float a in tries)
+        {
+            Vector3 dir = Quaternion.Euler(0f, yaw + a, 0f) * Vector3.forward;
+            if (Physics.SphereCast(from, 0.05f * s, dir, out _, dist, mask, QueryTriggerInteraction.Ignore)) continue;
+            Vector3 p = player.position + dir * dist;
+            if (!Physics.Raycast(p + Vector3.up * (1f * s), Vector3.down, out RaycastHit hit, 3f * s, mask, QueryTriggerInteraction.Ignore)) continue;
+            if (hit.normal.y < 0.8f || Mathf.Abs(hit.point.y - player.position.y) > 0.5f * s) continue;
+            spot = hit.point;
+            found = true;
+            break;
+        }
+        Vector3 toPlayer = player.position - spot; toPlayer.y = 0f;
+        l.portal.transform.SetPositionAndRotation(spot,
+            toPlayer.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(toPlayer.normalized, Vector3.up) : l.portal.transform.rotation);
+        Physics.SyncTransforms();
+        Log($"「{l.displayName}」的傳送門搬到玩家旁邊 {spot}" + (found ? "" : "(找不到空地,直接放正前方)"));
     }
 
     IEnumerator FinalRoutine()
@@ -513,6 +635,47 @@ public class MissionHub : MonoBehaviour
 
     bool HeadTracked() => head != null && head.localPosition.sqrMagnitude > 1e-4f;
 
+    // ---------- 轉場音效 ----------
+
+    AudioSource sfxSource;
+    static AudioClip generatedWhoosh;
+
+    void PlayTransitionSound()
+    {
+        if (sfxSource == null)
+        {
+            sfxSource = gameObject.AddComponent<AudioSource>();
+            sfxSource.playOnAwake = false;
+            sfxSource.spatialBlend = 0f;
+        }
+        var clip = transitionClip != null ? transitionClip : (generatedWhoosh != null ? generatedWhoosh : (generatedWhoosh = MakeWhoosh()));
+        sfxSource.PlayOneShot(clip, transitionVolume);
+    }
+
+    // 「咻」:1.2 秒,過濾過的雜音由低往高掃再淡掉,底下墊一個往上滑的柔和音
+    static AudioClip MakeWhoosh()
+    {
+        const int rate = 44100;
+        const float len = 1.2f;
+        int n = (int)(rate * len);
+        var data = new float[n];
+        var rnd = new System.Random(7);
+        float lp = 0f, phase = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)rate;
+            float p = t / len;
+            float env = Mathf.Sin(Mathf.PI * Mathf.Pow(p, 0.7f));            // 慢慢起、慢慢收
+            float cutoff = Mathf.Lerp(0.02f, 0.35f, p);                      // 一階低通係數:越來越亮
+            lp += cutoff * ((float)rnd.NextDouble() * 2f - 1f - lp);
+            phase += 2f * Mathf.PI * Mathf.Lerp(220f, 660f, p * p) / rate;
+            data[i] = (lp * 1.6f + Mathf.Sin(phase) * 0.15f) * env * 0.7f;
+        }
+        var clip = AudioClip.Create("轉場(程式產生)", n, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
     // ---------- 台詞 ----------
 
     void PlayLine(string line, string instruction = "")
@@ -538,6 +701,28 @@ public class MissionHub : MonoBehaviour
     }
 
     static float Horizontal(Vector3 v) { v.y = 0f; return v.magnitude; }
+
+    // 傳送門範圍(水平方向)往外放寬 extraMeters(實際公尺)。腳底(身體中心)或眼睛正下方任一個在裡面就算:
+    // 玩家看到自己已經站在光圈上時,身體中心可能還在後面
+    bool InPortal(Level l, float extraMeters)
+    {
+        var box = l.portalZone.GetComponent<BoxCollider>();
+        if (box == null) return l.portalZone.Contains(player.position);
+        float extra = extraMeters * PlayerScale();
+        Vector3 half = box.size * 0.5f;
+        if (InPortalBox(l.portalZone.transform, box.center, half, extra, player.position)) return true;
+        if (head == null) return false;
+        Vector3 eye = head.position; eye.y = player.position.y;
+        return InPortalBox(l.portalZone.transform, box.center, half, extra, eye);
+    }
+
+    static bool InPortalBox(Transform zone, Vector3 center, Vector3 half, float extra, Vector3 world)
+    {
+        Vector3 p = zone.InverseTransformPoint(world) - center;
+        Vector3 s = zone.lossyScale;
+        float ex = s.x > 1e-5f ? extra / s.x : extra, ez = s.z > 1e-5f ? extra / s.z : extra, ey = s.y > 1e-5f ? extra / s.y : extra;
+        return Mathf.Abs(p.x) <= half.x + ex && Mathf.Abs(p.z) <= half.z + ez && Mathf.Abs(p.y) <= half.y + ey;
+    }
 
     void Log(string msg)
     {

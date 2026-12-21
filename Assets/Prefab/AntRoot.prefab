@@ -9040,13 +9040,25 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8b82429fcee80545bb4da4830961574, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AntWander
+  toxinAmount: 1
   wanderRadius: 1
   wanderSpeed: 0.15
   retargetSeconds: {x: 1.5, y: 4}
   fleeTipRadius: 0.3
+  fleeTipHeight: 0.3
+  fleeBodyRadius: 0.2
   alarmRadius: 1
+  eatAlarmRadius: 1.5
   fleeSpeed: 0.8
   fleeSeconds: 1.5
+  burstSeconds: 4
+  panicSeconds: 16
+  panicSpeed: 0.35
+  panicMoveSeconds: {x: 0.4, y: 1.5}
+  panicStopSeconds: {x: 0.1, y: 0.5}
+  scatterRadius: 3.5
+  scatterAngleDeg: 35
+  returnSpeed: 0.3
   respawnSeconds: 4
   path: {fileID: 0}
   startIndex: 0
@@ -9055,6 +9067,9 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   groundOffset: 0
+  autoFootOffset: 1
+  alignToSlope: 1
+  maxStepHeight: 0
   yawOffsetDeg: 0
 --- !u!1 &6348461443863776753
 GameObject:

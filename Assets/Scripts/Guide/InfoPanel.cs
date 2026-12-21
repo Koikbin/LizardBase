@@ -39,6 +39,8 @@ public class InfoPanel : MonoBehaviour
     public float buttonAboveGroundMeters = 0.15f;
     [Tooltip("出現後幾秒才能按,避免伸手時誤觸")]
     public float buttonDelaySeconds = 1.0f;
+    [Tooltip("除錯:「開始」按鈕顯示時每隔幾秒記錄左右手指尖離按鈕多遠(2026-12-21 查「只有左手按得到」)。0 = 不記錄")]
+    [Min(0f)] public float logHandsEverySeconds = 1f;
     public UnityEvent onStart;
 
     [Header("什麼時候出現")]
@@ -225,6 +227,7 @@ public class InfoPanel : MonoBehaviour
         transform.localScale = Vector3.one * (s * f);
 
         float k = 0f;
+        float below = 0f;
         if (canvasRect != null)
         {
             float w = Mathf.Max(1f, canvasRect.rect.width);
@@ -234,13 +237,34 @@ public class InfoPanel : MonoBehaviour
             canvasRect.localScale = Vector3.one * k;
 
             // 下緣(含下方說明欄)不要埋進地裡:玩家趴在地上、前面是上坡時往上抬
-            float below = (canvasRect.rect.height * 0.5f + belowPanelUnits) * k * s * f;
+            below = (canvasRect.rect.height * 0.5f + belowPanelUnits) * k * s * f;
             Vector3 bottom = transform.position - transform.up * below;
             Vector3 lifted = GuideRigUtil.KeepAboveGround(bottom, head.position.y, 0.02f * s, widthMeters * 0.4f * s * f);
             transform.position += Vector3.up * (lifted.y - bottom.y);
         }
 
-        if (!placeButton || button == null) return;
+        if (placeButton && button != null) PlaceButton(fwd, clear, s);
+        if (button != null && canvasRect != null) KeepPanelAboveButton(below, s);
+    }
+
+    [Tooltip("從眼睛看過去,按鈕上緣和面板下緣(含說明欄)之間至少留多少(按鈕那個距離的實際公尺)。按鈕被抬離地面時面板跟著往上抬,不會疊在一起")]
+    public float buttonPanelGapMeters = 0.03f;
+
+    // 從眼睛看:面板下緣要在按鈕上緣的上方,不然按鈕會蓋在面板上(趴在地上時按鈕被抬離地面最常發生)
+    void KeepPanelAboveButton(float below, float s)
+    {
+        Vector3 toB = button.transform.position - head.position;
+        float hB = new Vector2(toB.x, toB.z).magnitude;
+        if (hB < 1e-4f) return;
+        float slope = (toB.y + (buttonSizeMeters.y * 0.5f + buttonPanelGapMeters) * s) / hB;
+        Vector3 toP = transform.position - transform.up * below - head.position;
+        float hP = new Vector2(toP.x, toP.z).magnitude;
+        float needY = slope * hP;
+        if (toP.y < needY) transform.position += Vector3.up * (needY - toP.y);
+    }
+
+    void PlaceButton(Vector3 fwd, float clear, float s)
+    {
         // 按鈕:伸手碰得到的胸口前方,面向眼睛,不埋進地裡(按鈕不掛在面板底下,面板移動時不會跟著晃)
         buttonYaw = currentYaw;
         float bf = Mathf.Min(buttonForwardMeters, Mathf.Max(0.15f, clear - wallMarginMeters));
@@ -294,6 +318,7 @@ public class InfoPanel : MonoBehaviour
         button.sizeMeters = buttonSizeMeters;
         button.touchRadiusMeters = Mathf.Min(buttonSizeMeters.x, buttonSizeMeters.y) * 0.9f;
         button.hintUntilOwnPresses = 1;   // 每塊說明面板的「開始」都提醒一次
+        button.logHandsEverySeconds = logHandsEverySeconds;
         button.rig = rig;
         button.head = head;
     }

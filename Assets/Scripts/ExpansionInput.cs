@@ -312,10 +312,39 @@ public class ExpansionInput : MonoBehaviour
         }
     }
 
+    // ================= 手短暫追蹤不到 =================
+    // 用手時,手舉太高(離開頭盔鏡頭)或被擋住會追蹤不到,錨點停在怪的位置,距離會亂跳(2026-12-21 紀錄:一不見距離就變 1.00)。
+    // 追蹤不到 Hand Loss Hold Seconds 秒內:沿用最後一次兩手都追蹤到時的距離;超過:當作沒在膨脹(手勢 0)。
+    [Header("手短暫追蹤不到(用手時)")]
+    [Tooltip("一隻手追蹤不到時,這麼多秒內沿用不見之前的雙手距離;超過就當作沒在膨脹。0 = 不沿用(馬上當作沒在膨脹)")]
+    [Min(0f)] public float handLossHoldSeconds = 0.8f;
+    [Tooltip("目前是否有手追蹤不到(唯讀)")]
+    public bool handLost;
+    float lastValidDistance = -1f, handLostSince = -1f;
+    bool handLostTooLong;
+
+    void UpdateHandLossHold()
+    {
+        handLost = handLostTooLong = false;
+        var hi = HandInput.Instance;
+        if (!UsingHands || hi == null) { handLostSince = -1f; return; }
+        if (hi.left.valid && hi.right.valid)
+        {
+            lastValidDistance = distance;
+            handLostSince = -1f;
+            return;
+        }
+        handLost = true;
+        if (handLostSince < 0f) handLostSince = Time.time;
+        if (lastValidDistance >= 0f && Time.time - handLostSince <= handLossHoldSeconds) distance = lastValidDistance;
+        else handLostTooLong = true;
+    }
+
     void Update()
     {
         // 用手相對於追蹤空間的本地座標，不受 rig 縮放影響
         distance = Vector3.Distance(leftHand.localPosition, rightHand.localPosition);
+        UpdateHandLossHold();
         UpdateStillness();
 
         // 文字跟著頭走
@@ -375,6 +404,7 @@ public class ExpansionInput : MonoBehaviour
             fistsHeld = leftFistHeld && rightFistHeld;
             gripsHeld = fistsHeld;
             if (NeedHold && !fistsHeld) gestureT = 0f;
+            if (handLostTooLong) gestureT = 0f;
         }
         else if (requireGripButtons)
         {
@@ -390,6 +420,12 @@ public class ExpansionInput : MonoBehaviour
         {
             var hi = HandInput.Instance;
             reasonSb.Append($"沒雙手握拳(左 {(hi.left.valid ? (leftFistHeld ? "拳" : "開") + hi.left.fist01.ToString("F2") : "追蹤不到")} 右 {(hi.right.valid ? (rightFistHeld ? "拳" : "開") + hi.right.fist01.ToString("F2") : "追蹤不到")}) ");
+        }
+        if (hands && handLost)
+        {
+            var hi = HandInput.Instance;
+            string which = !hi.left.valid && !hi.right.valid ? "雙手" : !hi.left.valid ? "左手" : "右手";
+            reasonSb.Append(handLostTooLong ? $"{which}追蹤不到超過 {handLossHoldSeconds:F1} 秒 " : $"{which}追蹤不到(沿用之前的距離) ");
         }
         if (useElbow && Required && !(ElbowReady && elbowCalibrated)) reasonSb.Append(ElbowReady ? "手肘沒校準 " : "手肘追蹤不到 ");
 
@@ -424,7 +460,11 @@ public class ExpansionInput : MonoBehaviour
         }
         if (t < deadZone) t = 0f;
 
-        // 手抓著牆或地面中(或剛放開):膨脹大小不變,手才不會被推離牆面
+        float targetScale = Mathf.Lerp(1f, maxScale, t);
+
+        // 手抓著牆或地面中(或剛放開):不能變大,手才不會被推離牆面;但可以慢慢縮回。
+        // 2026-12-21 實測:膨脹擋下天敵後接著爬向實驗室,原本「大小完全不變」讓身體一直卡在膨脹,連進了實驗室都還是大的
+        bool climbFrozen = false;
         if (freezeWhileClimbing)
         {
             if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
@@ -435,16 +475,15 @@ public class ExpansionInput : MonoBehaviour
             else if (locomotion != null && (locomotion.IsClimbing || locomotion.IsLeftGrabbing || locomotion.IsRightGrabbing)) lastClimbTime = Time.time;
             if (Time.time - lastClimbTime < climbFreezeHoldSeconds)
             {
-                velocity = 0f;
-                reasonSb.Append("手抓著牆或地面(凍住) ");
-                BlockReason = reasonSb.ToString().Trim();
-                return;
+                climbFrozen = true;
+                velocity = 0f;   // 平滑的殘留速度不要讓它再往上漲
+                reasonSb.Append("手抓著牆或地面(不變大,只縮回) ");
+                if (targetScale > scale) targetScale = scale;
             }
         }
         BlockReason = reasonSb.ToString().Trim();
 
-        float targetScale = Mathf.Lerp(1f, maxScale, t);
-        if (expansionBlocked && blockedShrinkSeconds > 0f && scale > targetScale)
+        if ((expansionBlocked || climbFrozen) && blockedShrinkSeconds > 0f && scale > targetScale)
         {
             // 擋住膨脹:等速慢慢縮回,不要瞬間歸零
             float rate = Mathf.Max(0.0001f, maxScale - 1f) / blockedShrinkSeconds;

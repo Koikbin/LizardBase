@@ -39,8 +39,16 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private float fingerGrabRadius = 0.04f;
     [Tooltip("在這些範圍裡,手碰到的任何物件都可以抓(不用 Climbable 標籤),例如整個實驗室。手在校準地面高度時照樣算地面(爬行)")]
     [SerializeField] private GameZone[] grabAnythingZones = new GameZone[0];
+    [Tooltip("站在地面或桌面上、兩手都沒抓著牆時,手在這些範圍裡不吸牆(例如放硬碟的電腦桌:螢幕、主機、旁邊的斜牆都很近,一伸手就被吸過去)。" +
+             "已經抓著牆往上爬時照樣可以抓,從桌子前緣爬上來不受影響。有 Climbable 標籤的照樣可以抓")]
+    [SerializeField] private GameZone[] groundedNoClimbZones = new GameZone[0];
     [Tooltip("就算在上面的範圍裡也不能抓的碰撞體(例如看不見的擋牆)")]
     [SerializeField] private Collider[] neverClimbable = new Collider[0];
+    [Tooltip("這些物件(含所有子物件)的碰撞體手都不能抓,例如地洞的水晶。舌頭照樣可以黏")]
+    [SerializeField] private Transform[] neverClimbableRoots = new Transform[0];
+    [Tooltip("勾選 = 舌頭可以吃的東西(TongueFood:水晶礦石、水珠)手不能抓著爬")]
+    [SerializeField] private bool edibleNotClimbable = true;
+    private readonly System.Collections.Generic.Dictionary<Collider, bool> neverClimbCache = new System.Collections.Generic.Dictionary<Collider, bool>();
     [Tooltip("勾選 = 拿手把時也能在上面的範圍裡抓任何牆面(和徒手一樣:靠近就吸上去、手往上伸不會把身體往下拉)。不勾 = 拿手把只能抓 Climbable 牆")]
     [SerializeField] private bool zoneClimbWithControllers = true;
     [Tooltip("勾選 = 拿手把在上面的範圍裡時,移動規則和徒手完全一樣:地面看校準高度、不看掌心方向、往頭的前方走、放開會滑一小段、爬牆平滑;" +
@@ -905,8 +913,14 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private bool climbStickToWall = true;
     [Tooltip("打勾 = 用手爬牆時,手往上伸不會把身體往下拉(像棘輪,只會往上爬;要下去就放手)。左右照舊")]
     [SerializeField] private bool climbReachUpNoPull = true;
-    [Tooltip("從身體往外找牆面的距離(真實公尺,從身體表面算)")]
+    [Tooltip("從身體往外找牆面的距離(真實公尺,從身體表面算)。只有勾選 Climb Stick Pull 時才用")]
     [SerializeField] private float climbStickSearch = 0.6f;
+    [Tooltip("打勾 = 舊行為:往外找 Climb Stick Search 內的牆,把身體自動拉過去貼著。" +
+             "不勾 = 不自動拉;只有身體已經碰著牆(Climb Stick Touch 內)時,才去掉往牆裡/往外的移動。" +
+             "2026-12-21 實測:手碰到家具時身體離牆 0.4~0.6 m 也被拉過去,爬起來一頓一頓的,改成不勾")]
+    [SerializeField] private bool climbStickPull = false;
+    [Tooltip("不自動拉時:身體表面離牆這麼近(真實公尺)才算貼著牆")]
+    [SerializeField] private float climbStickTouch = 0.05f;
     [Tooltip("往牆面貼過去的速度(真實公尺/秒)")]
     [SerializeField] private float climbStickSpeed = 0.6f;
     [Tooltip("貼好之後身體表面離牆多遠(真實公尺)")]
@@ -950,7 +964,7 @@ public class LizardLocomotion : MonoBehaviour
         Vector3 scale = transform.lossyScale;
         float radius = characterController.radius * Mathf.Max(scale.x, scale.z);
         Vector3 center = transform.TransformPoint(characterController.center);
-        float maxDist = radius + climbStickSearch * s;
+        float maxDist = radius + (climbStickPull ? climbStickSearch : climbStickTouch) * s;
         bool found = false;
         RaycastHit best = default;
         foreach (var h in new[] { leftHand, rightHand })
@@ -1008,7 +1022,7 @@ public class LizardLocomotion : MonoBehaviour
             }
         }
         float gap = best.distance - radius - climbStickGap * s;
-        if (gap > 0f) bodyMove -= n * Mathf.Min(gap, climbStickSpeed * s * deltaTime);
+        if (climbStickPull && gap > 0f) bodyMove -= n * Mathf.Min(gap, climbStickSpeed * s * deltaTime);
         if (loggedStick != best.collider.name)
         {
             loggedStick = best.collider.name;
@@ -1376,14 +1390,30 @@ public class LizardLocomotion : MonoBehaviour
 
     private bool InGrabAnythingZone(Vector3 p)
     {
+        if (InGroundedNoClimbZone(p)) return false;
         foreach (var z in grabAnythingZones) if (z != null && z.isActiveAndEnabled && z.Contains(p)) return true;
+        return false;
+    }
+
+    // 站著(在地上、兩手都沒抓著牆)而且在「不吸牆」範圍裡
+    private bool InGroundedNoClimbZone(Vector3 p)
+    {
+        if (groundedNoClimbZones.Length == 0 || !characterController.isGrounded) return false;
+        if (leftHand.onClimbable || rightHand.onClimbable) return false;
+        foreach (var z in groundedNoClimbZones) if (z != null && z.isActiveAndEnabled && z.Contains(p)) return true;
         return false;
     }
 
     private bool IsNeverClimbable(Collider c)
     {
-        foreach (var n in neverClimbable) if (n == c) return true;
-        return false;
+        if (c == null) return false;
+        if (neverClimbCache.TryGetValue(c, out bool cached)) return cached;
+        bool never = false;
+        foreach (var n in neverClimbable) if (n == c) { never = true; break; }
+        if (!never) foreach (var r in neverClimbableRoots) if (r != null && c.transform.IsChildOf(r)) { never = true; break; }
+        if (!never && edibleNotClimbable && c.GetComponentInParent<TongueFood>() != null) never = true;
+        neverClimbCache[c] = never;
+        return never;
     }
 
     // 可以抓的表面:Climbable 標籤,或在「任何物件都可以抓」的範圍裡的牆面(法線不朝上;排除 Never Climbable)

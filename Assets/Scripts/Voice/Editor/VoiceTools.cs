@@ -26,7 +26,7 @@ public static class VoiceTools
     static readonly string[] SceneComponents =
     {
         "HeronLevel", "HeronAimHint", "SwampVitality", "MissionEndSequence", "HeronGuideLines", "CaveColdController",
-        "MissionHub", "LabMissionSuccess",
+        "MissionHub", "LabMissionSuccess", "CaveFallDeath",
     };
 
     // 這些元件的台詞預設講快一點(有時間壓力)

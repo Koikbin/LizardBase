@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -97,6 +98,8 @@ public class GuidePokeButton : MonoBehaviour
     public float iconYaw = 180f;
     [Tooltip("手碰到時模型放大幾倍")]
     public float iconHoverScale = 1.1f;
+    [Tooltip("勾選 = 模型上有貼圖的材質(門裡的圖片)改成不受光照,顯示圖片原本的顏色;不勾 = 照場景光照(暗的地方會變暗)")]
+    public bool iconImagesUnlit = true;
 
     [Header("新手提示")]
     [Tooltip("按鈕上方顯示上下跳動的「伸手碰這裡 ▼」,按鈕一閃一閃。玩家總共按過 Hint Until Presses 次按鈕後就不再顯示(整個 App 共用)")]
@@ -282,6 +285,7 @@ public class GuidePokeButton : MonoBehaviour
         foreach (var r in renderers)
         {
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (iconImagesUnlit) r.sharedMaterials = UnlitImageMaterials(r.sharedMaterials);
             Matrix4x4 m = fit.worldToLocalMatrix * r.transform.localToWorldMatrix;
             Bounds lb = r.localBounds;
             for (int i = 0; i < 8; i++)
@@ -301,6 +305,34 @@ public class GuidePokeButton : MonoBehaviour
         fit.localScale = Vector3.one * scale;
         fit.localPosition = -(fit.localRotation * (b.center * scale));
         foreach (var t in iconRoot.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = visualRoot.gameObject.layer;
+    }
+
+    // 圖片材質(URP/Lit + 貼圖)換成 URP/Unlit 的複本:場景很暗時圖片才不會跟著變暗。
+    // 沒有貼圖的(門框、水晶)不動,保留原本的光影。同一個材質只複製一次,三個按鈕共用。
+    static readonly Dictionary<Material, Material> unlitCopies = new Dictionary<Material, Material>();
+    static Shader unlitShader;
+
+    static Material[] UnlitImageMaterials(Material[] mats)
+    {
+        if (unlitShader == null) unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (unlitShader == null) return mats;
+        var result = (Material[])mats.Clone();
+        for (int i = 0; i < result.Length; i++)
+        {
+            var src = result[i];
+            if (src == null || src.shader == unlitShader || !src.HasProperty("_BaseMap") || src.GetTexture("_BaseMap") == null) continue;
+            if (!unlitCopies.TryGetValue(src, out var copy) || copy == null)
+            {
+                copy = new Material(unlitShader) { name = src.name + " (原色)" };
+                copy.SetTexture("_BaseMap", src.GetTexture("_BaseMap"));
+                copy.SetTextureScale("_BaseMap", src.GetTextureScale("_BaseMap"));
+                copy.SetTextureOffset("_BaseMap", src.GetTextureOffset("_BaseMap"));
+                if (src.HasProperty("_BaseColor")) copy.SetColor("_BaseColor", src.GetColor("_BaseColor"));
+                unlitCopies[src] = copy;
+            }
+            result[i] = copy;
+        }
+        return result;
     }
 
     void SetShown(bool v)

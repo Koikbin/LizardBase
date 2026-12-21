@@ -13,6 +13,15 @@ MonoBehaviour:
   m_Name: VoiceBank
   m_EditorClassIdentifier: Assembly-CSharp::VoiceBank
   entries:
+  - id: CaveFallDeath_deathLine
+    text: "\u6389\u4E0B\u53BB\u4E86\uFF01\n\u5F9E\u9019\u4E00\u95DC\u7684\u958B\u982D\u91CD\u65B0\u958B\u59CB"
+    source: "\u5834\u666F1.0 / \u5730\u6D1E\u6389\u843D\u6B7B\u4EA1(\u6389\u4E0B\u77F3\u982D=\u91CD\u4F86\u9019\u4E00\u95DC)
+      . deathLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 28180c93eb067f84ea1b30e4235a2073, type: 3}
   - id: ColdDeathGuideScript_s01
     text: "\u4F60\u7684\u8EAB\u9AD4\u5DF2\u7D93\u5931\u6EAB\n\u7121\u6CD5\u79FB\u52D5"
     source: "Assets/Scripts/CaveCold/ColdDeathGuideScript.asset \u7B2C1\u6B65(\u5730\u6D1E\u5931\u6EAB\u6B7B\u4EA1)"
@@ -56,6 +65,14 @@ MonoBehaviour:
     rate: +15%
     pitch: 
     clip: {fileID: 8300000, guid: 87d256072fb7f0244b40b89232072a79, type: 3}
+  - id: HeronLevel_againLine_v2
+    text: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u53C8\u4F86\u4E86\uFF01\n\u7B49\u63D0\u793A\u51FA\u73FE\u518D\u5F35\u958B\u96D9\u81C2\u81A8\u8139"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . againLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 8b5261a9894e33b44801513c8ffb3141, type: 3}
   - id: HeronLevel_betweenLine
     text: "\u8D81\u73FE\u5728\u722C\u9032\u5BE6\u9A57\u5BA4\uFF01"
     source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . betweenLine"
@@ -185,6 +202,14 @@ MonoBehaviour:
     rate: +15%
     pitch: 
     clip: {fileID: 8300000, guid: 2f5188e23df1c28488c112348bae3f15, type: 3}
+  - id: HeronLevel_timingWindupLine_v2
+    text: "\u770B\u6E96\u5929\u6575\u5544\u4E0B\u4F86\u7684\u77AC\u9593\uFF0C\u96D9\u624B\u5F80\u5169\u65C1\u5F35\u958B\u81A8\u8139\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . timingWindupLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 285eef22d34f37040b0dad867be0ebe8, type: 3}
   - id: HeronLevel_tooCloseLine
     text: "\u4F86\u4E0D\u53CA\u4E86\uFF0C\u6E96\u5099\u81A8\u8139\u9632\u79A6\uFF01"
     source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . tooCloseLine"
@@ -201,6 +226,14 @@ MonoBehaviour:
     rate: +15%
     pitch: 
     clip: {fileID: 8300000, guid: 83d70151ac3607645a96314df8f2e9b2, type: 3}
+  - id: HeronLevel_warningLine_v2
+    text: "\u5C0F\u5FC3\uFF0C\u5929\u6575\u4F86\u4E86\uFF01\n\u7B49\u63D0\u793A\u51FA\u73FE\u518D\u5F35\u958B\u96D9\u81C2\u81A8\u8139"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . warningLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: 48cec96634bd5ab4d970ee0485f72665, type: 3}
   - id: HeronLevel_windupLine
     text: "\u96D9\u624B\u63E1\u62F3\uFF0C\u5F35\u958B\u96D9\u81C2\uFF0C\u8B93\u8EAB\u9AD4\u81A8\u8139\uFF01"
     source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . windupLine"
@@ -209,6 +242,14 @@ MonoBehaviour:
     rate: +15%
     pitch: 
     clip: {fileID: 8300000, guid: aca182777f0577742a5c4f5ef5c8d500, type: 3}
+  - id: HeronLevel_windupLine_v2
+    text: "\u73FE\u5728\uFF01\u96D9\u624B\u5F80\u5169\u65C1\u5F35\u958B\uFF0C\u8B93\u8EAB\u9AD4\u81A8\u8139\uFF01"
+    source: "\u5834\u666F1.0 / \u5929\u6575\u95DC . windupLine"
+    seconds: 4
+    voice: 
+    rate: +15%
+    pitch: 
+    clip: {fileID: 8300000, guid: f48ce680e67fe9241bfe1148825cea80, type: 3}
   - id: LabGuideScript_s01_p1
     text: "\u6211\u5011\u6B63\u8981\u524D\u5F80 Nova7 \u661F\u7403\n\u4E4B\u524D\u7684\u7814\u7A76\u5718\u968A\u5728\u90A3\u88E1\u907A\u5931\u4E86\u91CD\u8981\u7684\u6A5F\u5BC6\u8CC7\u6599"
     source: "Assets/Scripts/Guide/LabGuideScript.asset \u7B2C1\u6B65(1 \u4EFB\u52D9\u8AAA\u660E(\u4E4B\u5F8C\u986F\u793A\u786C\u789F\u622A\u5716))
@@ -594,6 +635,22 @@ MonoBehaviour:
     rate: 
     pitch: 
     clip: {fileID: 8300000, guid: 64b8a4ae09dd4ac448b6a7afcaaa5c63, type: 3}
+  - id: MissionHub_driveEatenLine
+    text: "\u6210\u529F\u53D6\u5F97 USB\uFF01\n\u5F9E\u53E6\u4E00\u5074\u7684\u7A97\u6236\u722C\u51FA\u53BB"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . driveEatenLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: 3b880e35c981cec4d8c8b53348cfce42, type: 3}
+  - id: MissionHub_driveSeenLine
+    text: "\u90A3\u584A\u786C\u789F\u5C31\u662F USB\uFF01\n\u5C0D\u8457\u5B83\u5439\u6C23\u4F38\u51FA\u820C\u982D\u3000\u9ECF\u4F4F\u4E0D\u653E\u5C31\u80FD\u5403\u6389"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . driveSeenLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: bf9ff7963d229bf479128e15095d80d0, type: 3}
   - id: MissionHub_firstMenuLine
     text: "\u9078\u64C7\u4F60\u8981\u5148\u9032\u884C\u7684\u4EFB\u52D9\n\u4E09\u500B\u4EFB\u52D9\u90FD\u8981\u5B8C\u6210"
     source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . firstMenuLine"
@@ -634,6 +691,15 @@ MonoBehaviour:
     rate: 
     pitch: 
     clip: {fileID: 8300000, guid: e8eb23da2adc65642a7070f0d9b6b74a, type: 3}
+  - id: MissionHub_labEnteredLine
+    text: "\u6211\u5011\u9032\u5230\u5BE6\u9A57\u5BA4\u4E86\uFF01\n\u627E\u5230\u684C\u4E0A\u7684
+      USB \u786C\u789F\u3000\u7528\u820C\u982D\u628A\u5B83\u5403\u6389"
+    source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . labEnteredLine"
+    seconds: 0
+    voice: 
+    rate: 
+    pitch: 
+    clip: {fileID: 8300000, guid: eeb2f70105a34b1438a5215ff144057d, type: 3}
   - id: MissionHub_nextMenuLine
     text: "\u9078\u64C7\u4E0B\u4E00\u500B\u4EFB\u52D9"
     source: "\u5834\u666F1.0 / \u4EFB\u52D9\u9078\u55AE(MissionHub) . nextMenuLine"

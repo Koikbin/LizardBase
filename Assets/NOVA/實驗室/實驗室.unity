@@ -1097,7 +1097,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &200602570
 Transform:
   m_ObjectHideFlags: 0
@@ -9013,7 +9013,8 @@ MonoBehaviour:
   gripLeft: 0
   gripRight: 0
   gripsHeld: 0
-  requireFistWithHands: 1
+  requireFistWithHands: 0
+  expansionFistAt: 0.3
   fistsHeld: 0
   expansionBlocked: 0
   blockedShrinkSeconds: 1.5
@@ -9048,6 +9049,8 @@ MonoBehaviour:
   elbowCalibrated: 0
   minA: 0
   maxA: 0
+  handLossHoldSeconds: 0.8
+  handLost: 0
 --- !u!4 &1446580910
 Transform:
   m_ObjectHideFlags: 0
@@ -11794,6 +11797,7 @@ MonoBehaviour:
   belowEyeMeters: 0.3
   sideMeters: 0.09
   groundClearanceMeters: 0.05
+  handAboveGroundMeters: 0.15
   wallMarginMeters: 0.06
   recenterDistanceMeters: 0.35
   recenterAngleDegrees: 45
@@ -11804,7 +11808,7 @@ MonoBehaviour:
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
-  logHandsEverySeconds: 0
+  logHandsEverySeconds: 1
   sprite: {fileID: 0}
   label: "\u5F92\u624B"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -11819,6 +11823,7 @@ MonoBehaviour:
   iconGapMeters: 0.01
   iconYaw: 180
   iconHoverScale: 1.1
+  iconImagesUnlit: 1
   showTouchHint: 1
   touchHintText: "\u4F38\u624B\u78B0\u9019\u88E1"
   hintUntilPresses: 2
@@ -12153,8 +12158,8 @@ MonoBehaviour:
   tonalThresholdDb: 25
   tonalHoldThresholdDb: 18
   tonalWindowSeconds: 0.15
-  onsetSeconds: 0.1
-  releaseSeconds: 0.3
+  onsetSeconds: 0.09
+  releaseSeconds: 0.2
   holdMarginDb: 10
   maxOpenSeconds: 10
   rearmQuietSeconds: 0.5
@@ -12403,7 +12408,16 @@ MonoBehaviour:
   grabWithFingers: 1
   fingerGrabRadius: 0.04
   grabAnythingZones: []
+  groundedNoClimbZones: []
   neverClimbable: []
+  neverClimbableRoots: []
+  edibleNotClimbable: 1
+  zoneClimbWithControllers: 1
+  zoneControllersLikeHands: 1
+  controllerReleaseGrace: 0.3
+  controllerZoneGroundMargin: 0.2
+  controllerZoneGrabRadius: 0.5
+  controllerZoneReleaseRadius: 0.6
   zoneGrabRadius: 0.3
   zoneReleaseRadius: 0.4
   zoneWallMaxNormalY: 0.7
@@ -12493,6 +12507,8 @@ MonoBehaviour:
   climbStickToWall: 1
   climbReachUpNoPull: 1
   climbStickSearch: 0.6
+  climbStickPull: 0
+  climbStickTouch: 0.05
   climbStickSpeed: 0.6
   climbStickGap: 0.01
   climbSlideOutUnderOverhang: 1
@@ -13671,6 +13687,7 @@ MonoBehaviour:
   belowEyeMeters: 0.3
   sideMeters: -0.09
   groundClearanceMeters: 0.05
+  handAboveGroundMeters: 0.15
   wallMarginMeters: 0.06
   recenterDistanceMeters: 0.35
   recenterAngleDegrees: 45
@@ -13681,7 +13698,7 @@ MonoBehaviour:
   dwellSeconds: 0.2
   acceptLeftHand: 1
   acceptRightHand: 1
-  logHandsEverySeconds: 0
+  logHandsEverySeconds: 1
   sprite: {fileID: 0}
   label: "\u7528\u624B\u628A"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -13696,6 +13713,7 @@ MonoBehaviour:
   iconGapMeters: 0.01
   iconYaw: 180
   iconHoverScale: 1.1
+  iconImagesUnlit: 1
   showTouchHint: 1
   touchHintText: "\u4F38\u624B\u78B0\u9019\u88E1"
   hintUntilPresses: 2
@@ -13759,11 +13777,11 @@ MonoBehaviour:
   expansion: {fileID: 1446580909}
   lengthSource: 0
   micInput: {fileID: 1783850463}
-  micRetractPerSecond: 5
+  micRetractPerSecond: 8
   assistMaxDropPerSecond: 2
   maxLength: 8
   catchDistance: 0.2
-  smoothing: 12
+  smoothing: 18
   catchAbove: 0.5
   eatBelow: 0.1
   threatAbove: 0.15
@@ -13771,6 +13789,7 @@ MonoBehaviour:
   rearmBelow: 0.3
   autoReelIn: 1
   reelInSeconds: 0.5
+  reelMaxSpeed: 6
   catchLength: 0.6
   catchWidth: 0.3
   catchHeight: 0.4
@@ -15188,6 +15207,10 @@ PrefabInstance:
       propertyPath: bodyReference
       value: 
       objectReference: {fileID: 569467271}
+    - target: {fileID: 8562402656776033444, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: logHandsEverySeconds
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -15669,7 +15692,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!1 &3964531858921307549
 GameObject:
   m_ObjectHideFlags: 0
@@ -16394,79 +16417,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5642377629078536154}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &7394972553662891787
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2708444340134667508, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: runner
-      value: 
-      objectReference: {fileID: 6955993027717456156}
-    - target: {fileID: 2708444340134667508, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: shootMode
-      value: 
-      objectReference: {fileID: 1483055283}
-    - target: {fileID: 3750265734843434934, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_Name
-      value: ShootButton
-      objectReference: {fileID: 0}
-    - target: {fileID: 3750265734843434934, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6766273618179429409, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: bodyReference
-      value: 
-      objectReference: {fileID: 569467271}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
 --- !u!1 &7412822281574731449
 GameObject:
   m_ObjectHideFlags: 0
@@ -16780,7 +16730,6 @@ SceneRoots:
   - {fileID: 1483055287}
   - {fileID: 1010862126}
   - {fileID: 1939691131}
-  - {fileID: 7394972553662891787}
   - {fileID: 1037243783}
   - {fileID: 1043807163}
   - {fileID: 2065662434}
