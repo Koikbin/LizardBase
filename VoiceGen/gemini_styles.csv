@@ -82,3 +82,10 @@ MissionHub_usb_startLine,拿取 USB 任務，躲過天敵，爬進實驗室，�
 MissionHub_usb_completeLine,拿到 USB 了！穿過沼澤，走進對岸的傳送門,"Excited, then clear directions.",You got the USB drive! Cross the swamp and step into the portal on the far side.
 MissionHub_reportLine,回報太空艙，三個任務全部完成！,Proud and pleased.,Reporting to the capsule: all three missions complete!
 SwampVitality_leaveLine_v2,成功離開沼澤，傳送門就在前方，趕快過去,Relieved and glad.,You made it out! The portal is just ahead. Hurry!
+HeronLevel_stunLine_v2,我們被天敵啄中，失去行動能力了！快膨脹保護自己！,Worried and anxious. Very fast.,"It got us, we can't move! Puff up to protect yourself!"
+HeronLevel_postLabStunLine,我們被天敵啄中，失去行動能力了！快用舌頭攻擊他！,Worried but fighting back. Very fast.,"It got us, we can't move! Hit it with your tongue!"
+HeronLevel_postLabChargeLine,天敵衝過來了！準備用舌頭攻擊他！,Urgent and decisive. Fast.,It's charging! Get your tongue ready!
+HeronLevel_postLabCounterLine_v2,我們現在用舌頭攻擊他，讓他失去行動能力！,"Determined, rallying the player. Fast.",Now hit it with your tongue and stop it in its tracks!
+MissionHub_arriveLine_v2,你已經抵達 Nova7 星球，往前爬，去叢林收集水和螞蟻,"Quiet, with suspense, just landed on a strange planet.",You've arrived on planet Nova7. Crawl ahead into the jungle and gather water and ants.
+MissionHub_forest_trainingLine,練習：對著吹龍吹氣，吃掉眼前走過去的螞蟻,"Friendly and clear, a quick practice.",Practice: blow into the blower and eat the ants walking past you.
+MissionHub_forest_trainingDoneLine,很好！你學會用舌頭吃螞蟻了，森林任務開始,"Pleased, then upbeat as the mission begins.",Great! You've learned to catch ants with your tongue. The forest mission starts now.

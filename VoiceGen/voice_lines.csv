@@ -10,10 +10,14 @@ HeronLevel_counterLine,擋下了！快用舌頭打標靶！,4,,+15%,,場景1.0 /
 HeronLevel_filledLine,成功防禦！天敵暫時失去攻擊能力,4,,+15%,,場景1.0 / 天敵關 . filledLine ; 場景1.0 / 天敵關 . blockedLine
 HeronLevel_freezeLine,身體僵住了！,4,,+15%,,場景1.0 / 天敵關 . freezeLine
 HeronLevel_perfectLine,完美防禦！快用舌頭打標靶！,4,,+15%,,場景1.0 / 天敵關 . perfectLine
+HeronLevel_postLabChargeLine,天敵衝過來了！準備用舌頭攻擊他！,4,,+15%,,場景1.0 / 天敵關 . postLabChargeLine
 HeronLevel_postLabCounterLine,天敵衝過來了！用舌頭打標靶！,4,,+15%,,場景1.0 / 天敵關 . postLabCounterLine
+HeronLevel_postLabCounterLine_v2,我們現在用舌頭攻擊他，讓他失去行動能力！,8,,+15%,,場景1.0 / 天敵關 . postLabCounterLine
 HeronLevel_postLabDoneLine,天敵被打跑了！,4,,+15%,,場景1.0 / 天敵關 . postLabDoneLine
 HeronLevel_postLabStartLine,小心，天敵追出來了！,4,,+15%,,場景1.0 / 天敵關 . postLabStartLine
+HeronLevel_postLabStunLine,我們被天敵啄中，失去行動能力了！快用舌頭攻擊他！,4,,+15%,,場景1.0 / 天敵關 . postLabStunLine
 HeronLevel_stunLine,你被天敵攻擊了，暫時動不了！快膨脹保護自己！,4,,+15%,,場景1.0 / 天敵關 . stunLine
+HeronLevel_stunLine_v2,我們被天敵啄中，失去行動能力了！快膨脹保護自己！,4,,+15%,,場景1.0 / 天敵關 . stunLine
 HeronLevel_targetLine,噴射殘骸到標靶上！,4,,+15%,,場景1.0 / 天敵關 . targetLine
 HeronLevel_timingWindupLine,看準天敵啄下來的瞬間，雙手握拳張開雙臂膨脹！,4,,+15%,,場景1.0 / 天敵關 . timingWindupLine
 HeronLevel_tooCloseLine,來不及了，準備膨脹防禦！,4,,+15%,,場景1.0 / 天敵關 . tooCloseLine
@@ -60,11 +64,14 @@ LabMissionSuccess_successLine_p2,你蒐集了足夠的水和螞蟻\n探查了地
 LabMissionSuccess_successLine_p3,人類的希望　靠你延續下去了,0,,,,實驗室 / AIGuide . successLine 第3頁
 MissionEndSequence_completeLine,你成功完成任務\n準備返航,4,,,,場景1.0 / 沼澤活力/任務結束 . completeLine
 MissionHub_arriveLine,你已經抵達 Nova7 星球\n爬下斜坡　離開太空艙,0,,,,場景1.0 / 任務選單(MissionHub) . arriveLine
+MissionHub_arriveLine_v2,你已經抵達 Nova7 星球\n往前爬　去叢林收集水和螞蟻,0,,,,場景1.0 / 任務選單(MissionHub) . arriveLine
 MissionHub_cave_completeLine,成功走出地洞！\n走進傳送門　前往下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[1].completeLine
 MissionHub_cave_startLine,地洞任務：探查地下洞穴\n用舌頭黏住石頭拉動身體　找到出口,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[1].startLine
 MissionHub_firstMenuLine,選擇你要先進行的任務\n三個任務都要完成,0,,,,場景1.0 / 任務選單(MissionHub) . firstMenuLine
 MissionHub_forest_completeLine,水和螞蟻都收集夠了！\n走進傳送門　前往下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].completeLine
 MissionHub_forest_startLine,森林任務：收集水和螞蟻\n先吃掉太空艙旁的螞蟻　再到南邊的樹叢喝水珠,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].startLine
+MissionHub_forest_trainingDoneLine,很好！你學會用舌頭吃螞蟻了\n森林任務開始,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].trainingDoneLine
+MissionHub_forest_trainingLine,練習：對著吹龍吹氣\n吃掉眼前走過去的螞蟻,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].trainingLine
 MissionHub_nextMenuLine,選擇下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . nextMenuLine
 MissionHub_reportLine,回報太空艙\n三個任務全部完成！,4,,,,場景1.0 / 任務選單(MissionHub) . reportLine
 MissionHub_usb_completeLine,拿到 USB 了！\n穿過沼澤　走進對岸的傳送門,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[2].completeLine
