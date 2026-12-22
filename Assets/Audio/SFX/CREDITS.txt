@@ -1,0 +1,14 @@
+音效來源與授權
+================
+KungFuPunch_86008_nextmaking.mp3
+  "Kung Fu punch 03.aif" by nextmaking
+  https://freesound.org/people/nextmaking/sounds/86008/
+  授權:Creative Commons Sampling+ 1.0 (https://creativecommons.org/licenses/sampling+/1.0/)
+
+KungFuPunch_86019_nextmaking.mp3
+  "kung fu punch.aif" by nextmaking
+  https://freesound.org/people/nextmaking/sounds/86019/
+  授權:Creative Commons Sampling+ 1.0 (https://creativecommons.org/licenses/sampling+/1.0/)
+
+用途:天敵關舌頭打中紅黃標靶的打擊聲(HeronSfx.counterPunchClips,隨機播放)。
+發表或展示時請在製作名單標註作者 nextmaking 與 freesound.org。

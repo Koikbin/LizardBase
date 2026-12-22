@@ -44,6 +44,7 @@ InfoPanel_面板_地洞_舌頭拉動,對著吹龍吹氣，讓舌頭黏住石頭�
 InfoPanel_面板_森林_吐舌頭,對著吹龍吹氣，舌頭就會吐出來。\n用舌頭黏住螞蟻和水珠吃掉：螞蟻 3 隻、水珠 3 顆。,0,,,,場景1.0 / 任務選單(MissionHub)/說明面板/面板_森林_吐舌頭 . 說明
 LabGuideScript_s01_p1,我們正要前往 Nova7 星球\n之前的研究團隊在那裡遺失了重要的機密資料,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 任務說明(之後顯示硬碟截圖)) 第1頁
 LabGuideScript_s01_p1_v2,你是人類最後的希望\n一隻即將被派往太空的蜥蜴,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 身分) 第1頁
+LabGuideScript_s01_p1_v3,你是人類最後的希望,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 身分) 第1頁
 LabGuideScript_s01_p2,在你出發之前\n你需要了解在那裡生存的必要技能,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 任務說明(之後顯示硬碟截圖)) 第2頁
 LabGuideScript_s01_p2_v2,科學團隊已在你身上植入各種蜥蜴的特殊基因\n讓你能在 Nova7 星球上生存,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第1步(1 身分) 第2頁
 LabGuideScript_s02,為了讓你能在外星成功生存\n我們已在你身上植入各種蜥蜴的特殊基因,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 植入基因)
@@ -100,6 +101,7 @@ MissionHub_labEnteredLine,我們進到實驗室了！\n找到桌上的 USB 硬�
 MissionHub_nextMenuLine,選擇下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . nextMenuLine
 MissionHub_oreGainedLine,成功收集礦石能量！,0,,,,場景1.0 / 任務選單(MissionHub) . oreGainedLine
 MissionHub_reportLine,回報太空艙\n三個任務全部完成！,4,,,,場景1.0 / 任務選單(MissionHub) . reportLine
+MissionHub_usb_beforeCompleteLine,你成功擊退天敵！,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[2].beforeCompleteLine
 MissionHub_usb_completeFormat,你成功完成拿取 USB任務了！\n請移動到傳送門,0,,,,場景1.0 / 任務選單(MissionHub) . completeFormat(拿取 USB)
 MissionHub_usb_completeLine,拿到 USB 了！\n穿過沼澤　走進對岸的傳送門,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[2].completeLine
 MissionHub_usb_startLine,拿取 USB 任務\n躲過天敵　爬進實驗室　吃掉人類的 USB,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[2].startLine

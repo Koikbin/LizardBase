@@ -1,0 +1,126 @@
+﻿id,subtitle,style,speak
+LabGuideScript_s01_p1,我們正要前往 Nova7 星球，之前的研究團隊在那裡遺失了重要的機密資料,"Calm, low and mysterious, like a mission briefing. Measured pace.",We're approaching planet Nova7. <short pause> The previous research team lost critical classified data there.
+LabGuideScript_s01_p2,在你出發之前，你需要了解在那裡生存的必要技能,"Steady and serious, passing on something important.","Before you go, you need to learn the skills to survive out there."
+LabGuideScript_s02,為了讓你能在外星成功生存，我們已在你身上植入各種蜥蜴的特殊基因,"Calm, a little proud, like revealing a secret.","To help you survive on an alien world, <short pause> we've implanted you with the special genes of several lizard species."
+LabGuideScript_s03,為了適應外星的重力場，現在我們要調整你的表皮質量,"Professional and clear, like a lab technician explaining a procedure.","To adapt to the alien gravity, we need to adjust your skin mass."
+LabGuideScript_s03_done,調整完成,"Short, confident, satisfied.",Adjustment complete.
+LabGuideScript_s04,現在試著用舌頭捕捉獵物，牠們是你在外星重要的生存資源,"Relaxed and a little eager, introducing a new ability.",Now try catching prey with your tongue. They're a vital resource out there.
+LabGuideScript_s05_p1,你強大的舌頭也能拉動你的身體，需要快速移動時很實用,Confident and a bit excited.,Your powerful tongue can also pull your whole body. Handy when you need to move fast.
+LabGuideScript_s05_p2,對著吹龍吹氣，讓舌頭黏住發光的點,"Clear and patient, teaching a move. Slightly slow.",Blow into the blower to stick your tongue to the glowing spot.
+LabGuideScript_s05_p3,等圓圈填滿就黏穩了，黏穩後，雙手一起往後拉，把自己拉過去,"Patient coach, explaining step by step.","When the circle fills up, you're locked on. Then pull back with both hands to drag yourself over."
+LabGuideScript_s05_p4,現在測試用舌頭拉動你的身體,"Encouraging, inviting the player to try.",Now try pulling yourself with your tongue.
+LabGuideScript_s06_p1,透過角蜥的基因，你現在擁有膨脹的技能,"Mysterious, with a touch of awe.","Thanks to horned lizard genes, you can now puff yourself up."
+LabGuideScript_s06_p2,遭遇未知天敵時，雙手握拳，張開你的雙臂，膨脹身體來獲得短暫的防禦能力,"Serious and firm, stressing the key moves.","When you meet an unknown predator, make fists and spread your arms wide. Puffing up gives you a brief defense."
+LabGuideScript_s07_p1,為了配合外星的特殊重力場，我們要調整你的身體膨脹係數,"Professional and even, a scientist explaining a procedure.","To match the planet's unusual gravity, we need to calibrate how far you can expand."
+LabGuideScript_s07_p2,現在雙手併攏，手肘夾緊身體，我們來量測你的身體尺寸,"Clear, gentle instructions.",Now bring your hands together and tuck your elbows in. We're going to measure your body.
+LabGuideScript_s07_c1,請配合量測，雙手要靠在一起,"Gentle reminder, patient, not scolding.","Keep your hands together, please."
+LabGuideScript_s07_c2,請配合量測，手肘也要併攏,"Gentle reminder, patient, not scolding.",Your elbows need to be together too.
+LabGuideScript_s07_c3,請保持不動，雙手靠近就好，不用碰在一起,Soft and reassuring.,Stay still. Just keep your hands close. They don't need to touch.
+LabGuideScript_s08,接著把手臂和手肘張開到最大,Clear and a little encouraging.,Now open your arms and elbows as wide as you can.
+LabGuideScript_s08_c1,請配合量測，把手臂和手肘張開到最大,"Gentle reminder, patient, not scolding.",Please open your arms and elbows all the way.
+LabGuideScript_s08_c2,請配合量測，手肘也要往外張開到最大,"Gentle reminder, patient, not scolding.",Push your elbows out as far as they go.
+LabGuideScript_s09_c1,記得把手肘完全張開，才能激發角蜥的膨脹能力,Encouraging.,Open your elbows all the way to unlock the horned lizard's power.
+LabGuideScript_s10_p1,科學團隊在你身上開發了噴射殭屍技能，被你捕食的獵物殘骸會變成具有腐蝕性的強大武器,"Low, with a hint of danger and pride, unveiling a secret weapon.",Our science team developed a new ability for you: Spit. The remains of the prey you eat become a powerful corrosive weapon.
+LabGuideScript_s10_p2,按下按鈕啟動噴射，噴出致命的殭屍殘骸,Strong and a bit excited.,"Press the button to activate Spit, and blast out deadly remains."
+LabGuideScript_s11,你已經知道必備的生存技能，可以出任務了,"Steady, trusting and hopeful, sending someone off.",You know everything you need to survive. <short pause> You're ready for the mission.
+Scene1GuideScript_s01,現在你在 Nova7,"Quiet, with suspense, just landed on a strange planet.",You've arrived on Nova7.
+Scene1GuideScript_s02,你已經到了外星，請努力找回我們的機密資料,"Serious, with a sense of mission.",You're on an alien world now. Find our classified data.
+Scene1GuideScript_s03,先補充體力，用舌頭吃掉 5 隻螞蟻,Light and practical.,"First, refuel. Eat five ants with your tongue."
+Scene1GuideScript_s04,體力補充完成！傳送點已經開啟，走進傳送點或地洞前往實驗室,"Happy and relieved, then clear directions.",Energy restored! The portal is open. Go through the portal or the tunnel to reach the lab.
+Scene1GuideScript_s05,現在去實驗室找我們要的機密資料,Determined.,Now head to the lab and find the data we need.
+Scene1GuideScript_s07,那塊硬碟就是我們要的資料！,Surprised and excited discovery.,<gasp> That hard drive! That's our data!
+Scene1GuideScript_s09,成功取得資料，準備返航,Relieved and pleased.,Data secured. Prepare for return.
+Scene1GuideScript_s10,從另一側的窗戶爬出，太空船在那個方向,Urgent but clear directions.,Climb out the window on the other side. The ship is that way.
+HeronLevel_warningLine,小心，天敵來了！,"Alarmed, urgent warning. Fast.",<gasp> Look out! Predator incoming!
+HeronLevel_againLine,小心，天敵又來了！,"Tense, urgent warning. Fast.","Look out, it's back!"
+HeronLevel_targetLine,噴射殘骸到標靶上！,"Quick, decisive command.",Spit the remains at the target!
+HeronLevel_windupLine,雙手握拳，張開雙臂，讓身體膨脹！,"Urgent, forceful command. Fast.","Make fists, spread your arms, puff up!"
+HeronLevel_timingWindupLine,看準天敵啄下來的瞬間，雙手握拳張開雙臂膨脹！,Urgent but clear. Very fast.,"Wait for the strike, then fists clenched, arms wide. Puff up!"
+HeronLevel_tooCloseLine,來不及了，準備膨脹防禦！,Panicked and urgent. Fast.,Too late to run! Get ready to puff up!
+HeronLevel_filledLine,成功防禦！天敵暫時失去攻擊能力,Relieved and energized. Fast.,Nice defense! It can't attack for now.
+HeronLevel_perfectLine,完美防禦！快用舌頭打標靶！,"Excited, impressed. Fast.",Perfect block! Hit the target with your tongue!
+HeronLevel_counterLine,擋下了！快用舌頭打標靶！,Excited and urgent. Fast.,Blocked! Hit the target with your tongue!
+HeronLevel_counterFailLine,沒打到，天敵又要啄了！,Frustrated and tense. Fast.,Missed! It's going to strike again!
+HeronLevel_betweenLine,趁現在爬進實驗室！,"Urgent, pushing the player. Fast.",Now! Crawl into the lab!
+HeronLevel_stunLine,你被天敵攻擊了，暫時動不了！快膨脹保護自己！,Worried and anxious. Very fast.,You've been hit and can't move! Puff up to protect yourself!
+HeronLevel_freezeLine,身體僵住了！,"Panicked, short.",You're frozen!
+HeronLevel_postLabStartLine,小心，天敵追出來了！,Tense warning. Fast.,"Look out, it followed you out!"
+HeronLevel_postLabCounterLine,天敵衝過來了！用舌頭打標靶！,Urgent and decisive. Fast.,It's charging! Hit the target with your tongue!
+HeronLevel_postLabDoneLine,天敵被打跑了！,Triumphant and excited.,You drove it off!
+HeronAimHint_introLine,噴射功能已開啟，使用它攻擊天敵,Confident and strong.,Spit is online. Use it on the predator!
+HeronAimHint_hintLine,移動到正確角度才打得到,"Quick, short reminder.",Move to the right angle to hit it.
+HeronAimHint_weakLine,吹大力一點,"Cheering the player on, a bit urgent.",Blow harder!
+SwampVitality_enterLine,你現在陷入沼澤，身體活力開始下降，抓住樹枝離開沼澤,Alert and tense.,"You're stuck in a swamp, and your energy is draining. Grab a branch and get out!"
+SwampVitality_branchLine,樹現在也在下沉了，趕緊到下一棵樹,"Urgent, pushing the player.",This tree is sinking too! Get to the next one!
+SwampVitality_leaveLine,成功離開沼澤，太空船就在前方，趕快回去,Relieved and glad.,You made it out! The ship is just ahead. Hurry back!
+SwampDeathGuideScript_s01,你的身體活力已經耗盡，無法移動,"Low, regretful, slow.",Your energy is completely drained. You can't move.
+ColdDeathGuideScript_s01,你的身體已經失溫，無法移動,"Low, weak, slow.",Your body has lost too much heat. You can't move.
+MissionEndSequence_completeLine,你成功完成任務，準備返航,"Warm, proud and moved.",You did it. Mission complete. Time to head home.
+LabGuideScript_s01_p1_v2,你是人類最後的希望，一隻即將被派往太空的蜥蜴,"Calm, low and weighty, like revealing someone's destiny.","You are humanity's last hope. <short pause> A lizard, about to be sent into space."
+LabGuideScript_s01_p1_v3,你是人類最後的希望,"Calm, low and weighty, like revealing someone's destiny.",You are humanity's last hope.
+LabGuideScript_s01_p2_v2,科學團隊已在你身上植入各種蜥蜴的特殊基因，讓你能在 Nova7 星球上生存,"Calm, a little proud, like revealing a secret.","Our science team has implanted you with special genes from many lizard species, so you can survive on planet Nova7."
+LabGuideScript_s02_p1,到了 Nova7 星球，你有三個任務,"Steady and serious, like a mission briefing.","Once you reach Nova7, you have three missions."
+LabGuideScript_s02_p2,① 蒐集足夠的水和螞蟻，② 探查地下洞穴，③ 拿回人類遺失的 USB,"Clear and measured, listing objectives.",One: gather enough water and ants. <short pause> Two: explore the underground cave. <short pause> Three: recover the USB drive that humans lost.
+LabGuideScript_s02_p3,先到叢林收集水和螞蟻，另外兩個任務可以自己選順序，全部完成後，回到太空艙回報,Clear and reassuring.,"First, go to the jungle to collect water and ants. You can do the other two missions in any order. When all three are done, report back to the space capsule."
+LabGuideScript_s03_v2,出發前，先決定你要怎麼操作,Friendly and clear.,"Before you leave, choose how you want to play."
+LabGuideScript_s03_done_v2,設定完成,"Short, confident, satisfied.",All set.
+LabGuideScript_s05,接下來，學會怎麼在地上爬行,"Patient coach, inviting.","Next, let's learn how to crawl."
+LabGuideScript_s06,試著往前爬一段距離,"Encouraging, inviting the player to try.",Try crawling forward a little.
+LabGuideScript_s06_hint,手要碰到地面再往後拉，才會前進,"Gentle reminder, patient, not scolding.","Touch the ground first, then pull back. That's what moves you forward."
+LabGuideScript_s06_done,很好！你已經學會爬行了,Pleased and encouraging.,Great! You've learned to crawl.
+LabGuideScript_s07,準備完成，太空船正在等你，出發吧！,"Steady, trusting and hopeful, sending someone off.",You're ready. Your ship is waiting. Let's go!
+LabMissionSuccess_successLine_p1,任務成功！,Triumphant and proud.,Mission accomplished!
+LabMissionSuccess_successLine_p2,你蒐集了足夠的水和螞蟻，探查了地下洞穴，也拿回了人類遺失的 USB,"Warm and proud, looking back on the journey.","You gathered enough water and ants, explored the underground cave, and brought back the USB drive that humans lost."
+LabMissionSuccess_successLine_p3,人類的希望，靠你延續下去了,"Warm, moved and hopeful. Slightly slow.","Because of you, humanity's hope lives on."
+MissionHub_arriveLine,你已經抵達 Nova7 星球，爬下斜坡，離開太空艙,"Quiet, with suspense, just landed on a strange planet.",You've arrived on planet Nova7. Climb down the ramp and leave the capsule.
+MissionHub_firstMenuLine,選擇你要先進行的任務，三個任務都要完成,Clear and inviting.,Choose your first mission. You'll need to complete all three.
+MissionHub_nextMenuLine,選擇下一個任務,Clear and inviting.,Choose your next mission.
+MissionHub_forest_startLine,森林任務：收集水和螞蟻，先吃掉太空艙旁的螞蟻，再到南邊的樹叢喝水珠,Light and practical.,"Forest mission: gather water and ants. Eat the ants near the capsule first, then head to the bushes in the south and drink the water drops."
+MissionHub_forest_completeLine,水和螞蟻都收集夠了！走進傳送門，前往下一個任務,"Happy and relieved, then clear directions.",You've got enough water and ants! Step into the portal to go to your next mission.
+MissionHub_cave_startLine,地洞任務：探查地下洞穴，用舌頭黏住石頭拉動身體，找到出口,"Low and curious, with a hint of danger.","Cave mission: explore the underground cave. Stick your tongue to the rocks, pull yourself along, and find the exit."
+MissionHub_cave_completeLine,成功走出地洞！走進傳送門，前往下一個任務,"Relieved and glad, then clear directions.",You made it out of the cave! Step into the portal to go to your next mission.
+MissionHub_usb_startLine,拿取 USB 任務，躲過天敵，爬進實驗室，吃掉人類的 USB,"Serious and tense, a dangerous assignment.","USB mission: get past the predator, climb into the lab, and eat the humans' USB drive."
+MissionHub_usb_completeLine,拿到 USB 了！穿過沼澤，走進對岸的傳送門,"Excited, then clear directions.",You got the USB drive! Cross the swamp and step into the portal on the far side.
+MissionHub_reportLine,回報太空艙，三個任務全部完成！,Proud and pleased.,Reporting to the capsule: all three missions complete!
+SwampVitality_leaveLine_v2,成功離開沼澤，傳送門就在前方，趕快過去,Relieved and glad.,You made it out! The portal is just ahead. Hurry!
+HeronLevel_stunLine_v2,我們被天敵啄中，失去行動能力了！快膨脹保護自己！,Worried and anxious. Very fast.,"It got us, we can't move! Puff up to protect yourself!"
+HeronLevel_postLabStunLine,我們被天敵啄中，失去行動能力了！快用舌頭攻擊他！,Worried but fighting back. Very fast.,"It got us, we can't move! Hit it with your tongue!"
+HeronLevel_postLabChargeLine,天敵衝過來了！準備用舌頭攻擊他！,Urgent and decisive. Fast.,It's charging! Get your tongue ready!
+HeronLevel_postLabCounterLine_v2,我們現在用舌頭攻擊他，讓他失去行動能力！,"Determined, rallying the player. Fast.",Now hit it with your tongue and stop it in its tracks!
+MissionHub_arriveLine_v2,你已經抵達 Nova7 星球，往前爬，去叢林收集水和螞蟻,"Quiet, with suspense, just landed on a strange planet.",You've arrived on planet Nova7. Crawl ahead into the jungle and gather water and ants.
+MissionHub_forest_trainingLine,練習：對著吹龍吹氣，吃掉眼前走過去的螞蟻,"Friendly and clear, a quick practice.",Practice: blow into the blower and eat the ants walking past you.
+MissionHub_forest_trainingDoneLine,很好！你學會用舌頭吃螞蟻了，森林任務開始,"Pleased, then upbeat as the mission begins.",Great! You've learned to catch ants with your tongue. The forest mission starts now.
+HeronLevel_windupLine_v2,現在！雙手往兩旁張開，讓身體膨脹！,"Urgent, forceful command. Fast.",Now! Spread your arms out wide and puff up!
+HeronLevel_timingWindupLine_v2,看準天敵啄下來的瞬間，雙手往兩旁張開膨脹！,"Urgent, forceful command. Fast.","Right as it strikes, spread your arms out wide and puff up!"
+HeronLevel_warningLine_v2,小心，天敵來了！\n等提示出現再張開雙臂膨脹,"Alarmed, urgent warning. Fast.","Look out, predator! Wait for the signal, then puff up."
+HeronLevel_againLine_v2,小心，天敵又來了！\n等提示出現再張開雙臂膨脹,"Alarmed, urgent warning. Fast.","It's back! Wait for the signal, then puff up."
+MissionHub_labEnteredLine,我們進到實驗室了！\n找到桌上的 USB 硬碟　用舌頭把它吃掉,Clear and inviting.,We're inside the lab! Find the USB drive on the desk and eat it with your tongue.
+MissionHub_driveSeenLine,那塊硬碟就是 USB！\n對著它吹氣伸出舌頭　黏住不放就能吃掉,Clear and inviting.,"That drive is the USB! Blow into the blower to shoot out your tongue, and hold on until you swallow it."
+MissionHub_driveEatenLine,成功取得 USB！\n從另一側的窗戶爬出去,Clear and inviting.,Got the USB! Climb out through the window on the other side.
+CaveFallDeath_deathLine,掉下去了！\n從這一關的開頭重新開始,"Startled, then calm and reassuring.",<gasp> You fell! <short pause> Restarting this mission from the beginning.
+HeronLevel_postLabInflateChargeLine,天敵衝過來了！先膨脹擋住他！,Urgent and decisive. Fast.,It's charging! Puff up and block it!
+HeronLevel_postLabInflateCounterLine,擋下了！快用舌頭反擊！,"Excited, rallying. Fast.",Blocked! Now strike back with your tongue!
+HeronLevel_postLabInflateStunLine,我們被天敵啄中了！快膨脹保護自己！,Worried but fighting back. Very fast.,It got us! Puff up and protect yourself!
+InfoPanel_面板_USB_打標靶,"天敵靠近時會切換成噴射模式，對著吹龍吹氣，把殘骸噴到標靶上打退天敵。
+再爬進實驗室，用舌頭吃掉 USB 硬碟。","Clear, steady mission briefing.","When the predator gets close, you'll switch to blast mode. <short pause> Blow into the blower to fire debris at the target and drive it back. <short pause> Then climb into the lab and grab the USB drive with your tongue."
+InfoPanel_面板_USB_膨脹,"雙手往身體兩旁張開（手肘也打開），身體就會膨脹。不用握拳，也不要往頭上舉。
+等天敵要啄你、看到提示再張開，太早張開會沒力，就擋不住了。","Clear, steady mission briefing.","Spread your arms out to your sides, elbows open too, and your body will puff up. <short pause> No need to make fists, and don't raise them over your head. <short pause> Wait until the predator is about to strike and you see the signal. <short pause> Open too early and you'll run out of strength."
+InfoPanel_面板_地洞_舌頭拉動,"對著吹龍吹氣，讓舌頭黏住石頭，等圓圈填滿，
+雙手一起往後拉，就能把自己拉過去。找到地洞的出口！
+發光的水晶礦石也可以吃，有餘裕再蒐集，不是必要。","Clear, steady mission briefing.","Blow into the blower so your tongue sticks to a rock, and wait for the circle to fill. <short pause> Then pull back with both hands to drag yourself over. Find the way out of the cave! <short pause> You can also eat the glowing crystals, but they're optional."
+InfoPanel_面板_森林_吐舌頭,"對著吹龍吹氣，舌頭就會吐出來。
+用舌頭黏住螞蟻和水珠吃掉：螞蟻 3 隻、水珠 3 顆。","Clear, steady mission briefing.",Blow into the blower and your tongue will shoot out. <short pause> Catch ants and water drops with your tongue: three ants and three drops.
+MissionHub_antEnoughLine,螞蟻收集夠了！再用舌頭喝葉子上的水珠,"Happy and encouraging, then clear directions.",That's enough ants! <short pause> Now use your tongue to drink the water drops on the leaves.
+MissionHub_waterEnoughLine,水分補充夠了！再用舌頭吃螞蟻,"Happy and encouraging, then clear directions.",You've had enough water! <short pause> Now use your tongue to catch some ants.
+MissionHub_forest_completeFormat,你成功完成森林任務了！請移動到傳送門,"Happy and proud, then clear directions.",You've completed the forest mission! <short pause> Head to the portal.
+MissionHub_cave_completeFormat,你成功完成地洞任務了！請移動到傳送門,"Happy and proud, then clear directions.",You've completed the cave mission! <short pause> Head to the portal.
+MissionHub_usb_completeFormat,你成功完成拿取 USB任務了！請移動到傳送門,"Happy and proud, then clear directions.",You've completed the USB mission! <short pause> Head to the portal.
+InfoPanel_說明面板_爬行,雙手往前伸、碰到地面後往身體拉，就能往前爬。眼睛看哪裡，就往哪裡爬。,Calm and instructional.,"Reach both hands forward, touch the ground, then pull them back toward your body to crawl. <short pause> You crawl wherever you look."
+GuideGroundReminder_reminder,一隻手放在要爬行的高度，另一隻手碰「校準地面」,"Friendly and clear, a helpful reminder.","Put one hand at the height you'll crawl on, <short pause> and touch Calibrate Ground with the other."
+HeronLevel_outsideLabLine,從上面那個窗口爬進實驗室！,"Urgent, pushing the player. Fast.",Climb into the lab through that window up there!
+HeronLevel_faceHeronLine,轉過來面向天敵，再膨脹！,"Urgent, pushing the player. Fast.","Turn to face the predator, then puff up!"
+MissionHub_oreGainedLine,成功收集礦石能量！,Happy and proud.,Crystal energy collected!
+TongueStickFeedback_pullHintLine,雙手一起往後拉，把自己拉過去！,Encouraging and clear.,Pull both hands back together to pull yourself over!
+FallOutGuard_fallLine,小心！那邊是懸崖，先回到安全的地方,"Concerned, then reassuring.",Careful! That's a cliff. <short pause> Let's get you back to safety.
+HeronLevel_coachLine,跟著示範：雙手往兩旁抬高張開，手肘抬到肩膀高！,"Calm but clear coaching, patient. Medium pace.","Follow the demo: raise your arms out to the sides, elbows up to shoulder height!"
+HeronLevel_coachHandLostLine,手放到眼前看得到的地方，再往兩旁張開！,"Calm but clear coaching, patient. Medium pace.","Bring your hands where you can see them, then spread them out wide!"

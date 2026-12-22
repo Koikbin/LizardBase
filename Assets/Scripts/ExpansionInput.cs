@@ -13,7 +13,7 @@ public class ExpansionInput : MonoBehaviour
 
     [Tooltip("玩家的基本大小(OVRCameraRig 的縮放)。0.25 = 世界看起來大 4 倍;膨脹是在這個大小上再乘 1~Max Scale")]
     public float baseScale = 1f;
-    public float maxScale = 3.5f;
+    public float maxScale = 6f;
     [Tooltip("在視野裡顯示膨脹的數值(除錯用)。關掉時只有校準中(或按左手 X 重新校準)才顯示提示")]
     public bool showDisplay = false;
     public float deadZone = 0.05f;

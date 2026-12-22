@@ -13,6 +13,8 @@ using UnityEngine.UI;
 //   Follow Head 打勾 = 舊做法:頭轉超過 Follow Angle 度,面板才平滑轉到頭前方。高度跟眼睛,再往上偏 Pitch Offset 度。
 // - 台詞用 Assets/Fonts/NotoSansTC SDF.asset,開始時預先載入整份台詞的字並回報缺字。
 // - 不改 Render Mode、不用 Overlay shader、不用 OVROverlayCanvas、不改 Layer 設定。
+// 執行順序排在 InfoPanel 後面:黏在說明面板上時,讀到的是面板這一幀的位置,不會慢一幀晃動
+[DefaultExecutionOrder(100)]
 public class GuideSubtitle : MonoBehaviour
 {
     [Header("來源")]
@@ -80,6 +82,25 @@ public class GuideSubtitle : MonoBehaviour
     [Tooltip("頭和面板中心的位置差超過幾公尺就直接跳過去(例如重設視角)")]
     [Min(0.1f)] public float snapDistanceMeters = 0.6f;
 
+    [Header("說明面板(InfoPanel)出現時")]
+    [Tooltip("2026-12-22:打勾 = 說明面板顯示中時,字幕黏在面板上方或下方、和面板同方向同距離、一起移動縮放,兩塊不會疊在一起。面板收起後字幕回到眼前")]
+    public bool dockAboveInfoPanel = true;
+    public enum DockSide { Above, Below }
+    [Tooltip("Below = 黏在面板下方說明欄的下面(說明面板會把字幕的高度算進去,和「開始」按鈕、地面保持距離);Above = 黏在面板上緣的上面")]
+    public DockSide dockSide = DockSide.Below;
+    [Tooltip("黏住時字幕寬度 = 說明面板寬度 × 這個比例")]
+    [Range(0.4f, 1.5f)] public float dockWidthRatio = 0.9f;
+    [Tooltip("字幕和面板之間的空隙(面板那個距離的實際公尺)")]
+    [Min(0f)] public float dockGapMeters = 0.015f;
+
+    [Header("面板高度跟著文字")]
+    [Tooltip("2026-12-22:打勾 = 字幕底板的高度縮到剛好包住文字(上下留 Fit Padding),不再固定 900 單位高。框線和光條自動對齊新的上下緣")]
+    public bool fitHeightToText = true;
+    [Tooltip("文字上下各留多少(面板單位)")]
+    [Min(0f)] public float fitPadding = 60f;
+    [Tooltip("底板最矮多少(面板單位)")]
+    [Min(50f)] public float fitMinHeight = 180f;
+
     [Header("文字")]
     [Tooltip("台詞字型。留空時在編輯器會自動填 Assets/Fonts/NotoSansTC SDF.asset")]
     public TMP_FontAsset font;
@@ -137,6 +158,9 @@ public class GuideSubtitle : MonoBehaviour
     string lastMain;
     float currentDist;
     bool checkReplace;
+    RectTransform contentRect;
+    bool docked;
+    readonly Vector3[] corners = new Vector3[4];
 
     void Reset()
     {
@@ -169,6 +193,7 @@ public class GuideSubtitle : MonoBehaviour
 
     void OnDestroy()
     {
+        Undock();
         // 只銷毀自己產生的面板;場景裡指定的面板不動
         if (panelRoot != null && panelInstance == null) Destroy(panelRoot.gameObject);
     }
@@ -219,6 +244,7 @@ public class GuideSubtitle : MonoBehaviour
             if (c != null) content = c;
         }
 
+        contentRect = content as RectTransform;
         var bgImage = content.GetComponent<Image>();
         if (bgImage != null) { var c = bgImage.color; c.a = Mathf.Max(c.a, backgroundAlpha); bgImage.color = c; }
 
@@ -235,6 +261,8 @@ public class GuideSubtitle : MonoBehaviour
             }
             Debug.Log($"[Guide] 面板隱藏了 {hidden} 個原本的內容物件");
         }
+
+        ReanchorDecorations(content);   // 要在加文字、進度條之前
 
         var textGo = new GameObject("GuideText", typeof(RectTransform));
         textGo.layer = content.gameObject.layer;
@@ -299,6 +327,7 @@ public class GuideSubtitle : MonoBehaviour
         float p = runner.Progress;
         bool show = p >= 0f;
         if (progressRoot.gameObject.activeSelf != show) progressRoot.gameObject.SetActive(show);
+        if (show != fitProgress) { fitProgress = show; FitHeight(); }   // 進度條出現/收起:底板高度跟著變
         if (show) progressFill.anchorMax = new Vector2(Mathf.Clamp01(p), 1f);
     }
 
@@ -348,7 +377,124 @@ public class GuideSubtitle : MonoBehaviour
         string newText = sb.ToString();
         if (newText != text.text && !string.IsNullOrEmpty(main) && main != lastMain) { lastMain = main; checkReplace = true; }
         text.text = newText;
+        FitHeight();
         SetVisible(!Suppressed && runner.IsRunning && (!hideWhenEmpty || sb.Length > 0));
+    }
+
+    // ---------- 高度、寬度跟著文字 ----------
+
+    float fullHeight;          // 面板原本的高度(單位),也是縮高度的上限
+    float fullWidth;           // 面板原本的寬度(單位);面板實際公尺寬度以它為準,加寬時面板跟著變寬
+    bool fitProgress;          // 目前有沒有替進度條留位置
+    readonly List<RectTransform> textWidthBars = new List<RectTransform>();   // 上下兩條光條(「」形),寬度對齊文字
+
+    // 縮高度、加寬前,把固定在原本位置的子物件(光條)改成對齊上緣/中間/下緣、左右邊,尺寸變了還在框線上
+    void ReanchorDecorations(Transform content)
+    {
+        if (!fitHeightToText || panelRoot == null) return;
+        fullHeight = panelRoot.rect.height > 1f ? panelRoot.rect.height : 900f;
+        fullWidth = panelRoot.rect.width > 1f ? panelRoot.rect.width : 1600f;
+        textWidthBars.Clear();
+        for (int i = 0; i < content.childCount; i++)
+        {
+            if (!(content.GetChild(i) is RectTransform r) || !r.gameObject.activeSelf) continue;
+            var p = r.anchoredPosition;
+            Vector2 aMin = r.anchorMin, aMax = r.anchorMax;
+            float newY = aMin.y;
+            if (Mathf.Approximately(aMin.y, aMax.y))   // 上下拉伸的(框線、底圖)本來就會跟著
+            {
+                // 換算成「離下緣多少」,再看靠上、靠中間還是靠下
+                float yFromBottom = aMin.y * fullHeight + p.y;
+                float t = yFromBottom / fullHeight;
+                newY = t > 0.75f ? 1f : t < 0.25f ? 0f : 0.5f;
+                p.y = yFromBottom - newY * fullHeight;
+                aMin.y = aMax.y = newY;
+            }
+            if (Mathf.Approximately(aMin.x, aMax.x))   // 左右:靠邊的跟著邊,中間的留在中間
+            {
+                float xFromLeft = aMin.x * fullWidth + p.x;
+                float t = xFromLeft / fullWidth;
+                float newX = t > 0.8f ? 1f : t < 0.2f ? 0f : 0.5f;
+                p.x = xFromLeft - newX * fullWidth;
+                aMin.x = aMax.x = newX;
+                // 在上緣或下緣、水平置中的光條 = 文字上下的「」形光條
+                if (newX == 0.5f && newY != 0.5f && Mathf.Abs(p.x) < 30f && r.name.StartsWith("LightBar")) textWidthBars.Add(r);
+            }
+            r.anchorMin = aMin; r.anchorMax = aMax;
+            r.anchoredPosition = p;
+        }
+    }
+
+    [Header("換行(避免最後一行只剩兩三個字)")]
+    [Tooltip("2026-12-22:打勾 = 換行後某段最後一行少於 Min Last Line Chars 個字時,先把文字框(和面板)加寬到最多 Max Text Box Width;還是不行就改窄,讓每行字數平均")]
+    public bool avoidShortLastLine = true;
+    [Min(1)] public int minLastLineChars = 4;
+    [Tooltip("文字框最寬多少(面板單位,原本 Text Box Size.x)")]
+    public float maxTextBoxWidth = 1900f;
+    [Tooltip("上下「」光條比文字寬多少(面板單位,左右合計)")]
+    public float textBarExtra = 60f;
+    [Tooltip("上下「」光條最短多少(面板單位)")]
+    public float textBarMinWidth = 200f;
+
+    void FitHeight()
+    {
+        if (!fitHeightToText || text == null || panelRoot == null || fullHeight <= 0f) return;
+        var rt = text.rectTransform;
+        // 先用原本字級排版;放不下才讓自動縮字接手
+        text.enableAutoSizing = false;
+        text.fontSize = fontSize;
+        float w = avoidShortLastLine && !string.IsNullOrEmpty(text.text) ? ChooseWidth() : textBoxSize.x;
+        float need = text.GetPreferredValues(text.text, w, 0f).y;
+        text.enableAutoSizing = need > textBoxSize.y;
+        float textH = Mathf.Min(need, textBoxSize.y) + 8f;
+
+        float progH = fitProgress ? progressBarSize.y + 40f : 0f;
+        float h = Mathf.Clamp(textH + progH + fitPadding * 2f, fitMinHeight, fullHeight);
+        float panelW = Mathf.Max(fullWidth, w + (fullWidth - textBoxSize.x));
+        panelRoot.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, h);
+        panelRoot.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, panelW);
+
+        rt.sizeDelta = new Vector2(w, Mathf.Min(textH, h - progH));
+        rt.anchoredPosition = new Vector2(textBoxOffset.x, progH * 0.5f);
+        if (progressRoot != null)
+            progressRoot.anchoredPosition = new Vector2(progressBarOffset.x, -h * 0.5f + fitPadding + progressBarSize.y * 0.5f);
+
+        // 上下「」光條的寬度 = 文字實際寬度
+        text.ForceMeshUpdate(true);
+        float tw = string.IsNullOrEmpty(text.text) ? 0f : text.textBounds.size.x;
+        foreach (var bar in textWidthBars)
+            if (bar != null) bar.sizeDelta = new Vector2(Mathf.Clamp(tw + textBarExtra, textBarMinWidth, panelW - 80f), bar.sizeDelta.y);
+    }
+
+    // 找文字框寬度:先加寬,再改窄,第一個「沒有哪段最後一行太短」的寬度
+    float ChooseWidth()
+    {
+        float baseW = textBoxSize.x;
+        if (!HasShortLastLine(baseW)) return baseW;
+        for (float w = baseW + 40f; w <= Mathf.Max(baseW, maxTextBoxWidth) + 0.1f; w += 40f)
+            if (!HasShortLastLine(w)) return w;
+        for (float w = baseW - 40f; w >= baseW * 0.6f; w -= 40f)
+            if (!HasShortLastLine(w)) return w;
+        return baseW;
+    }
+
+    bool HasShortLastLine(float w)
+    {
+        text.rectTransform.sizeDelta = new Vector2(w, 4000f);
+        text.ForceMeshUpdate(true);
+        var ti = text.textInfo;
+        for (int i = 1; i < ti.lineCount; i++)
+        {
+            // 上一行是自己換行的(\n) → 這行是新段落的第一行,不算
+            var prev = ti.lineInfo[i - 1];
+            if (prev.lastCharacterIndex >= 0 && prev.lastCharacterIndex < ti.characterCount
+                && ti.characterInfo[prev.lastCharacterIndex].character == '\n') continue;
+            var li = ti.lineInfo[i];
+            bool paragraphEnd = i == ti.lineCount - 1
+                || (li.lastCharacterIndex >= 0 && li.lastCharacterIndex < ti.characterCount && ti.characterInfo[li.lastCharacterIndex].character == '\n');
+            if (paragraphEnd && li.visibleCharacterCount < minLastLineChars) return true;
+        }
+        return false;
     }
 
     static void AppendColored(StringBuilder sb, string s, Color c, float scale)
@@ -366,6 +512,7 @@ public class GuideSubtitle : MonoBehaviour
     {
         if (panelRoot == null) return;
         if (v && !visible) placed = false;   // 重新出現時直接放到頭前方
+        if (!v && docked) { docked = false; Undock(); }   // 字幕藏起來:說明面板不用再替它留位置
         visible = v;
         if (panelRoot.gameObject.activeSelf != v) panelRoot.gameObject.SetActive(v);
     }
@@ -396,8 +543,12 @@ public class GuideSubtitle : MonoBehaviour
         }
 
         // 面板的設計寬度(單位),1600 單位 → panelWidthMeters 公尺
-        float unitsWide = panelRoot.rect.width > 1f ? panelRoot.rect.width : 1600f;
+        // 以原本寬度換算公尺:文字加寬時面板跟著變寬,字的大小不變
+        float unitsWide = fullWidth > 1f ? fullWidth : panelRoot.rect.width > 1f ? panelRoot.rect.width : 1600f;
         panelRoot.localScale = Vector3.one * (panelWidthMeters / unitsWide);
+
+        if (dockAboveInfoPanel && TryDockAboveInfoPanel(h.position, unitsWide)) return;
+        if (docked) { docked = false; placed = false; currentDist = 0f; Undock(); }   // 面板收起:字幕回到眼前
 
         Vector3 headPos = GuideRigUtil.ToLocal(space, h.position);   // 實際公尺(TrackingSpace 本地)
         float headYaw = GuideRigUtil.LocalYaw(h, space);
@@ -453,4 +604,59 @@ public class GuideSubtitle : MonoBehaviour
         panelRoot.localPosition = anchorPos + rot * Vector3.forward * currentDist;
         panelRoot.localRotation = rot;   // Canvas 的正面朝 -Z,所以 +Z 朝外 = 面向玩家
     }
+
+    InfoPanel dockedTo;
+
+    void Undock()
+    {
+        if (dockedTo != null) dockedTo.SetExtraBelow(0f);
+        dockedTo = null;
+    }
+
+    // 說明面板顯示中:字幕黏在面板上方或下方,同方向、同距離、寬度跟面板成比例(面板跟頭轉、靠牆縮小時字幕一起)
+    bool TryDockAboveInfoPanel(Vector3 eye, float unitsWide)
+    {
+        var info = InfoPanel.NearestShown(eye);
+        if (info != dockedTo) Undock();
+        if (info == null || !info.TryGetTopEdge(out Vector3 top, out Quaternion rot, out float widthWorld)) return false;
+        var box = contentRect != null ? contentRect : panelRoot;
+
+        panelRoot.rotation = rot;
+        panelRoot.localScale = Vector3.one * (panelWidthMeters / unitsWide);
+        box.GetWorldCorners(corners);                 // 0 左下、1 左上、2 右上、3 右下
+        float curW = Vector3.Distance(corners[0], corners[3]);
+        if (curW < 1e-6f) return false;
+        // 量到的是加寬後的寬度,換回原本寬度再對齊(加寬的字幕比面板寬一些,字的大小不變)
+        float baseRatio = fullWidth > 1f && box.rect.width > 1f ? box.rect.width / fullWidth : 1f;
+        panelRoot.localScale *= widthWorld * dockWidthRatio / curW * baseRatio;
+
+        // 面板寬度 = info.widthMeters 實際公尺 → 世界單位比例,用來換算空隙
+        float metersToWorld = widthWorld / Mathf.Max(0.01f, info.widthMeters);
+        float gapWorld = dockGapMeters * metersToWorld;
+        box.GetWorldCorners(corners);
+        float heightWorld = Vector3.Distance(corners[0], corners[1]);
+        Vector3 up = rot * Vector3.up;
+        dockedTo = info;
+
+        if (dockSide == DockSide.Below)
+        {
+            // 先告訴面板下面多了多高,面板會往上抬(避開按鈕、地面),再讀抬完的下緣
+            info.SetExtraBelow((heightWorld + gapWorld) / metersToWorld);
+            if (!info.TryGetBottomEdge(out Vector3 bottom, out rot, out _)) return false;
+            panelRoot.rotation = rot;
+            box.GetWorldCorners(corners);
+            Vector3 topMid = (corners[1] + corners[2]) * 0.5f;
+            panelRoot.position += bottom - up * gapWorld - topMid;
+        }
+        else
+        {
+            info.SetExtraBelow(0f);
+            Vector3 bottomMid = (corners[0] + corners[3]) * 0.5f;
+            panelRoot.position += top + up * gapWorld - bottomMid;
+        }
+
+        if (!docked) { docked = true; Debug.Log($"[Guide] 字幕黏到說明面板 {info.name} {(dockSide == DockSide.Below ? "下方" : "上方")}"); }
+        return true;
+    }
+
 }

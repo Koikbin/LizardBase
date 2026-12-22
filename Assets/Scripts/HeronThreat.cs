@@ -269,7 +269,9 @@ public class HeronThreat : MonoBehaviour
     [Tooltip("吃痛時身體擺動的速度(次/秒)")]
     public float painBodySwayHz = 2.5f;
     [Tooltip("被舌頭打中紅黃標靶時,身體往旁邊彎折的角度(度,左右輪流)")]
-    public float hitFlinchDeg = 22f;
+    public float hitFlinchDeg = 35f;
+    [Tooltip("2026-12-22:彎折時頭和身體轉開的比例(1 = 跟彎折一樣多度)。從玩家正面看,轉開比滾動明顯")]
+    public float hitFlinchYawMul = 1f;
     [Tooltip("彎折後左右搖擺、慢慢停下來要多久(秒,真實時間;天敵慢動作時也照常彎)")]
     [Min(0.05f)] public float hitFlinchSeconds = 1.1f;
     [Tooltip("彎過去之後左右搖擺的速度(次/秒)")]
@@ -1903,7 +1905,7 @@ public class HeronThreat : MonoBehaviour
         float sway = PainShaking && painBodySwayDeg > 0f
             ? Mathf.Sin(HeronTime * painBodySwayHz * 2f * Mathf.PI) * painBodySwayDeg : 0f;
         float flinch = FlinchDeg();   // 被打中:往旁邊彎(滾)+ 一點扭(偏)
-        transform.rotation = Quaternion.Euler(0f, yaw + flinch * 0.5f, 0f)
+        transform.rotation = Quaternion.Euler(0f, yaw + flinch * hitFlinchYawMul, 0f)
                            * Quaternion.Euler(-tilt, 0f, sway - flinch)
                            * Quaternion.Euler(0f, modelYawOffsetDeg, 0f);
     }

@@ -1,4 +1,5 @@
 using TMPro;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -88,6 +89,12 @@ public class InfoPanel : MonoBehaviour
 
     [Tooltip("面板出現時不能移動(爬行),按「開始」才恢復。避免還沒看完就爬過去穿過面板")]
     public bool lockMovementWhileShown = true;
+    [Tooltip("關掉 = 純提示面板:沒有「開始」按鈕,不用按,時間到自動收起(autoHideSeconds)")]
+    public bool showStartButton = true;
+    [Tooltip("沒有按鈕時幾秒後自動收起(0 = 不自動收,要別的程式呼叫 Hide)")]
+    [Min(0f)] public float autoHideSeconds = 0f;
+    [Tooltip("面板下緣碰到地面就往上抬。玩家掛在牆上時,往下找地面會打到牆頂/窗台,面板被抬到很高,這時要關掉")]
+    public bool liftAboveGround = true;
 
     [Header("玩家(留空 = 自動找 OVRCameraRig)")]
     public OVRCameraRig rig;
@@ -104,8 +111,63 @@ public class InfoPanel : MonoBehaviour
     [Tooltip("勾選 = 面板永遠畫在場景最上面,不會被地面、石頭擋住(2026-12-22:玩家趴在坡上時面板下半部被地面吃掉)")]
     public bool drawOnTop = true;
 
+    // 2026-12-22:AI 引導字幕(GuideSubtitle)要黏在說明面板上方,避免兩塊重疊
+    static readonly List<InfoPanel> all = new List<InfoPanel>();
+
+    // 目前顯示中、離眼睛最近的說明面板;沒有就回傳 null
+    public static InfoPanel NearestShown(Vector3 eye)
+    {
+        InfoPanel best = null;
+        float bestD = float.MaxValue;
+        foreach (var p in all)
+        {
+            if (p == null || !p.IsShown || !p.isActiveAndEnabled || p.canvasRect == null || !p.canvasRect.gameObject.activeInHierarchy) continue;
+            float d = (p.transform.position - eye).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = p; }
+        }
+        return best;
+    }
+
+    // 面板上緣中點、面板朝向、面板實際寬度(世界單位),給字幕對齊用
+    public bool TryGetTopEdge(out Vector3 topMid, out Quaternion rotation, out float widthWorld)
+    {
+        topMid = Vector3.zero; rotation = Quaternion.identity; widthWorld = 0f;
+        if (canvasRect == null) return false;
+        var c = new Vector3[4];
+        canvasRect.GetWorldCorners(c);     // 0 左下、1 左上、2 右上、3 右下
+        topMid = (c[1] + c[2]) * 0.5f;
+        widthWorld = Vector3.Distance(c[1], c[2]);
+        rotation = canvasRect.rotation;
+        return widthWorld > 1e-6f;
+    }
+
+    // 說明欄下緣中點(畫布下緣再往下 Below Panel Units),給字幕黏在下方用
+    public bool TryGetBottomEdge(out Vector3 bottomMid, out Quaternion rotation, out float widthWorld)
+    {
+        bottomMid = Vector3.zero; rotation = Quaternion.identity; widthWorld = 0f;
+        if (canvasRect == null) return false;
+        var c = new Vector3[4];
+        canvasRect.GetWorldCorners(c);
+        widthWorld = Vector3.Distance(c[1], c[2]);
+        if (widthWorld < 1e-6f) return false;
+        float unitToWorld = widthWorld / Mathf.Max(1f, canvasRect.rect.width);
+        rotation = canvasRect.rotation;
+        bottomMid = (c[0] + c[3]) * 0.5f - (rotation * Vector3.up) * (belowPanelUnits * unitToWorld);
+        return true;
+    }
+
+    // 字幕黏在下方時多佔的高度(這塊面板那個距離的實際公尺)。算進「不要埋進地裡」「在按鈕上方」,面板會往上抬
+    float extraBelowMeters;
+    public void SetExtraBelow(float meters)
+    {
+        if (Mathf.Abs(meters - extraBelowMeters) < 0.003f) return;
+        extraBelowMeters = meters;
+        if (IsShown && head != null) Place(false);   // 重算高度,按鈕不動
+    }
+
     void Awake()
     {
+        if (!all.Contains(this)) all.Add(this);
         var canvas = GetComponentInChildren<Canvas>(true);
         if (canvas != null) canvasRect = canvas.GetComponent<RectTransform>();
         if (drawOnTop && canvas != null) MakeDrawOnTop(canvas.gameObject);
@@ -143,6 +205,7 @@ public class InfoPanel : MonoBehaviour
     void OnEnable() => GuideEvents.Raised += OnGuideEvent;
     void OnDestroy()
     {
+        all.Remove(this);
         if (button != null) Destroy(button.gameObject);
     }
 
@@ -211,13 +274,19 @@ public class InfoPanel : MonoBehaviour
         currentYaw = targetYaw = HeadYaw();
         yawVelocity = 0f;
         following = false;
-        EnsureButton();
+        if (showStartButton) EnsureButton();
+        else if (button != null) button.gameObject.SetActive(false);
         Place(true);
 
         SetContentVisible(true);
-        button.gameObject.SetActive(false);
         CancelInvoke(nameof(EnableButton));
-        Invoke(nameof(EnableButton), buttonDelaySeconds);
+        CancelInvoke(nameof(Hide));
+        if (showStartButton)
+        {
+            button.gameObject.SetActive(false);
+            Invoke(nameof(EnableButton), buttonDelaySeconds);
+        }
+        else if (autoHideSeconds > 0f) Invoke(nameof(Hide), autoHideSeconds);
         IsShown = true;
         SetMovementLock(true);
         CancelInvoke(nameof(SpeakBody));
@@ -238,7 +307,7 @@ public class InfoPanel : MonoBehaviour
         var e = guide.bank.Find(SpokenText);
         if (e == null || e.clip == null) { Debug.Log($"[InfoPanel] {name} 說明沒有語音", this); return; }
         // AI 引導正在說話(例如「小心，天敵追出來了！」):等它講完再念,最多等 Voice Wait Max Seconds
-        if (guide.IsSpeaking && Time.time - shownAt < voiceWaitMaxSeconds) { Invoke(nameof(SpeakBody), 0.2f); return; }
+        if (VoiceGuide.AnyVoicePlaying(voiceSource) && Time.time - shownAt < voiceWaitMaxSeconds) { Invoke(nameof(SpeakBody), 0.2f); return; }
         if (voiceSource == null)
         {
             voiceSource = gameObject.AddComponent<AudioSource>();
@@ -248,6 +317,7 @@ public class InfoPanel : MonoBehaviour
             voiceSource.dopplerLevel = 0f;
         }
         if (guide.IsSpeaking) guide.Stop("說明面板開始念");   // 等太久了:不要兩段語音疊在一起
+        VoiceGuide.Claim(voiceSource, "說明面板 " + name);   // 一次只有一個語音:停掉其他正在播的
         voiceSource.Stop();
         voiceSource.clip = e.clip;
         voiceSource.volume = voiceVolume;
@@ -297,7 +367,7 @@ public class InfoPanel : MonoBehaviour
 
     bool ButtonLeftBehind()
     {
-        if (button == null || head == null) return false;
+        if (!showStartButton || button == null || head == null) return false;
         float s = PlayerScale();
         Vector3 d = head.position - buttonHeadPos; d.y = 0f;
         if (d.magnitude > buttonRecenterMeters * s) return true;
@@ -334,14 +404,17 @@ public class InfoPanel : MonoBehaviour
             canvasRect.localScale = Vector3.one * k;
 
             // 下緣(含下方說明欄)不要埋進地裡:玩家趴在地上、前面是上坡時往上抬
-            below = (canvasRect.rect.height * 0.5f + belowPanelUnits) * k * s * f;
+            below = (canvasRect.rect.height * 0.5f + belowPanelUnits) * k * s * f + extraBelowMeters * s * f;
             Vector3 bottom = transform.position - transform.up * below;
-            Vector3 lifted = GuideRigUtil.KeepAboveGround(bottom, head.position.y, 0.02f * s, widthMeters * 0.4f * s * f);
-            transform.position += Vector3.up * (lifted.y - bottom.y);
+            if (liftAboveGround)
+            {
+                Vector3 lifted = GuideRigUtil.KeepAboveGround(bottom, head.position.y, 0.02f * s, widthMeters * 0.4f * s * f);
+                transform.position += Vector3.up * (lifted.y - bottom.y);
+            }
         }
 
-        if (placeButton && button != null) PlaceButton(fwd, clear, s);
-        if (button != null && canvasRect != null) KeepPanelAboveButton(below, s);
+        if (showStartButton && placeButton && button != null) PlaceButton(fwd, clear, s);
+        if (showStartButton && button != null && canvasRect != null) KeepPanelAboveButton(below, s);
     }
 
     [Tooltip("從眼睛看過去,按鈕上緣和面板下緣(含說明欄)之間至少留多少(按鈕那個距離的實際公尺)。按鈕被抬離地面時面板跟著往上抬,不會疊在一起")]
@@ -388,6 +461,7 @@ public class InfoPanel : MonoBehaviour
     public void Hide()
     {
         CancelInvoke(nameof(EnableButton));
+        CancelInvoke(nameof(Hide));
         SetContentVisible(false);
         if (button != null) button.gameObject.SetActive(false);
         StopVoice();

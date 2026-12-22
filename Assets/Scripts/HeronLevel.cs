@@ -224,9 +224,11 @@ public class HeronLevel : MonoBehaviour
     [TextArea(1, 3)] public string postLabInflateChargeLine = "天敵衝過來了！先膨脹擋住他！";
     [TextArea(1, 3)] public string postLabInflateCounterLine = "擋下了！快用舌頭反擊！";
     [TextArea(1, 2)] public string postLabInflateStunLine = "我們被天敵啄中了！快膨脹保護自己！";
-    [Tooltip("最後一次遭遇開始時先顯示這塊說明面板(圖片動畫 + 文字),按「開始」天敵才衝過來。留空 = 自動找名稱是「面板_USB_膨脹」的面板;找不到就不顯示")]
+    [Tooltip("最後一次遭遇:天敵衝過來的那一瞬間顯示這塊說明面板(圖片動畫 + 文字),不用按開始、不鎖移動,膨脹擋下或幾秒後自動收起。留空 = 自動找名稱是「面板_USB_膨脹」的面板;找不到就不顯示")]
     public InfoPanel postLabInflatePanel;
     public string postLabInflatePanelName = "面板_USB_膨脹";
+    [Tooltip("面板最多顯示幾秒(膨脹擋下會更早收)")]
+    [Min(1f)] public float postLabInflatePanelSeconds = 8f;
     [Tooltip("勾選 = 天敵被打跑時天敵關自己也顯示 Post Lab Done Line。任務選單(MissionHub)同時會說「完成任務」,兩個字幕框會疊在一起,所以預設不勾")]
     public bool sayPostLabDoneLine = false;
 
@@ -695,8 +697,6 @@ public class HeronLevel : MonoBehaviour
                 break;
 
             case Phase.ABuffer:
-                // 最後一次遭遇的說明面板還開著:天敵在原地等,按「開始」才衝過來
-                if (postLab && postLabInflatePanel != null && postLabInflatePanel.IsShown) { phaseEndTime = Time.time + 0.6f; break; }
                 if (Time.time >= phaseEndTime)
                 {
                     if (PostLabInflate && postLabSkipShoot)
@@ -704,6 +704,7 @@ public class HeronLevel : MonoBehaviour
                         Log("出實驗室後:跳過噴射,天敵直接衝過來(先膨脹再舌頭)");
                         EnterB();
                         Say(postLabInflateChargeLine);
+                        ShowPostLabInflatePanel();
                     }
                     else EnterA();
                 }
@@ -721,6 +722,7 @@ public class HeronLevel : MonoBehaviour
                     Log($"天敵逼近到 {FlatDistance():F2}(≤ {tooCloseDistance:F2}),標靶 {Hits}/{HitsToFill} 沒填滿,直接進膨脹防禦");
                     EnterB();
                     Say(PostLabInflate ? postLabInflateChargeLine : postLab ? postLabChargeLine : tooCloseLine);
+                    if (PostLabInflate) ShowPostLabInflatePanel();
                     break;
                 }
                 if (Time.time >= phaseEndTime)
@@ -836,6 +838,7 @@ public class HeronLevel : MonoBehaviour
 
     void BeginLevel()
     {
+        inflatePanelShownOnce = false;
         Log("觸發,天敵關開始");
         heron.idleWander = false;
         GuideEvents.Raise("heron_level_start");
@@ -1131,6 +1134,8 @@ public class HeronLevel : MonoBehaviour
         heron.painSecondsAfterBite = painSeconds;
         if (heron.CurrentState != HeronThreat.State.Approach && heron.CurrentState != HeronThreat.State.Attack) heron.BeginApproach();
         SetExpansionBlocked(true);
+        // 2026-12-22:第一次要膨脹防禦(這一關第一次進 B 段)就給玩家看膨脹說明面板,不是等到最後一次
+        if (!postLab && showInflatePanelFirstTime && !inflatePanelShownOnce) ShowInflatePanel("第一次膨脹防禦");
         Log($"B 段開始:天敵從 {heron.transform.position:F2} 用追人速度追過來(距離 {FlatDistance():F2} m,逃開要 > {EscapeDistance:F2} m)");
     }
 
@@ -1184,6 +1189,7 @@ public class HeronLevel : MonoBehaviour
         SetExpansionBlocked(true);
         bool perfect = timingThisBite && reachedAt >= 0f && Time.time - reachedAt <= perfectWindowSeconds;
         lastBlockPerfect = perfect;
+        HidePostLabInflatePanel();   // 膨脹擋下了:說明面板收起來(第一次和最後一次都是)
         if (perfect) PerfectSerial++;
         string timing = timingThisBite
             ? (reachedAt >= 0f ? $",撲出去前 {Time.time - reachedAt:F2} 秒膨脹到擋得住{(perfect ? $"(≤ {perfectWindowSeconds:F2},完美)" : "")}" : ",時機不明")
@@ -1193,6 +1199,7 @@ public class HeronLevel : MonoBehaviour
             counterPending = true;
             counterResult = 0;
             Say(postLabInflateCounterLine, postLabCounterLineSeconds);
+            HidePostLabInflatePanel();
             Log("出實驗室後:膨脹擋下,天敵撲到最前面就定住,用舌頭打紅黃標靶反擊");
         }
         else if (counterEnabled && counterBeforeLab && counterTargets != null)
@@ -1558,18 +1565,40 @@ public class HeronLevel : MonoBehaviour
         heron.painAfterRecoilArrived = false;
         EnterBuffer();
         Say(postLabStartLine);
-        if (PostLabInflate)
-        {
-            if (postLabInflatePanel == null && !string.IsNullOrWhiteSpace(postLabInflatePanelName))
-                foreach (var p in FindObjectsByType<InfoPanel>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                    if (p.name == postLabInflatePanelName.Trim()) { postLabInflatePanel = p; break; }
-            if (postLabInflatePanel != null)
-            {
-                if (!postLabInflatePanel.gameObject.activeInHierarchy) postLabInflatePanel.gameObject.SetActive(true);
-                postLabInflatePanel.Show();
-                Log($"出實驗室後:顯示說明面板「{postLabInflatePanel.name}」,按開始天敵才衝過來");
-            }
-        }
+    }
+
+    // 天敵衝過來的那一瞬間才給玩家看膨脹說明:不用按開始、不鎖移動、不念(字幕已經在喊「先膨脹」)、不往上抬(玩家常掛在窗台/牆上)
+    [Tooltip("勾選 = 這一關第一次膨脹防禦時(天敵第一次衝過來)也顯示膨脹說明面板")]
+    public bool showInflatePanelFirstTime = true;
+    bool inflatePanelShownOnce;
+
+    void ShowPostLabInflatePanel()
+    {
+        if (!PostLabInflate) return;
+        ShowInflatePanel("出實驗室後");
+    }
+
+    void ShowInflatePanel(string why)
+    {
+        if (postLabInflatePanel == null && !string.IsNullOrWhiteSpace(postLabInflatePanelName))
+            foreach (var p in FindObjectsByType<InfoPanel>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (p.name == postLabInflatePanelName.Trim()) { postLabInflatePanel = p; break; }
+        if (postLabInflatePanel == null) return;
+        var panel = postLabInflatePanel;
+        if (!panel.gameObject.activeInHierarchy) panel.gameObject.SetActive(true);
+        panel.showStartButton = false;
+        panel.lockMovementWhileShown = false;
+        panel.speakBody = false;
+        panel.liftAboveGround = false;
+        panel.autoHideSeconds = postLabInflatePanelSeconds;
+        panel.Show();
+        inflatePanelShownOnce = true;
+        Log($"{why}:天敵衝過來,顯示說明面板「{panel.name}」(沒有按鈕,{postLabInflatePanelSeconds:F0} 秒或擋下後收起)");
+    }
+
+    void HidePostLabInflatePanel()
+    {
+        if (postLabInflatePanel != null && postLabInflatePanel.IsShown) postLabInflatePanel.Hide();
     }
 
     void PostLabDefended(string why)

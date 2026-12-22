@@ -22,6 +22,10 @@ public class GroundCalibrationButton : MonoBehaviour
     public string calibratedEvent = "ground_calibrated";
     [Tooltip("引導台詞出現後幾秒才顯示")]
     [Min(0f)] public float appearDelay = 1f;
+    [Tooltip("2026-12-22:等語音(台詞、操作說明)都講完、安靜這麼多秒才顯示,避免還在聽台詞時伸手誤觸。出現後就不再收起來。0 = 不等語音")]
+    [Min(0f)] public float waitVoiceQuietSeconds = 0.6f;
+    [Tooltip("等語音最多等幾秒(語音卡住時還是會出現)")]
+    [Min(0f)] public float waitVoiceMaxSeconds = 25f;
 
     [Header("按鈕")]
     public string label = "校準地面";
@@ -38,6 +42,8 @@ public class GroundCalibrationButton : MonoBehaviour
     GuidePokeButton button;
     float stepSeenAt = -1f;
     int lastStep = -2;
+    float quietSince = -1f;
+    bool shownThisStep;
 
     void OnEnable() { GuideEvents.Raised += OnEvent; }
     void OnDisable() { GuideEvents.Raised -= OnEvent; }
@@ -76,8 +82,18 @@ public class GroundCalibrationButton : MonoBehaviour
         if (runner == null || !runner.IsRunning || runner.IsShowingCompleteLine) return false;
         var step = runner.CurrentStep;
         if (step == null || !step.IsCompleteEvent(calibratedEvent)) { lastStep = -2; return false; }
-        if (runner.StepIndex != lastStep) { lastStep = runner.StepIndex; stepSeenAt = Time.time; }
-        return Time.time >= stepSeenAt + appearDelay;
+        if (runner.StepIndex != lastStep) { lastStep = runner.StepIndex; stepSeenAt = Time.time; quietSince = -1f; shownThisStep = false; }
+        if (shownThisStep) return true;
+        if (Time.time < stepSeenAt + appearDelay) return false;
+        if (waitVoiceQuietSeconds > 0f && Time.time < stepSeenAt + waitVoiceMaxSeconds)
+        {
+            // 主台詞講完到操作說明開始之間只差一幀,所以要連續安靜一小段時間才算講完
+            if (VoiceGuide.AnyVoicePlaying()) { quietSince = -1f; return false; }
+            if (quietSince < 0f) quietSince = Time.time;
+            if (Time.time < quietSince + waitVoiceQuietSeconds) return false;
+        }
+        shownThisStep = true;
+        return true;
     }
 
     void OnEvent(string e)

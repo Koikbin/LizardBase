@@ -80,7 +80,8 @@ public class HandSurfaceStop : MonoBehaviour
         }
 
         if (!started) { shownPos = target; velocity = Vector3.zero; started = true; }
-        shownPos = smoothTime > 0f ? Vector3.SmoothDamp(shownPos, target, ref velocity, smoothTime) : target;
+        // 用真實時間:選單打開時遊戲暫停(Time.timeScale = 0),用遊戲時間的話手會停在原地,跟真實的手對不上(2026-12-22)
+        shownPos = smoothTime > 0f ? Vector3.SmoothDamp(shownPos, target, ref velocity, smoothTime, Mathf.Infinity, Time.unscaledDeltaTime) : target;
         transform.position = shownPos;
         if (hasOverride) transform.rotation = overrideRot;
         else if (anchor != null) transform.rotation = anchor.rotation * restLocalRot;

@@ -30,6 +30,52 @@ public class HeronSfx : MonoBehaviour
     public AudioClip painClip;
     [Tooltip("舌頭打中紅黃小標靶的打擊聲(功夫片那種「咻—啪!」)。留空 = 用程式產生的")]
     public AudioClip counterPunchClip;
+    [Tooltip("2026-12-22:打擊聲有好幾個時每次隨機挑一個。留空 = 自動載入 Resources/KungFuPunch 裡的音檔(freesound nextmaking,見 Assets/Audio/SFX/CREDITS.txt);那裡也沒有才用上面那一個")]
+    public AudioClip[] counterPunchClips = new AudioClip[0];
+    int lastPunchIndex = -1;
+    bool punchTrimmed;
+    [Tooltip("打擊音檔從最大聲那一刻往前保留幾秒(真實)。音檔前面的「咻」會被切掉,舌頭碰到標靶那一瞬間就是「啪」的高點")]
+    [Min(0f)] public float punchLeadSeconds = 0.015f;
+
+    // 切掉音檔開頭到最大聲前 lead 秒:播放時一開始就是打擊的高點
+    static AudioClip TrimToPeak(AudioClip src, float lead)
+    {
+        if (src.loadType != AudioClipLoadType.DecompressOnLoad || src.loadState != AudioDataLoadState.Loaded) src.LoadAudioData();
+        int ch = src.channels, frames = src.samples;
+        var data = new float[frames * ch];
+        if (!src.GetData(data, 0)) { Debug.LogWarning($"[HeronSfx] 讀不到 {src.name} 的聲音資料,不裁切"); return src; }
+        int peak = 0; float best = 0f;
+        for (int i = 0; i < frames; i++)
+            for (int c = 0; c < ch; c++) { float a = Mathf.Abs(data[i * ch + c]); if (a > best) { best = a; peak = i; } }
+        int start = Mathf.Max(0, peak - Mathf.RoundToInt(lead * src.frequency));
+        if (start <= 0) return src;
+        int n = frames - start;
+        var cut = new float[n * ch];
+        System.Array.Copy(data, start * ch, cut, 0, n * ch);
+        // 開頭 2 ms 淡入,避免喀一聲
+        int fade = Mathf.Min(n, Mathf.RoundToInt(0.002f * src.frequency));
+        for (int i = 0; i < fade; i++) for (int c = 0; c < ch; c++) cut[i * ch + c] *= i / (float)fade;
+        var clip = AudioClip.Create(src.name + "(從高點開始)", n, ch, src.frequency, false);
+        clip.SetData(cut, 0);
+        Debug.Log($"[HeronSfx] {src.name}:最大聲在 {peak / (float)src.frequency:F3} 秒,切掉前面 {start / (float)src.frequency:F3} 秒");
+        return clip;
+    }
+
+    AudioClip NextPunchClip()
+    {
+        if (counterPunchClips == null || counterPunchClips.Length == 0)
+            counterPunchClips = Resources.LoadAll<AudioClip>("KungFuPunch");
+        if (!punchTrimmed && counterPunchClips != null)
+        {
+            punchTrimmed = true;
+            for (int k = 0; k < counterPunchClips.Length; k++)
+                if (counterPunchClips[k] != null) counterPunchClips[k] = TrimToPeak(counterPunchClips[k], punchLeadSeconds);
+        }
+        if (counterPunchClips == null || counterPunchClips.Length == 0) return counterPunchClip;
+        int i = Random.Range(0, counterPunchClips.Length);
+        lastPunchIndex = i;
+        return counterPunchClips[i] != null ? counterPunchClips[i] : counterPunchClip;
+    }
 
     [Header("音量")]
     [Range(0f, 1f)] public float volume = 0.7f;
@@ -122,7 +168,7 @@ public class HeronSfx : MonoBehaviour
         int ch = ct != null ? ct.HitSerial : 0;
         if (ch > lastCounterHits)
         {
-            Play(counterPunchClip, counterPunchVolume);
+            Play(NextPunchClip(), counterPunchVolume);
             if (ct != null && ct.HitCount >= ct.Total) Play(targetFullClip, volume * 0.6f);   // 最後一個:打擊聲 + 小聲的完成音
         }
         lastCounterHits = ch;
@@ -249,49 +295,62 @@ public class HeronSfx : MonoBehaviour
         return Make(name, d);
     }
 
-    // 功夫片打擊聲:先一聲短「咻」(風聲往上掃),接著「啪!」(很亮的爆裂雜音)疊低沉的「咚」,後面帶一點回音
+    // 港片(70 年代功夫片)打擊聲,2026-12-22 重寫:
+    //   咻 = 衣袖甩過的風聲(帶通雜音,中心頻率從高往下掃)
+    //   啪 = 很厚的中頻「啪/砰」(帶通雜音 650→330 Hz,像拳頭打在皮衣上)+ 一點高頻爆裂 + 低沉的咚
+    //   整個推到失真(老電影錄音很「爆」),再加短短的棚內殘響
     static AudioClip KungFuPunch(string name)
     {
-        float whoosh = 0.09f, seconds = 0.55f;
+        float whoosh = 0.14f, seconds = 0.6f;
         int n = (int)(seconds * Rate), w = (int)(whoosh * Rate);
         var d = new float[n];
-        var rnd = new System.Random(23);
-        // 咻:雜音過簡單的一階濾波,截止頻率往上掃、音量漸強
-        float lp = 0f, prev = 0f;
+        var rnd = new System.Random(41);
+        // 咻
+        float lo = 0f, bd = 0f;
         for (int i = 0; i < w; i++)
         {
             float u = i / (float)w;
-            float a = Mathf.Lerp(0.05f, 0.6f, u * u);
+            float fc = Mathf.Lerp(2600f, 700f, u);
+            float f = 2f * Mathf.Sin(Mathf.PI * fc / Rate);
             float x = (float)(rnd.NextDouble() * 2 - 1);
-            lp += a * (x - lp);
-            float hp = lp - prev; prev = lp;   // 去掉低頻,聽起來比較像風
-            d[i] += 0.5f * u * u * (lp * 0.5f + hp * 1.5f);
+            lo += f * bd; float hi = x - lo - 0.5f * bd; bd += f * hi;
+            float env = Mathf.Sin(u * Mathf.PI) * Mathf.Lerp(0.3f, 1f, u);
+            d[i] += 0.55f * bd * env;
         }
-        // 啪 + 咚
-        float phase = 0f, crackLp = 0f;
+        // 啪 + 爆裂 + 咚
+        float lo1 = 0f, bd1 = 0f, lo2 = 0f, bd2 = 0f, phase = 0f;
         for (int i = w; i < n; i++)
         {
             float t = (i - w) / (float)Rate;
             float x = (float)(rnd.NextDouble() * 2 - 1);
-            crackLp += 0.55f * (x - crackLp);
-            float crack = (x * 0.6f + crackLp * 0.8f) * Mathf.Exp(-t * 45f);
-            float f = Mathf.Lerp(190f, 55f, Mathf.Min(1f, t / 0.18f));
-            phase += f / Rate;
-            float body = Mathf.Sin(phase * Mathf.PI * 2f) * Mathf.Exp(-t * 14f);
-            float slap = Mathf.Sin(t * 1150f * Mathf.PI * 2f) * Mathf.Exp(-t * 70f);
-            d[i] += 1.1f * crack + 0.9f * body + 0.35f * slap;
+            // 厚的中頻啪
+            float fc1 = Mathf.Lerp(650f, 330f, Mathf.Min(1f, t / 0.12f));
+            float f1 = 2f * Mathf.Sin(Mathf.PI * fc1 / Rate);
+            lo1 += f1 * bd1; float hi1 = x - lo1 - 0.35f * bd1; bd1 += f1 * hi1;
+            float pak = bd1 * Mathf.Exp(-t * 16f) * Mathf.Min(1f, t / 0.0015f);
+            // 高頻爆裂(很短)
+            float f2 = 2f * Mathf.Sin(Mathf.PI * 2200f / Rate);
+            lo2 += f2 * bd2; float hi2 = x - lo2 - 0.8f * bd2; bd2 += f2 * hi2;
+            float crack = bd2 * Mathf.Exp(-t * 70f);
+            // 低沉的咚
+            float fq = Mathf.Lerp(120f, 58f, Mathf.Min(1f, t / 0.15f));
+            phase += fq / Rate;
+            float thump = Mathf.Sin(phase * Mathf.PI * 2f) * Mathf.Exp(-t * 11f);
+            d[i] += 1.6f * pak + 0.6f * crack + 0.9f * thump;
         }
-        // 回音:兩次延遲疊回去(老電影棚內的感覺)
-        int e1 = (int)(0.075f * Rate), e2 = (int)(0.16f * Rate);
-        for (int i = n - 1; i >= 0; i--)
+        // 推到失真
+        for (int i = 0; i < n; i++) d[i] = (float)System.Math.Tanh(d[i] * 3.5f);
+        // 短殘響:四條不同長度的回授延遲
+        int[] taps = { (int)(0.023f * Rate), (int)(0.037f * Rate), (int)(0.053f * Rate), (int)(0.071f * Rate) };
+        var wet = new float[n];
+        foreach (int tap in taps)
         {
-            if (i - e1 >= 0) d[i] += 0.28f * d[i - e1];
-            if (i - e2 >= 0) d[i] += 0.14f * d[i - e2];
+            var buf = new float[n];
+            for (int i = 0; i < n; i++) { float y = d[i] + (i - tap >= 0 ? 0.42f * buf[i - tap] : 0f); buf[i] = y; wet[i] += y * 0.12f; }
         }
-        // 壓縮推大聲、拉到接近滿格,最後 50 ms 淡出
         float peak = 0f;
-        for (int i = 0; i < n; i++) { d[i] = (float)System.Math.Tanh(d[i] * 2.2f); peak = Mathf.Max(peak, Mathf.Abs(d[i])); }
-        int fade = (int)(0.05f * Rate);
+        for (int i = 0; i < n; i++) { d[i] = d[i] + wet[i]; peak = Mathf.Max(peak, Mathf.Abs(d[i])); }
+        int fade = (int)(0.08f * Rate);
         for (int i = 0; i < n; i++)
         {
             float g = peak > 1e-4f ? 0.95f / peak : 1f;

@@ -86,6 +86,10 @@ public class MissionHub : MonoBehaviour
         public bool portalNearPlayer;
         [Tooltip("搬到玩家旁邊時離玩家多遠(實際公尺,自動乘 rig 縮放)")]
         public float portalNearMeters = 1.5f;
+        [Tooltip("2026-12-22:完成時先說這句(例如「你成功擊退天敵！」),等 Portal Delay Seconds 秒後傳送門才出現、再說完成台詞。留空 = 跟以前一樣馬上出現")]
+        [TextArea(1, 2)] public string beforeCompleteLine = "";
+        [Tooltip("先說 Before Complete Line 之後,隔幾秒傳送門才出現")]
+        [Min(0f)] public float portalDelaySeconds = 0f;
     }
 
     [Header("關卡")]
@@ -575,12 +579,29 @@ public class MissionHub : MonoBehaviour
         Completed.Add(l.id);
         lastProgress = null;
         if (runner != null) runner.SetExtraInstruction(string.Empty);
+        Log($"完成「{l.displayName}」(已完成 {Completed.Count}/{levels.Count})");
+        GuideEvents.Raise("mission_done_" + l.id);
+        if (!string.IsNullOrWhiteSpace(l.beforeCompleteLine))
+        {
+            PlayLine(l.beforeCompleteLine);
+            StartCoroutine(ShowPortalLater(l, l.portalDelaySeconds));
+        }
+        else ShowCompletePortal(l);
+    }
+
+    IEnumerator ShowPortalLater(Level l, float seconds)
+    {
+        if (seconds > 0f) yield return new WaitForSeconds(seconds);
+        if (active != l || !activeDone) yield break;   // 這段時間已經換關或重來
+        ShowCompletePortal(l);
+    }
+
+    void ShowCompletePortal(Level l)
+    {
         if (l.portal != null && l.portalNearPlayer) PlacePortalNearPlayer(l);
         if (l.portal != null) l.portal.SetActive(true);
         PlayLine(CompleteLineOf(l));
         if (portalArrows != null) portalArrows.target = l.portal != null ? l.portal.transform : null;
-        Log($"完成「{l.displayName}」(已完成 {Completed.Count}/{levels.Count})");
-        GuideEvents.Raise("mission_done_" + l.id);
     }
 
     // 傳送門搬到玩家旁邊:從眼睛方向開始,依序試 0、±45、±90、±135、180 度;
@@ -596,6 +617,12 @@ public class MissionHub : MonoBehaviour
         float[] tries = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
         Vector3 spot = player.position + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * dist;
         bool found = false;
+        float fullDist = dist;
+        // 遠的地方(例如 4.5 公尺)常被擋住或不平:先試原本距離,不行再試 2/3、1/3
+        foreach (float mul in new[] { 1f, 0.66f, 0.33f })
+        {
+        if (found) break;
+        dist = fullDist * mul;
         foreach (float a in tries)
         {
             Vector3 dir = Quaternion.Euler(0f, yaw + a, 0f) * Vector3.forward;
@@ -606,6 +633,7 @@ public class MissionHub : MonoBehaviour
             spot = hit.point;
             found = true;
             break;
+        }
         }
         Vector3 toPlayer = player.position - spot; toPlayer.y = 0f;
         l.portal.transform.SetPositionAndRotation(spot,

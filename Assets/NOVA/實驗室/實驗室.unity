@@ -3701,6 +3701,7 @@ GameObject:
   - component: {fileID: 569467271}
   - component: {fileID: 569467272}
   - component: {fileID: 569467273}
+  - component: {fileID: 569467274}
   m_Layer: 2
   m_Name: LizardBody
   m_TagString: Untagged
@@ -3741,6 +3742,13 @@ MonoBehaviour:
   groundOffset: 0
   yawDeadZone: 60
   turnSharpness: 6
+  followTorso: 1
+  locomotion: {fileID: 0}
+  handsWeight: 0.7
+  torsoDeadZone: 8
+  torsoTurnSharpness: 5
+  torsoSmoothTime: 0.35
+  minHandsApart: 0.15
   hideBones: []
 --- !u!114 &569467273
 MonoBehaviour:
@@ -3792,8 +3800,53 @@ MonoBehaviour:
   symmetrizeShoulders: 1
   locomotion: {fileID: 1823779645}
   plantMaxReach: 0.97
+  stepInsteadOfSlide: 1
+  frontStepSeconds: 0.2
+  frontStepHeight: 0.25
+  leftForearmAttachments:
+  - {fileID: 5385744255680622748}
+  - {fileID: 2353959368937976320}
   elbowDirection: {x: 1, y: 0.3, z: -0.5}
   maxBendPlaneTurnSpeed: 540
+--- !u!114 &569467274
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 569467270}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1412422045548d749a5355fa911daea8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LizardHindLegs
+  leftUpper: {fileID: 4699413160008407966}
+  leftLower: {fileID: 477286061536724657}
+  rightUpper: {fileID: 3259732813658976344}
+  rightLower: {fileID: 9087469492805663777}
+  skin: {fileID: 2065918860872890967}
+  symmetrizeHips: 1
+  locomotion: {fileID: 1823779645}
+  homeOutward: 0.22
+  homeForward: 0.05
+  footLift: 0
+  maxReachFraction: 0.92
+  pairedStepDistance: 0
+  fallbackAfterSeconds: 2
+  stepDistance: 0.2
+  stepSeconds: 0.22
+  stepHeight: 0.3
+  overshoot: 0.5
+  snapDistance: 3
+  pushOffHeelDegrees: 15
+  swingSoleBackDegrees: 60
+  toeTurnSharpness: 12
+  kneeDirection: {x: 1, y: 0.7, z: 0}
+  maxBendPlaneTurnSpeed: 540
+  tuckWhenNotGrounded: 1
+  tuckOffset: {x: 0.45, y: -0.45, z: -0.55}
+  tuckSharpness: 10
+  logSteps: 0
 --- !u!1 &569986628
 GameObject:
   m_ObjectHideFlags: 0
@@ -8989,7 +9042,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1446580908}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f26718b62834f254ab653c35a6db9061, type: 3}
   m_Name: 
@@ -9102,6 +9155,7 @@ MonoBehaviour:
   speakMain: 1
   speakCompleteLine: 1
   speakHints: 1
+  speakInstructions: 1
   micGuard: 1
   micGuardTailSeconds: 0.25
   logVoice: 1
@@ -11210,6 +11264,8 @@ MonoBehaviour:
   showMode: 0
   calibratedEvent: ground_calibrated
   appearDelay: 1
+  waitVoiceQuietSeconds: 0.6
+  waitVoiceMaxSeconds: 25
   label: "\u6821\u6E96\u5730\u9762"
   pressEvent: ground_calibrate_press
   forwardMeters: 0.4
@@ -12163,7 +12219,7 @@ MonoBehaviour:
   tonalThresholdDb: 25
   tonalHoldThresholdDb: 18
   tonalWindowSeconds: 0.15
-  onsetSeconds: 0.09
+  onsetSeconds: 0.04
   releaseSeconds: 0.2
   holdMarginDb: 10
   maxOpenSeconds: 10
@@ -13783,6 +13839,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TongueTrigger
   tongue: {fileID: 1468372783}
   tip: {fileID: 1098193887}
+  thicknessScale: 1.5
   depthInput: {fileID: 0}
   useDepth: 1
   triggerAlsoWorks: 0

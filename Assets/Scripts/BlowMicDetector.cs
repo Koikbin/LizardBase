@@ -49,8 +49,12 @@ public class BlowMicDetector : MonoBehaviour
     public float tonalHoldThresholdDb = 18f;
     [Tooltip("尖銳度看最近幾秒內的最大值（吹的開頭、結尾偶爾不夠尖，不要因此重新計時）")]
     public float tonalWindowSeconds = 0.15f;
-    [Tooltip("條件連續成立超過幾秒才開閘門。分析每 0.05 秒一格，0.09 = 2 格（0.10 秒）就開；0.1 要 3 格。2026-12-21 舌頭反應太慢 0.1→0.09")]
-    public float onsetSeconds = 0.09f;
+    [Tooltip("條件連續成立超過幾秒才開閘門。分析每 0.05 秒一格，0.04 = 1 格就開、0.09 = 2 格。2026-12-21 舌頭反應太慢 0.1→0.09；" +
+             "2026-12-22 快速吹一下抓不到 0.09→0.04（兩份紀錄模擬：短的一口 7/11→10/11，不尖的聲音誤開 0/13 不變）")]
+    public float onsetSeconds = 0.04f;
+    [Tooltip("勾選 = 配音播放中不開新的閘門。2026-12-22 改成不勾：配音檔都是 24 kHz（最高只到 12 kHz），碰不到偵測用的 12~17 kHz，" +
+             "擋住反而讓玩家在配音講話時吹不出舌頭（12-22 紀錄：講話中吹了好幾口都被擋掉）")]
+    public bool blockWhileVoice = false;
     [Tooltip("條件不成立後再等幾秒才關閘門（吹龍停吹後要時間彈回去）。2026-12-21 舌頭太晚收回 0.3→0.2")]
     public float releaseSeconds = 0.2f;
     [Tooltip("閘門已經開著時，hiDb 只要高於「門檻 − 這個值」就不關（開門難、維持容易）。尖銳度另有 tonalHoldThresholdDb，hi-lo 條件不變。" +
@@ -334,9 +338,22 @@ public class BlowMicDetector : MonoBehaviour
         count -= count % _chunk;
         if (count <= 0) return;
 
+        int zeroWait = Mathf.RoundToInt(_sampleRate * dropoutWaitSeconds);
+        int read = 0;
         for (int done = 0; done < count; done += _chunk)
         {
             _clip.GetData(_readBuf, _lastMicPos);   // GetData 會讀滿整個陣列，所以陣列長度固定 = chunk
+            float peak = 0f;
+            for (int i = 0; i < _readBuf.Length; i++) { float v = Mathf.Abs(_readBuf[i]); if (v > peak) peak = v; }
+            bool allZero = peak == 0f;
+            // 2026-12-22 掉格:麥克風回報的位置有時比實際寫進去的資料超前,讀到整段 0(錄音裡吹氣中間出現約 0.09 秒全零)。
+            // 離寫入位置還很近的全零區塊先不讀,下個 frame 再讀,通常資料就到了;等太久還是 0 才當成真的沒聲音
+            // 只在前一塊還有聲音時才等(安靜房間本來就會有整塊 0,不能每次都等,會讓吹的開頭變慢)
+            if (allZero && _lastChunkPeak > dropoutLoudPeak && count - done <= zeroWait) break;
+            int slot = (_historyPos / _chunk) % _zeroChunk.Length;
+            _zeroChunk[slot] = allZero;
+            _chunkPeak[slot] = peak;
+            _lastChunkPeak = peak;
             for (int i = 0; i < _chunk; i++)
             {
                 _history[_historyPos] = _readBuf[i * _channels];
@@ -344,8 +361,9 @@ public class BlowMicDetector : MonoBehaviour
             }
             WriteWavChunk();
             _lastMicPos = (_lastMicPos + _chunk) % total;
+            read += _chunk;
         }
-        _pendingSamples += count;
+        _pendingSamples += read;
     }
 
     // ───────────── 每 frame ─────────────
@@ -398,6 +416,28 @@ public class BlowMicDetector : MonoBehaviour
         }
     }
 
+    [Header("麥克風掉格(2026-12-22)")]
+    [Tooltip("讀到全零的區塊時,離麥克風寫入位置這麼近(秒)就先不讀、下個 frame 再讀(資料可能還沒寫進去)。會多一點點延遲,只在掉格時發生")]
+    [Min(0f)] public float dropoutWaitSeconds = 0.12f;
+    [Tooltip("分析的窗裡有一段全零、其他地方又有聲音 = 掉格:這一格不改變閘門(不開、不關、不重新計時),吹到一半不會斷、快速吹一下不會被打斷計時")]
+    public bool ignoreDropoutFrames = true;
+    [Tooltip("前後有聲音(峰值超過這個,0~1)時,中間的全零區塊才算掉格。安靜房間的整塊 0 不算")]
+    [Range(0.001f, 0.2f)] public float dropoutLoudPeak = 0.01f;
+    readonly bool[] _zeroChunk = new bool[64];
+    readonly float[] _chunkPeak = new float[64];
+    float _lastChunkPeak;
+    float _lastDropoutEvent = -10f;
+    public int DropoutFrames { get; private set; }
+
+    // 分析窗(最近 N 個取樣)裡有全零區塊、也有非零區塊
+    bool WindowHasDropout()
+    {
+        int chunks = Mathf.Min(_zeroChunk.Length, N / Mathf.Max(1, _chunk));
+        bool anyZero = false, anyLoud = false;
+        for (int i = 0; i < chunks; i++) { if (_zeroChunk[i]) anyZero = true; else if (_chunkPeak[i] > dropoutLoudPeak) anyLoud = true; }
+        return anyZero && anyLoud;
+    }
+
     void Analyze(float dt)
     {
         for (int i = 0; i < N; i++)
@@ -420,8 +460,17 @@ public class BlowMicDetector : MonoBehaviour
             tmax = Mathf.Max(tmax, _tonalHist[(_tonalHead - i + _tonalHist.Length) % _tonalHist.Length]);
         TonalRecentMaxDb = tmax;
 
+        // 掉格:這一格的數字不可靠,閘門維持原狀(不開、不關、計時不歸零),底噪也不更新
+        if (ignoreDropoutFrames && WindowHasDropout())
+        {
+            DropoutFrames++;
+            if (Time.unscaledTime - _lastDropoutEvent > 1f) { _lastDropoutEvent = Time.unscaledTime; AddEvent("mic_dropout"); }
+            if (GateOpen) _openTime += dt;
+            return;
+        }
+
         // 底噪：閘門關閉時才更新；配音播放中也不更新（不要把配音當成底噪）
-        bool voiceGuard = VoiceGuide.MicGuardActive;
+        bool voiceGuard = blockWhileVoice && VoiceGuide.MicGuardActive;
         if (!GateOpen && !voiceGuard) PushNoise(HiDb, dt);
         ThresholdDb = Mathf.Max(absThresholdDb, NoiseFloorDb + marginDb);
 

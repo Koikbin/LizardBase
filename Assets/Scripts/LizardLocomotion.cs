@@ -210,6 +210,7 @@ public class LizardLocomotion : MonoBehaviour
     [Tooltip("左手 Y:隨時重設視角。另外長按 Meta 鍵重新置中時也會自動重設")]
     [SerializeField] private bool allowManualReset = true;
     private bool viewResetDone;
+    [System.NonSerialized] public bool SkipAutoResetOnce;   // 下次啟用(OnEnable)時不自動重設視角
     private float viewResetAt;
 
     [Header("回饋 / 除錯")]
@@ -361,7 +362,9 @@ public class LizardLocomotion : MonoBehaviour
         verticalVelocity = 0f;
         ResetHand(leftHand);
         ResetHand(rightHand);
-        viewResetDone = false;
+        // 2026-12-22:爬窗動畫(WindowClimbIn)暫停再恢復爬行時不要自動重設視角,不然一爬出窗戶視角就突然轉
+        viewResetDone = SkipAutoResetOnce;
+        SkipAutoResetOnce = false;
         viewResetAt = Time.time + autoResetDelay;
         HookSystemRecenter();
     }
@@ -925,6 +928,12 @@ public class LizardLocomotion : MonoBehaviour
     [SerializeField] private bool climbStickPull = false;
     [Tooltip("不自動拉時:身體表面離牆這麼近(真實公尺)才算貼著牆")]
     [SerializeField] private float climbStickTouch = 0.05f;
+    [Tooltip("2026-12-22:打勾 = 身體一旦貼到牆,這次爬牆期間被手的動作帶離牆(橫著爬最常發生)也會拉回來貼著,不會浮在牆外。" +
+             "只拉回已經貼過的牆,手碰到遠處家具不會把身體拉過去")]
+    [SerializeField] private bool climbStickKeep = true;
+    [Tooltip("貼過牆之後,離牆多遠(真實公尺,從身體表面算)以內還會拉回來")]
+    [SerializeField] private float climbStickKeepSearch = 0.3f;
+    private bool stickLatched;
     [Tooltip("往牆面貼過去的速度(真實公尺/秒)")]
     [SerializeField] private float climbStickSpeed = 0.6f;
     [Tooltip("貼好之後身體表面離牆多遠(真實公尺)")]
@@ -961,6 +970,7 @@ public class LizardLocomotion : MonoBehaviour
     {
         if (!climbStickToWall || !IsClimbing || IsBouncing || characterController == null)
         {
+            stickLatched = false;
             if (loggedStick != null) { loggedStick = null; if (logGrabEvents) Debug.Log("[Loco] 爬牆貼緊:結束"); }
             return bodyMove;
         }
@@ -968,7 +978,8 @@ public class LizardLocomotion : MonoBehaviour
         Vector3 scale = transform.lossyScale;
         float radius = characterController.radius * Mathf.Max(scale.x, scale.z);
         Vector3 center = transform.TransformPoint(characterController.center);
-        float maxDist = radius + (climbStickPull ? climbStickSearch : climbStickTouch) * s;
+        bool keep = climbStickKeep && stickLatched;
+        float maxDist = radius + (climbStickPull ? climbStickSearch : keep ? Mathf.Max(climbStickTouch, climbStickKeepSearch) : climbStickTouch) * s;
         bool found = false;
         RaycastHit best = default;
         foreach (var h in new[] { leftHand, rightHand })
@@ -995,6 +1006,7 @@ public class LizardLocomotion : MonoBehaviour
         }
         if (!found)
         {
+            stickLatched = false;
             if (loggedStick != null) { loggedStick = null; if (logGrabEvents) Debug.Log("[Loco] 爬牆貼緊:身體旁邊找不到牆面"); }
             return bodyMove;
         }
@@ -1026,7 +1038,12 @@ public class LizardLocomotion : MonoBehaviour
             }
         }
         float gap = best.distance - radius - climbStickGap * s;
-        if (climbStickPull && gap > 0f) bodyMove -= n * Mathf.Min(gap, climbStickSpeed * s * deltaTime);
+        if ((climbStickPull || keep) && gap > 0f) bodyMove -= n * Mathf.Min(gap, climbStickSpeed * s * deltaTime);
+        if (climbStickKeep && !stickLatched)
+        {
+            stickLatched = true;
+            if (logGrabEvents) Debug.Log($"[Loco] 爬牆貼緊:貼上 {best.collider.name},這次爬牆離牆 {climbStickKeepSearch:F2} m 內會拉回來");
+        }
         if (loggedStick != best.collider.name)
         {
             loggedStick = best.collider.name;
@@ -1301,6 +1318,13 @@ public class LizardLocomotion : MonoBehaviour
         }
         // 剛往牆推、彈開:一小段時間內手碰到牆不抓
         if (Time.time < noClimbUntil) touchingClimbable = false;
+        // 2026-12-22:趴在電腦桌上(腳在不吸牆範圍裡、貼著桌面)、手放在校準地面高度 → 碰到鍵盤/螢幕座這些小凸起(自動產生的 Climbable 碰撞)也不抓,
+        // 不然一碰就變成爬牆(不受重力),左右移動身體一直浮起來、手也不貼桌面。手舉高去抓牆/窗戶照樣可以
+        if (touchingClimbable && (handMode || controllersLikeHands) && TouchingVirtualGround(hand) && FeetOnNoClimbZoneGround())
+        {
+            touchingClimbable = false;
+            if (logGrabEvents && hand.onClimbable) Debug.Log($"[Loco] {hand.name} 在電腦桌(不吸牆範圍)上、手在地面高度:不抓桌上的小凸起,改成趴在桌面");
+        }
         // 用手:地面改看校準的虛擬平面,不看模型表面
         if (handMode || controllersLikeHands) touchingGround = TouchingVirtualGround(hand);
         // 拿手把、在這個範圍裡站著時:手放到校準的地面高度也算摸到地。
@@ -1467,6 +1491,27 @@ public class LizardLocomotion : MonoBehaviour
     {
         if (InGroundedNoClimbZone(p)) return false;
         foreach (var z in grabAnythingZones) if (z != null && z.isActiveAndEnabled && z.Contains(p)) return true;
+        return false;
+    }
+
+    // 腳在「不吸牆」範圍裡,而且貼著(或幾乎貼著)下面的平面。從地上爬桌子前緣時腳在範圍下方,不算
+    private bool FeetOnNoClimbZoneGround()
+    {
+        if (groundedNoClimbZones.Length == 0 || characterController == null) return false;
+        float s = SizeScale;
+        Vector3 feet = transform.position + Vector3.up * (0.03f * s);
+        bool inZone = false;
+        foreach (var z in groundedNoClimbZones) if (z != null && z.isActiveAndEnabled && z.Contains(feet)) { inZone = true; break; }
+        if (!inZone) return false;
+        if (characterController.isGrounded) return true;
+        Vector3 from = transform.position + Vector3.up * (0.05f * s);
+        int count = Physics.RaycastNonAlloc(from, Vector3.down, rayResults, 0.17f * s, surfaceMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            var h = rayResults[i];
+            if (h.collider == null || h.collider.transform.IsChildOf(transform)) continue;
+            if (h.normal.y > 0.7f) return true;
+        }
         return false;
     }
 

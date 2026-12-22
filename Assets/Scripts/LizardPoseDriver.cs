@@ -79,6 +79,32 @@ public class LizardPoseDriver : MonoBehaviour
     [Tooltip("踩地時腳最多伸到腳長的多少比例,超過就讓腳掌在地上被拖著走")]
     [Range(0.5f, 1f)] public float plantMaxReach = 0.97f;
 
+    [Header("前腳踩步(2026-12-22:比照後腳,不在地上滑)")]
+    [Tooltip("打勾 = 真實的手每碰一次地面(划一次),前腳就踩一步(畫弧線踩到手碰地的位置),整個划動期間腳掌釘著不滑、不再踩第二步。" +
+             "不打勾 = 舊做法(腳掌跟著手在地上滑)")]
+    public bool stepInsteadOfSlide = true;
+    [Tooltip("一步花幾秒")]
+    [Min(0.05f)] public float frontStepSeconds = 0.2f;
+    [Tooltip("抬腳最高多高(前腳長倍數)")]
+    public float frontStepHeight = 0.25f;
+
+    // 真實的手每碰一次地面(划一次)就加 1。後腿(LizardHindLegs)看這個讓對角後腳跟著踩一步
+    public int LeftSwingCount { get; private set; }
+    public int RightSwingCount { get; private set; }
+    void CountSwing(float side) { if (side < 0f) LeftSwingCount++; else RightSwingCount++; }
+
+    [Header("跟著左前腳的飾品(手環)")]
+    [Tooltip("2026-12-22:模型的手環(圓柱體.006、圓柱體.008)沒有綁骨頭,前腳動時留在原地。列在這裡的物件開始時記下和左前臂骨頭的相對位置,之後每幀跟著前臂")]
+    public Transform[] leftForearmAttachments;
+    Vector3[] attachPos;
+    Quaternion[] attachRot;
+
+    [Header("前腳左右開闊角度(2026-12-22:前腳不要朝後翻)")]
+    [Tooltip("從肩膀看下去,腳掌的水平方向限制在「正前方」到「正側邊」之間。這是往側邊最多幾度(0 = 正前方,90 = 正側邊,超過 90 = 可以到後面)")]
+    [Range(30f, 150f)] public float maxOutwardDegrees = 90f;
+    [Tooltip("往身體內側最多幾度(負的方向,0 = 不能往內)")]
+    [Range(0f, 60f)] public float maxInwardDegrees = 15f;
+
     [Header("手肘方向")]
     [Tooltip("手肘往哪裡彎(身體座標,x 會依左右自動變號):預設往外、稍微往上、往後,像蜥蜴前腳")]
     public Vector3 elbowDirection = new Vector3(1f, 0.3f, -0.5f);
@@ -104,6 +130,9 @@ public class LizardPoseDriver : MonoBehaviour
         public Vector3 prevHandRel;  // 上一幀手相對身體的位置(身體座標)
         public Vector3 palmUp;       // 平滑過的手背方向(世界座標)
         public bool hasPalm;
+        public bool stepping;        // 抓著地面時抬腳踩一步中
+        public float stepT;
+        public Vector3 stepFrom, stepTo;
     }
 
     Leg left, right;
@@ -115,6 +144,7 @@ public class LizardPoseDriver : MonoBehaviour
     {
         if (neckBone != null) neckRest = neckBone.localRotation;
         if (headBone != null) headRest = headBone.localRotation;
+        RecordAttachments();   // 要在轉動鎖骨之前:記原始姿勢的相對位置
         if (symmetrizeShoulders) SymmetrizeShoulders();
         left = MakeLeg(leftUpper, leftLower, leftEnd, -1f);
         right = MakeLeg(rightUpper, rightLower, rightEnd, 1f);
@@ -214,6 +244,33 @@ public class LizardPoseDriver : MonoBehaviour
         float s = rig != null ? rig.lossyScale.x : 1f;
         DriveLeg(ref left, leftHand, -1f, s, t);
         DriveLeg(ref right, rightHand, 1f, s, t);
+        FollowAttachments();
+    }
+
+    void RecordAttachments()
+    {
+        if (leftForearmAttachments == null || leftLower == null) return;
+        int n = leftForearmAttachments.Length;
+        attachPos = new Vector3[n];
+        attachRot = new Quaternion[n];
+        for (int i = 0; i < n; i++)
+        {
+            var a = leftForearmAttachments[i];
+            if (a == null) continue;
+            attachPos[i] = leftLower.InverseTransformPoint(a.position);
+            attachRot[i] = Quaternion.Inverse(leftLower.rotation) * a.rotation;
+        }
+    }
+
+    void FollowAttachments()
+    {
+        if (attachPos == null || leftLower == null) return;
+        for (int i = 0; i < attachPos.Length; i++)
+        {
+            var a = leftForearmAttachments[i];
+            if (a == null) continue;
+            a.SetPositionAndRotation(leftLower.TransformPoint(attachPos[i]), leftLower.rotation * attachRot[i]);
+        }
     }
 
     void DriveHead(float t)
@@ -271,13 +328,39 @@ public class LizardPoseDriver : MonoBehaviour
         //   手相對身體往前或往旁邊(手貼地滑回來)→ 腳掌跟著滑(依比例縮小)
         bool grabbing = locomotion != null && (side < 0f ? locomotion.IsLeftGrabbing : locomotion.IsRightGrabbing);
         Vector3 handRel = Quaternion.Inverse(body) * (hand.position - transform.position);
+        float lift = 0f;
         if (grabbing)
         {
+            Vector3 want = new Vector3(target.x, groundY + footMinHeight, target.z);
+            float legLen = leg.l1 + leg.l2;
             if (!leg.planted)
             {
                 leg.planted = true;
                 Vector3 p = leg.hasTarget ? leg.smoothTarget : target;
                 leg.plantPos = new Vector3(p.x, groundY + footMinHeight, p.z);
+                if (stepInsteadOfSlide)
+                {
+                    // 真實的手每碰一次地面(划一次)= 前腳踩一步:從現在的位置畫弧線踩到手碰地的位置,之後整個划動都釘著不動
+                    leg.stepping = true;
+                    leg.stepT = 0f;
+                    leg.stepFrom = leg.plantPos;
+                    leg.stepTo = want;
+                    CountSwing(side);
+                }
+            }
+            else if (stepInsteadOfSlide)
+            {
+                if (leg.stepping)
+                {
+                    leg.stepT += Time.deltaTime;
+                    float p = Mathf.Clamp01(leg.stepT / frontStepSeconds);
+                    float e = p * p * (3f - 2f * p);
+                    leg.plantPos = Vector3.Lerp(leg.stepFrom, leg.stepTo, e);
+                    lift = Mathf.Sin(p * Mathf.PI) * frontStepHeight * legLen;
+                    if (p >= 1f) leg.stepping = false;
+                }
+                // 不管遊戲裡走了多遠,這次划動不再踩第二步(太遠就被拖著走,見下面)
+                leg.plantPos.y = groundY + footMinHeight;
             }
             else
             {
@@ -297,15 +380,18 @@ public class LizardPoseDriver : MonoBehaviour
                 h = h.normalized * maxH;
                 leg.plantPos = new Vector3(shoulder.x + h.x, leg.plantPos.y, shoulder.z + h.z);
             }
-            target = leg.plantPos;
+            target = leg.plantPos + Vector3.up * lift;
         }
         else
         {
             leg.planted = false;
+            leg.stepping = false;
         }
         leg.prevHandRel = handRel;
 
         target = ClampToNaturalRange(target, shoulder, side, leg.l1 + leg.l2);
+        // 踩著的腳掌被角度限制拉到側邊時,釘住的位置也跟著改,之後不會一直被拉回去
+        if (leg.planted && !leg.stepping) leg.plantPos = new Vector3(target.x, leg.plantPos.y, target.z);
 
         if (!leg.hasTarget) { leg.smoothTarget = target; leg.hasTarget = true; }
         // 踩地時直接用釘住的位置(不平滑,腳才不會滑);抬腳時平滑移動
@@ -377,6 +463,20 @@ public class LizardPoseDriver : MonoBehaviour
         Vector3 sh = transform.InverseTransformPoint(shoulder);
         float minSideX = -maxCrossMidline * reach;            // 往自己這一側為正
         if (t.x * side < minSideX) t.x = minSideX * side;
+        // 水平角度:0 = 正前方、90 = 正側邊(往外)、負 = 往內。限制在 -maxInward ~ maxOutward,腳掌不會跑到肩膀後面讓手臂往後翻
+        float hx = (t.x - sh.x) * side, hz = t.z - sh.z;
+        float hr = Mathf.Sqrt(hx * hx + hz * hz);
+        if (hr > 1e-5f)
+        {
+            float ang = Mathf.Atan2(hx, hz) * Mathf.Rad2Deg;
+            float clamped = Mathf.Clamp(ang, -maxInwardDegrees, maxOutwardDegrees);
+            if (!Mathf.Approximately(clamped, ang))
+            {
+                float a = clamped * Mathf.Deg2Rad;
+                t.x = sh.x + side * hr * Mathf.Sin(a);
+                t.z = sh.z + hr * Mathf.Cos(a);
+            }
+        }
         t.y = Mathf.Min(t.y, sh.y + maxRaiseAboveShoulder * reach);
         t.z = Mathf.Max(t.z, sh.z - maxBehindShoulder * reach);
         return transform.TransformPoint(t);

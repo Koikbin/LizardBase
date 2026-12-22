@@ -489,11 +489,27 @@ public class GuidePokeButton : MonoBehaviour
         if (pressedUntil >= Now) return;
 
         float dt = Dt;
-        leftDwell = lIn ? leftDwell + dt : 0f;
-        rightDwell = rIn ? rightDwell + dt : 0f;
+        if (instantPress)
+        {
+            leftDwell = lIn ? leftDwell + dt : 0f;
+            rightDwell = rIn ? rightDwell + dt : 0f;
+            if (lState == 2 || leftDwell >= dwellSeconds) Press(OVRInput.Controller.LTouch);
+            else if (rState == 2 || rightDwell >= dwellSeconds) Press(OVRInput.Controller.RTouch);
+            return;
+        }
+        // 按住才算:指尖在按壓範圍(按鈕面前 Hold Front ~ 後面 Back Depth)裡累積時間,短暫跑出去不重算
+        Accumulate(ref leftDwell, ref leftOutFor, lState == 2, dt);
+        Accumulate(ref rightDwell, ref rightOutFor, rState == 2, dt);
+        float need = Mathf.Max(dwellSeconds, minHoldSeconds);
+        if (leftDwell >= need) Press(OVRInput.Controller.LTouch);
+        else if (rightDwell >= need) Press(OVRInput.Controller.RTouch);
+    }
 
-        if (lState == 2 || leftDwell >= dwellSeconds) Press(OVRInput.Controller.LTouch);
-        else if (rState == 2 || rightDwell >= dwellSeconds) Press(OVRInput.Controller.RTouch);
+    void Accumulate(ref float held, ref float outFor, bool inside, float dt)
+    {
+        if (inside) { held += dt; outFor = 0f; return; }
+        outFor += dt;
+        if (outFor > holdGraceSeconds) held = 0f;
     }
 
     float nextHandLog;
@@ -531,8 +547,19 @@ public class GuidePokeButton : MonoBehaviour
     public float frontDepthMeters = 0.06f;
     [Tooltip("指尖穿過按鈕面後方多深內都算碰到")]
     public float backDepthMeters = 0.15f;
-    [Tooltip("指尖離按鈕面這麼近、或已經穿到後面 = 直接按下,不用停留")]
+    [Tooltip("指尖離按鈕面這麼近、或已經穿到後面 = 直接按下,不用停留(只有勾 Instant Press 時)")]
     public float instantPressDepthMeters = 0.02f;
+
+    [Header("按住才算(2026-12-22:使用者說按鈕太敏感)")]
+    [Tooltip("不打勾(預設)= 指尖要在按壓範圍裡按住至少 Min Hold Seconds 秒才算按下,手揮過去不會觸發。打勾 = 舊做法:碰到按鈕面就直接按下")]
+    public bool instantPress = false;
+    [Tooltip("指尖在按鈕面前方多遠內就算在按(比按鈕面稍微淺一點也算);往後到 Back Depth Meters 都算(按得比較深也算)")]
+    public float holdFrontMeters = 0.03f;
+    [Tooltip("至少按住幾秒(和 Dwell Seconds 取比較大的)")]
+    [Min(0f)] public float minHoldSeconds = 0.2f;
+    [Tooltip("按住時手部追蹤抖一下、指尖短暫跑出範圍這麼多秒內,不重新計時")]
+    [Min(0f)] public float holdGraceSeconds = 0.08f;
+    float leftOutFor, rightOutFor;
 
     // 指尖在按鈕座標的位置(實際公尺;x 左右、y 上下、z 往按鈕後面為正)。拿不到 = false
     bool TipLocal(Transform hand, Transform space, bool isLeft, out Vector3 local)
@@ -559,12 +586,13 @@ public class GuidePokeButton : MonoBehaviour
         return true;
     }
 
-    // 0 = 沒碰到;1 = 在按鈕前面靠近(要停留);2 = 碰到按鈕面或穿過去(直接按)
+    // 0 = 沒碰到;1 = 在按鈕前面靠近;2 = 在按壓範圍(Instant Press:碰到按鈕面直接按;否則:要按住 Min Hold Seconds)
     int TouchState(Transform hand, Transform space, bool isLeft)
     {
         if (!TipLocal(hand, space, isLeft, out var p)) return 0;
         bool inXY = Mathf.Abs(p.x) <= TotalWidth * 0.5f + touchMarginMeters && Mathf.Abs(p.y) <= TotalHeight * 0.5f + touchMarginMeters;
-        if (inXY && p.z >= -instantPressDepthMeters && p.z <= backDepthMeters) return 2;
+        float pressFront = instantPress ? instantPressDepthMeters : holdFrontMeters;
+        if (inXY && p.z >= -pressFront && p.z <= backDepthMeters) return 2;
         if (inXY && p.z >= -frontDepthMeters && p.z <= backDepthMeters) return 1;
         // 原本的球形範圍照樣算(停留)
         return p.magnitude <= touchRadiusMeters ? 1 : 0;

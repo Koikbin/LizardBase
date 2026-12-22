@@ -42,6 +42,8 @@ public class VoiceGuide : MonoBehaviour
     public bool speakCompleteLine = true;
     [Tooltip("逾時提示、條件提示")]
     public bool speakHints = true;
+    [Tooltip("2026-12-22:字幕下方的操作說明(例如「一隻手放在要爬行的高度…」)語音庫有的話,主台詞念完接著念")]
+    public bool speakInstructions = true;
 
     [Header("麥克風保護")]
     public bool micGuard = true;
@@ -131,6 +133,12 @@ public class VoiceGuide : MonoBehaviour
                 // (StartStep / NextPage / JumpTo 都是 SetPage 之後同一幀就 Emit)
                 if (r.PageStartTime != Time.time) return;
                 if (!speakMain) { if (current == slot) Stop("不播主台詞"); return; }
+                // 操作說明:等主台詞講完再念(SpeakText 會等)。只念語音庫有的,沒有就不出聲
+                if (speakInstructions && bank != null && !string.IsNullOrWhiteSpace(r.InstructionText) && !IsSubtitleHidden(slot))
+                {
+                    var ins = bank.Find(r.InstructionText);
+                    if (ins != null && ins.clip != null) { pendingInstruction = r.InstructionText; pendingInstructionRunner = r; }
+                }
                 break;
             case GuideRunner.LineKind.CompleteLine:
                 if (!speakCompleteLine) { if (current == slot) Stop("不播完成句"); return; }
@@ -145,13 +153,14 @@ public class VoiceGuide : MonoBehaviour
         // 同一個 runner 換了一句 → 上一句一定不要了
         if (current == slot) Stop("換下一句");
 
-        if (string.IsNullOrWhiteSpace(info.text)) return;   // 看不見的等待步
+        if (string.IsNullOrWhiteSpace(info.text)) { FlushInstruction(); return; }   // 看不見的等待步(只有操作說明時照念說明)
         if (IsSubtitleHidden(slot)) return;
 
         var e = bank.Find(info.text);
         if (e == null || e.clip == null)
         {
             if (logVoice) Debug.Log($"[Voice] 沒有語音:{OneLine(info.text)}");
+            FlushInstruction();
             return;
         }
 
@@ -162,12 +171,54 @@ public class VoiceGuide : MonoBehaviour
         }
 
         Play(slot, e);
+        FlushInstruction();
+    }
+
+    string pendingInstruction;
+
+    // 主台詞開始播之後才排操作說明(SpeakText 會等主台詞講完)。主台詞沒有語音時也照念
+    void FlushInstruction()
+    {
+        if (string.IsNullOrEmpty(pendingInstruction)) return;
+        string t = pendingInstruction;
+        pendingInstruction = null;
+        var r = pendingInstructionRunner;
+        pendingInstructionRunner = null;
+        // 等主台詞講完時,如果已經換步驟(例如玩家已經校準完)就不念了
+        SpeakText(t, "操作說明", 20f, () => r == null || VoiceBank.Normalize(r.InstructionText) == VoiceBank.Normalize(t));
+    }
+
+    GuideRunner pendingInstructionRunner;
+
+    // ---------- 一次只有一個語音 ----------
+    // 2026-12-22:主台詞、補充說明(extraSource)、說明面板(InfoPanel)各用自己的 AudioSource,以前會疊在一起。
+    // 每個語音開始前呼叫 Claim:停掉其他正在播的語音。
+
+    static AudioSource voiceOwner;
+
+    public static void Claim(AudioSource src, string why)
+    {
+        if (voiceOwner != null && voiceOwner != src && voiceOwner.isPlaying)
+        {
+            voiceOwner.Stop();
+            if (Active != null && Active.logVoice) Debug.Log($"[Voice] 停掉上一段語音({why})");
+            if (Active != null && Active.source == voiceOwner) Active.Stop(why);
+        }
+        voiceOwner = src;
+    }
+
+    /// 有沒有任何語音正在播(except 自己不算)
+    public static bool AnyVoicePlaying(AudioSource except = null)
+    {
+        if (voiceOwner != null && voiceOwner != except && voiceOwner.isPlaying) return true;
+        return Active != null && Active.IsSpeaking && Active.source != except;
     }
 
     void Play(RunnerSlot slot, VoiceBank.Entry e)
     {
         if (current != null) Stop("被別的引導蓋掉");
 
+        Claim(source, "主台詞 " + e.id);
         source.Stop();
         source.clip = e.clip;
         source.volume = volume;
@@ -200,7 +251,7 @@ public class VoiceGuide : MonoBehaviour
     AudioSource extraSource;
 
     /// 念一句語音庫裡有的文字(不經過 GuideRunner)。引導正在說話就等它講完(最多 maxWait 秒)。沒有語音回傳 false
-    public bool SpeakText(string text, string why, float maxWait = 8f)
+    public bool SpeakText(string text, string why, float maxWait = 8f, System.Func<bool> stillWanted = null)
     {
         if (bank == null || string.IsNullOrWhiteSpace(text)) return false;
         var e = bank.Find(text);
@@ -209,13 +260,18 @@ public class VoiceGuide : MonoBehaviour
             if (logVoice) Debug.Log($"[Voice] 沒有語音(補充說明):{OneLine(text)}");
             return false;
         }
-        StartCoroutine(SpeakTextRoutine(e, why, Time.time + maxWait));
+        StartCoroutine(SpeakTextRoutine(e, why, Time.time + maxWait, stillWanted));
         return true;
     }
 
-    System.Collections.IEnumerator SpeakTextRoutine(VoiceBank.Entry e, string why, float giveUpAt)
+    System.Collections.IEnumerator SpeakTextRoutine(VoiceBank.Entry e, string why, float giveUpAt, System.Func<bool> stillWanted)
     {
-        while ((IsSpeaking || (extraSource != null && extraSource.isPlaying)) && Time.time < giveUpAt) yield return null;
+        while (AnyVoicePlaying() && Time.time < giveUpAt) yield return null;
+        if (stillWanted != null && !stillWanted())
+        {
+            if (logVoice) Debug.Log($"[Voice] 不念 {e.id}({why}:已經換下一步)");
+            yield break;
+        }
         if (extraSource == null)
         {
             extraSource = gameObject.AddComponent<AudioSource>();
@@ -225,6 +281,7 @@ public class VoiceGuide : MonoBehaviour
             extraSource.dopplerLevel = 0f;
         }
         if (IsSpeaking) Stop("補充說明要念了");
+        Claim(extraSource, why + " " + e.id);
         extraSource.Stop();
         extraSource.clip = e.clip;
         extraSource.volume = volume;
