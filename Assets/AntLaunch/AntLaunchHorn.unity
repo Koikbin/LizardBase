@@ -1392,7 +1392,7 @@ MonoBehaviour:
   rig: {fileID: 1893875688}
   cam: {fileID: 1893875689}
   baseScale: 0.25
-  maxScale: 2
+  maxScale: 3.5
   showDisplay: 1
   deadZone: 0.05
   smoothTime: 0.08

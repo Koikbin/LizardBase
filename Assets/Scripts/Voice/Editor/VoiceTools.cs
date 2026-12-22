@@ -26,7 +26,7 @@ public static class VoiceTools
     static readonly string[] SceneComponents =
     {
         "HeronLevel", "HeronAimHint", "SwampVitality", "MissionEndSequence", "HeronGuideLines", "CaveColdController",
-        "MissionHub", "LabMissionSuccess",
+        "MissionHub", "LabMissionSuccess", "CaveFallDeath", "TongueStickFeedback", "FallOutGuard",
     };
 
     // 這些元件的台詞預設講快一點(有時間壓力)
@@ -124,6 +124,19 @@ public static class VoiceTools
             {
                 if (mb == null) continue;
                 string type = mb.GetType().Name;
+                // 關卡說明面板:念下方說明,編號 InfoPanel_<物件名稱>
+                if (mb is InfoPanel ip)
+                {
+                    if (ip.enabled && ip.speakBody)
+                        Add($"InfoPanel_{ip.gameObject.name}", ip.SpokenText, $"{scene.name} / {GetPath(ip.transform)} . 說明", 0f, null);
+                    continue;
+                }
+                // 校準地面提醒:字幕下面的補充說明,出現時念一次
+                if (mb is GuideGroundReminder gr)
+                {
+                    if (gr.enabled) Add("GuideGroundReminder_reminder", gr.reminder, $"{scene.name} / {GetPath(gr.transform)} . reminder", 0f, null);
+                    continue;
+                }
                 if (!typeSet.Contains(type)) continue;
                 // 元件本身取消勾選 = 不用(例如停用中的 HeronGuideLines);物件沒啟用的照收(有些物件是之後才打開)
                 if (!mb.enabled)
@@ -131,6 +144,12 @@ public static class VoiceTools
                     log.AppendLine($"略過停用的元件:{scene.name} / {GetPath(mb.transform)} ({type})");
                     continue;
                 }
+                // MissionHub 的完成句是格式字串(你成功完成{0}任務了！),{0} = 關卡名稱:每一關各收一句
+                if (mb is MissionHub hub && !string.IsNullOrWhiteSpace(hub.completeFormat))
+                    foreach (var lv in hub.levels)
+                        if (lv != null && !string.IsNullOrWhiteSpace(lv.id))
+                            Add($"MissionHub_{lv.id.Trim()}_completeFormat", string.Format(hub.completeFormat, lv.displayName),
+                                $"{scene.name} / {GetPath(mb.transform)} . completeFormat({lv.displayName})", 0f, null);
                 var so = new SerializedObject(mb);
                 var it = so.GetIterator();
                 bool enter = true;

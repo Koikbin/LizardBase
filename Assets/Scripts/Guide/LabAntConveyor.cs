@@ -25,6 +25,18 @@ public class LabAntConveyor : MonoBehaviour
     [Tooltip("第幾步(從 1 算)開始出現,之後一直保留。實驗室「舌頭捕捉獵物」是第 4 步")]
     [Min(1)] public int appearAtStep = 4;
 
+    [Header("練習目標(2026-12-22:練習吃螞蟻從森林搬到實驗室)")]
+    [Tooltip("出現後吃掉幾隻就發 Goal Event、收起來。0 = 沒有目標,一直保留(舊行為)")]
+    [Min(0)] public int eatGoal = 0;
+    [Tooltip("吃夠時發的引導事件(台詞那一步的完成事件)")]
+    public string goalEvent = "lab_ant_practice_done";
+    [Tooltip("字幕下方的進度,{0} = 吃了幾隻、{1} = 目標")]
+    public string progressFormat = "螞蟻 {0}/{1}";
+    [Tooltip("練習中不能移動(螞蟻在眼前走,只要練舌頭)")]
+    public bool lockMovement = true;
+    [Tooltip("吃夠後幾秒收起來")]
+    [Min(0f)] public float hideAfterGoalSeconds = 1f;
+
     [Header("跟隨玩家(打勾 = 起點、終點由程式擺在玩家眼前的地面,Scene 裡拖的位置會被取代)")]
     public bool followPlayer = true;
     [Tooltip("身體方向參考(Player/LizardBody)。留空 = 用頭的水平方向")]
@@ -81,6 +93,14 @@ public class LabAntConveyor : MonoBehaviour
     public bool flashOnRelocate = true;
     public bool flashOnRespawn = true;
 
+    [Header("出現時的音效(和閃光同時;沒有閃光材質也會響)")]
+    [Tooltip("留空 = 用程式產生的「啵」一聲(往上滑的短音)")]
+    public AudioClip appearClip;
+    [Range(0f, 1f)] public float appearVolume = 0.5f;
+    [Tooltip("兩次音效最少間隔幾秒(一次出現好幾隻時只響一聲)")]
+    [Min(0f)] public float appearSoundGapSeconds = 0.15f;
+    public bool playAppearSound = true;
+
     [Header("被吃掉")]
     [Tooltip("被吃掉後隱藏多久才從起點淡入(秒)")]
     [Min(0.05f)] public float hiddenSeconds = 0.3f;
@@ -122,10 +142,46 @@ public class LabAntConveyor : MonoBehaviour
 
     public bool Appeared => appeared;
 
+    int eatenAtAppear;
+    bool goalDone;
+    float hideAt = -1f;
+    string lastProgress;
+    const string PracticeLock = "實驗室練習吃螞蟻";
+
     void Update()
     {
-        if (!appeared && ShouldAppear()) Appear();
+        if (!appeared && ShouldAppear()) { Appear(); eatenAtAppear = AntWander.EatenCount; }
+        if (!appeared || eatGoal <= 0) return;
+        if (goalDone)
+        {
+            if (hideAt >= 0f && Time.time >= hideAt) { hideAt = -1f; gameObject.SetActive(false); }
+            return;
+        }
+        int n = Mathf.Min(AntWander.EatenCount - eatenAtAppear, eatGoal);
+        string text = string.Format(progressFormat, n, eatGoal);
+        string hint = avoidWalls ? TurnHint() : "";
+        if (hint.Length > 0) text = hint + "\n" + text;
+        if (runner != null && text != lastProgress) { runner.SetExtraInstruction(text); lastProgress = text; }
+        SetLock(lockMovement);
+        if (n < eatGoal) return;
+        goalDone = true;
+        SetLock(false);
+        if (runner != null) runner.SetExtraInstruction(string.Empty);
+        Debug.Log($"[Guide] 實驗室練習吃螞蟻完成({eatGoal} 隻),發事件 {goalEvent}", this);
+        if (!string.IsNullOrEmpty(goalEvent)) GuideEvents.Raise(goalEvent);
+        hideAt = Time.time + hideAfterGoalSeconds;
     }
+
+    LizardLocomotion locomotion;
+    void SetLock(bool on)
+    {
+        if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
+        if (locomotion == null) return;
+        if (on) { if (locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = PracticeLock; }
+        else if (locomotion.MoveBlockedBy == PracticeLock) locomotion.MoveBlockedBy = null;
+    }
+
+    void OnDisable() { if (eatGoal > 0) SetLock(false); }
 
     bool ShouldAppear()
     {
@@ -258,17 +314,7 @@ public class LabAntConveyor : MonoBehaviour
         Vector3 dir = Direction();
         float s = builtScale > 0f ? builtScale : RigScale();
         Vector3 onLine = startPoint.position + dir * Mathf.Clamp(distance, 0f, length);
-        // 地面凹凸不平:每隻螞蟻往下找自己腳下的地面,貼著地面爬(不然直線中間會鑽進地裡)
-        if (followGround)
-        {
-            float gy = AntGroundY(onLine, s);
-            if (!float.IsNaN(gy))
-            {
-                onLine.y = gy;
-                float ahead = AntGroundY(onLine + new Vector3(dir.x, 0f, dir.z).normalized * (0.03f * s), s);
-                if (!float.IsNaN(ahead)) dir = (new Vector3(dir.x, 0f, dir.z).normalized * (0.03f * s) + Vector3.up * (ahead - gy)).normalized;
-            }
-        }
+        if (snapAntsToGround) onLine.y = NearestGroundY(onLine, onLine.y, s);
         t.position = onLine + Vector3.up * (meshLift + liftMeters * s);
         Vector3 flat = new Vector3(dir.x, 0f, dir.z);
         // 面朝前進方向;路線有坡度時頭跟著上下
@@ -360,6 +406,7 @@ public class LabAntConveyor : MonoBehaviour
 
     void SpawnFlash(Vector3 pos)
     {
+        PlayAppearSound();
         if (flashMaterial == null) return;
         var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         go.name = "螞蟻閃光";
@@ -372,6 +419,48 @@ public class LabAntConveyor : MonoBehaviour
         r.receiveShadows = false;
         go.transform.localScale = Vector3.zero;
         flashes.Add(new Flash { t = go.transform, r = r, age = 0f });
+    }
+
+    // ---------- 出現音效 ----------
+
+    AudioSource sfxSource;
+    float lastSoundAt = -10f;
+    static AudioClip generatedPop;
+
+    void PlayAppearSound()
+    {
+        if (!playAppearSound || Time.time - lastSoundAt < appearSoundGapSeconds) return;
+        lastSoundAt = Time.time;
+        if (sfxSource == null)
+        {
+            sfxSource = gameObject.AddComponent<AudioSource>();
+            sfxSource.playOnAwake = false;
+            sfxSource.spatialBlend = 0f;   // 2D:玩家縮小後 3D 衰減會太小聲
+        }
+        var clip = appearClip != null ? appearClip : (generatedPop != null ? generatedPop : (generatedPop = MakePop()));
+        sfxSource.PlayOneShot(clip, appearVolume);
+    }
+
+    // 「啵」:0.16 秒,頻率 500 → 1500 Hz 往上滑,快速起音、指數衰減,加一點高八度泛音
+    static AudioClip MakePop()
+    {
+        const int rate = 44100;
+        const float len = 0.16f;
+        int n = (int)(rate * len);
+        var data = new float[n];
+        float phase = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)rate;
+            float p = t / len;
+            float freq = Mathf.Lerp(500f, 1500f, Mathf.Sqrt(p));
+            phase += 2f * Mathf.PI * freq / rate;
+            float env = Mathf.Min(1f, t / 0.005f) * Mathf.Exp(-p * 5f);
+            data[i] = (Mathf.Sin(phase) * 0.8f + Mathf.Sin(phase * 2f) * 0.2f) * env * 0.8f;
+        }
+        var clip = AudioClip.Create("螞蟻出現(程式產生)", n, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
     }
 
     void UpdateFlashes(float dt)
@@ -466,20 +555,103 @@ public class LabAntConveyor : MonoBehaviour
         var h = ResolveHead();
         if (h == null || startPoint == null || endPoint == null) return;
         float s = RigScale();
-        float yaw = BodyYaw(h);
+        float bodyYaw = BodyYaw(h);
+        // 2026-12-23 使用者:玩家靠牆時,螞蟻不要整條卡在牆裡 → 找有空間的方向(正前方優先),路線兩端碰到牆就縮短、往另一邊延長
+        float yaw = bodyYaw, fwdDist = forwardMeters;
+        if (avoidWalls) PickOpenDirection(h, bodyYaw, s, out yaw, out fwdDist);
+        lineYaw = yaw;
         Vector3 fwd = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
         Vector3 right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
 
-        Vector3 center = h.position + fwd * (forwardMeters * s);
+        Vector3 center = h.position + fwd * (fwdDist * s);
         center.y = GroundY(center, h.position.y, s);
 
-        startPoint.position = center - right * (halfWidthMeters * s);
-        endPoint.position = center + right * (halfWidthMeters * s);
-        startPoint.position = new Vector3(startPoint.position.x, GroundY(startPoint.position, h.position.y, s), startPoint.position.z);
-        endPoint.position = new Vector3(endPoint.position.x, GroundY(endPoint.position, h.position.y, s), endPoint.position.z);
+        float left = halfWidthMeters, rightLen = halfWidthMeters;
+        if (avoidWalls)
+        {
+            float total = halfWidthMeters * 2f;
+            float freeL = Mathf.Max(0f, WallClear(center, -right, total, s) - wallMarginMeters);
+            float freeR = Mathf.Max(0f, WallClear(center, right, total, s) - wallMarginMeters);
+            left = Mathf.Min(freeL, halfWidthMeters);
+            rightLen = Mathf.Min(freeR, halfWidthMeters);
+            float lack = total - left - rightLen;              // 一邊被牆擋住:另一邊延長補回來
+            left = Mathf.Min(freeL, left + lack);
+            rightLen = Mathf.Min(freeR, total - left);
+            if (left + rightLen < minLineMeters)                // 兩邊都很擠:至少留一小段
+            {
+                left = Mathf.Max(left, minLineMeters * 0.5f);
+                rightLen = Mathf.Max(rightLen, minLineMeters * 0.5f);
+            }
+        }
+        startPoint.position = center - right * (left * s);
+        endPoint.position = center + right * (rightLen * s);
+        // 兩端:從中心地面上方往下找,取高度最接近中心地面的那一層
+        // (坡地往上那端的地面可能比頭還高;從頭往下打會穿過地表、打到底下的地洞,螞蟻就跑到地底)
+        startPoint.position = new Vector3(startPoint.position.x, NearestGroundY(startPoint.position, center.y, s), startPoint.position.z);
+        endPoint.position = new Vector3(endPoint.position.x, NearestGroundY(endPoint.position, center.y, s), endPoint.position.z);
 
         placedHeadPos = h.position;
         placedYaw = yaw;
+    }
+
+    [Header("避開牆壁(2026-12-23)")]
+    [Tooltip("打勾 = 正前方被牆擋住時換一個有空間的方向擺螞蟻(並提示玩家轉過去),路線兩端碰到牆就縮短")]
+    public bool avoidWalls = true;
+    [Tooltip("螞蟻路線離牆至少多遠(實際公尺)")]
+    public float wallMarginMeters = 0.08f;
+    [Tooltip("路線最短多長(實際公尺)")]
+    public float minLineMeters = 0.4f;
+    [Tooltip("螞蟻不在正前方時,字幕下方的提示。{0} = 左邊 / 右邊 / 後面")]
+    public string turnHintFormat = "螞蟻在你{0}　轉過去看看";
+    float lineYaw;
+
+    // 從頭水平看出去(螞蟻的高度),這個方向多遠會碰到牆(實際公尺);不算玩家自己和地面
+    float WallClear(Vector3 fromWorld, Vector3 dir, float maxMeters, float s)
+    {
+        Vector3 o = fromWorld + Vector3.up * (0.06f * s);
+        float best = maxMeters;
+        foreach (var hit in Physics.RaycastAll(o, dir, maxMeters * s, groundMask, QueryTriggerInteraction.Ignore))
+        {
+            if (GuideRigUtil.IsPlayer(hit.collider) || hit.collider.GetComponentInParent<AntTarget>() != null) continue;
+            if (hit.normal.y > 0.7f) continue;   // 地面
+            best = Mathf.Min(best, hit.distance / s);
+        }
+        return best;
+    }
+
+    // 正前方優先;前面太擠就依序試 ±45、±90、±135、180 度,找第一個前方和左右都夠寬的方向
+    void PickOpenDirection(Transform h, float bodyYaw, float s, out float yaw, out float fwdDist)
+    {
+        float need = halfWidthMeters + wallMarginMeters;
+        float[] tries = { 0f, -45f, 45f, -90f, 90f, -135f, 135f, 180f };
+        float bestScore = -1f; yaw = bodyYaw; fwdDist = forwardMeters;
+        foreach (float d in tries)
+        {
+            float y = bodyYaw + d;
+            Vector3 f = Quaternion.Euler(0f, y, 0f) * Vector3.forward;
+            Vector3 r = Quaternion.Euler(0f, y, 0f) * Vector3.right;
+            Vector3 feet = new Vector3(h.position.x, GroundY(h.position, h.position.y, s), h.position.z);
+            float ahead = WallClear(feet, f, forwardMeters + wallMarginMeters, s);
+            float dist = Mathf.Clamp(ahead - wallMarginMeters, 0.15f, forwardMeters);
+            Vector3 c = feet + f * (dist * s);
+            float width = Mathf.Min(WallClear(c, -r, need * 2f, s), need * 2f) + Mathf.Min(WallClear(c, r, need * 2f, s), need * 2f);
+            float score = Mathf.Min(width / (need * 2f), 1f) + (ahead >= 0.2f ? 0.5f : 0f) - Mathf.Abs(d) / 1000f;
+            if (score > bestScore + 0.01f) { bestScore = score; yaw = y; fwdDist = dist; }
+            if (d == 0f && width >= need * 2f * 0.9f && ahead >= forwardMeters) return;   // 正前方夠寬就用
+        }
+    }
+
+    // 螞蟻不在臉朝的方向時,提示往哪邊轉
+    string TurnHint()
+    {
+        var h = ResolveHead();
+        if (h == null || string.IsNullOrEmpty(turnHintFormat)) return "";
+        Vector3 f = h.forward; f.y = 0f;
+        if (f.sqrMagnitude < 1e-6f) return "";
+        float diff = Mathf.DeltaAngle(Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, lineYaw);
+        if (Mathf.Abs(diff) < 35f) return "";
+        string side = Mathf.Abs(diff) > 135f ? "後面" : diff < 0f ? "左邊" : "右邊";
+        return string.Format(turnHintFormat, side);
     }
 
     // 從頭的高度往下打射線,回傳最近的地面高度;打不到就用中心點原本的高度。靶(AntTarget)不算地面
@@ -493,6 +665,28 @@ public class LabAntConveyor : MonoBehaviour
             if (hit.distance < best) { best = hit.distance; y = hit.point.y; }
         }
         if (best == float.MaxValue && placedHeadPos != Vector3.zero) return startPoint.position.y;   // 沒打到:維持上次的高度
+        return y;
+    }
+
+    [Header("貼地")]
+    [Tooltip("路線兩端和每隻螞蟻找地面時,往上、往下各找幾公尺(實際)。坡地、地面凸起時螞蟻跟著地面走,不會埋進去")]
+    public float groundSearchMeters = 0.5f;
+    [Tooltip("打勾 = 每隻螞蟻每幀貼著腳下的地面(路線中間地面凸起也不會埋進去)")]
+    public bool snapAntsToGround = true;
+
+    // 在 refY 上下 groundSearchMeters 內找地面,回傳最接近 refY 的那一層;找不到就回傳 refY
+    float NearestGroundY(Vector3 p, float refY, float s)
+    {
+        float range = groundSearchMeters * s;
+        Vector3 origin = new Vector3(p.x, refY + range, p.z);
+        float bestDiff = float.MaxValue, y = refY;
+        foreach (var hit in Physics.RaycastAll(origin, Vector3.down, range * 2f, groundMask, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.GetComponentInParent<AntTarget>() != null) continue;
+            if (hit.collider.GetComponentInParent<OVRCameraRig>() != null) continue;
+            float d = Mathf.Abs(hit.point.y - refY);
+            if (d < bestDiff) { bestDiff = d; y = hit.point.y; }
+        }
         return y;
     }
 

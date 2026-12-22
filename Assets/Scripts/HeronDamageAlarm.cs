@@ -70,6 +70,9 @@ public class HeronDamageAlarm : MonoBehaviour
     Vector2[] uv01;
     AudioSource lowSource, highSource;
     int lastHp = -1;
+    int lastDefendSerial;
+    [Tooltip("勾選 = 成功防禦(膨脹擋下、標靶填滿)時紅光和警報聲先停,再被啄中才重新響")]
+    public bool stopOnDefend = true;
     float flash;        // 被啄中閃光(0~1)
     float strength;     // 整體淡入淡出(0~1)
     float pulsePhase;
@@ -137,6 +140,13 @@ public class HeronDamageAlarm : MonoBehaviour
             if (hitsTaken > 0) Debug.Log("[HeronDamageAlarm] 血量恢復或離開天敵關,故障警報停止", this);
             hitsTaken = 0;
         }
+        // 成功防禦就先停警報(2026-12-22:聲音太吵);血量不變,再被啄中才重新響
+        if (stopOnDefend && level.DefendSerial != lastDefendSerial)
+        {
+            if (hitsTaken > 0) Debug.Log("[HeronDamageAlarm] 成功防禦,故障警報先停止", this);
+            hitsTaken = 0;
+        }
+        lastDefendSerial = level.DefendSerial;
         lastHp = hp;
 
         bool on = hitsTaken > 0;

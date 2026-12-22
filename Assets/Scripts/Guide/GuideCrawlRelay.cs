@@ -14,6 +14,8 @@ public class GuideCrawlRelay : MonoBehaviour
     public string eventName = "crawled";
     [Tooltip("打勾 = 引導還沒走到爬行練習這一步之前,玩家不能爬也不能跳(只能轉頭看)。走到這一步才放開")]
     public bool lockMovementBeforeStep = true;
+    [Tooltip("打勾 = 爬滿就鎖住不能再爬(隊友 12-18 加的)。2026-12-21 使用者要求練習完可以自由行走:預設不勾,欄位名稱換過,場景裡舊的勾選不會沿用")]
+    public bool lockAfterCrawled = false;
 
     const string LockReason = "訓練基地:還沒到爬行練習";
     const string DoneReason = "訓練基地:爬行練習完成";
@@ -76,7 +78,7 @@ public class GuideCrawlRelay : MonoBehaviour
         runner.SetProgress(-1f);
         // 爬滿了就不能再爬(不然一直往前爬,出發時已經離開原本的位置)
         if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
-        if (locomotion != null && locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = DoneReason;
+        if (lockAfterCrawled && locomotion != null && locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = DoneReason;
         GuideEvents.Raise(eventName);
     }
 }

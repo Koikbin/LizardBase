@@ -10,6 +10,22 @@ public class TongueTrigger : MonoBehaviour
 {
     public Transform tongue;
     public Transform tip;
+    [Tooltip("2026-12-22:舌頭粗細倍數,開始時乘在舌頭的 x、y 縮放和舌尖上(長度照舊)。1 = 場景裡設定的粗細")]
+    [Min(0.1f)] public float thicknessScale = 1.5f;
+    [Tooltip("2026-12-22:勾選 = 開始時把舌頭的方塊網格換成圓柱(沿 Z 軸,兩端有圓蓋),粗細、長度照舊")]
+    public bool roundTongue = true;
+    [Range(6, 48)] public int roundSegments = 20;
+    [Header("舌尖碰到東西會鼓起來(2026-12-22)")]
+    [Tooltip("勾選 = 舌尖有一顆圓球(平常跟舌頭一樣粗,把圓柱的尾端收圓);碰到螞蟻、水珠、牆面或地面時鼓起來,離開後縮回")]
+    public bool tipBulge = true;
+    [Tooltip("碰到東西時舌尖鼓到舌頭粗細的幾倍")]
+    [Min(1f)] public float bulgeScale = 1.8f;
+    [Tooltip("剛碰到的那一下多鼓多少(之後彈回 Bulge Scale),像軟軟的東西壓上去")]
+    [Min(0f)] public float bulgePop = 0.35f;
+    [Tooltip("鼓起/縮回的速度(越大越快)")]
+    [Min(0.1f)] public float bulgeSpeed = 18f;
+    [Tooltip("舌尖離表面多近(舌頭半徑的幾倍)算碰到")]
+    [Min(0.5f)] public float bulgeTouchRadius = 1.3f;
     public BlowoutDepthProbe depthInput;
     [Tooltip("用吹龍(深度)控制舌頭。關掉 = 只用右手食指扳機(錄 demo 時比較穩)")]
     public bool useDepth = true;
@@ -25,8 +41,8 @@ public class TongueTrigger : MonoBehaviour
     public LengthSource lengthSource = LengthSource.MicOnly;
     [Tooltip("麥克風吹龍偵測。留空會自動找")]
     public BlowMicDetector micInput;
-    [Tooltip("麥克風閘門關閉後舌頭縮回的速度(0~1 長度/秒)。有指定 Depth Input 時改用它的 Retract Speed 換算,這個值不用")]
-    public float micRetractPerSecond = 5f;
+    [Tooltip("麥克風閘門關閉後舌頭縮回的速度(0~1 長度/秒)。有指定 Depth Input 時用它的 Retract Speed 換算,但至少這麼快(2026-12-21 太晚收回:5→8)")]
+    public float micRetractPerSecond = 8f;
     [Tooltip("DepthAssist:閘門開著時舌頭變短的速度上限(0~1 長度/秒)。0 = 不限制。" +
              "2026-11-21 用 15:44 的紀錄模擬:不限制時吹氣中舌頭突然掉 8 次,每秒 5 還有 4 次,每秒 2 = 0 次")]
     public float assistMaxDropPerSecond = 2f;
@@ -63,7 +79,7 @@ public class TongueTrigger : MonoBehaviour
 
     public float maxLength = 1.5f;
     public float catchDistance = 0.3f;  // 已不使用,改看下面的 Catch Length / Width / Height
-    public float smoothing = 12f;       // 越大越跟手,延遲越小
+    public float smoothing = 18f;       // 越大越跟手,延遲越小
     public float catchAbove = 0.5f;     // t 超過這個才抓
     public float eatBelow = 0.1f;       // t 低於這個才吃
     public float threatAbove = 0.15f;   // t 超過這個,螞蟻才開始怕舌尖
@@ -74,8 +90,10 @@ public class TongueTrigger : MonoBehaviour
     public float rearmBelow = 0.3f;
     [Tooltip("勾選 = 黏到螞蟻後舌頭自動把牠捲回嘴裡(不管還有沒有在吹),Reel In Seconds 秒捲完就吃掉。不勾 = 舊行為(停止吹、舌頭縮回才吃)")]
     public bool autoReelIn = true;
-    [Tooltip("捲回嘴裡要幾秒(真實)")]
+    [Tooltip("捲回嘴裡最少幾秒(真實);距離遠的照 Reel Max Speed 會更久")]
     [Min(0.05f)] public float reelInSeconds = 0.5f;
+    [Tooltip("捲回的平均速度上限(真實公尺/秒):遠的螞蟻要花比較久,才看得到牠沿著舌頭回來。0 = 不限制,一律 Reel In Seconds 秒")]
+    [Min(0f)] public float reelMaxSpeed = 6f;
 
     [Tooltip("抓取範圍沿螞蟻身體方向的總長度(公尺)。")]
     public float catchLength = 0.6f;
@@ -98,13 +116,14 @@ public class TongueTrigger : MonoBehaviour
     public ITongueEdible Caught { get; private set; }
     public string CaughtName => Caught != null ? Caught.DisplayName : null;
     public bool StrikeWindowOpen => Time.time < windowEnd;
+    bool needRelease;
 
     bool armed = true;
     float prevExtension;
     float windowEnd = -1f;
     float caughtLength;   // 黏住時的舌頭長度
     bool reeling;         // 正在把黏到的螞蟻捲回嘴裡
-    float reelStart, reelFrom;
+    float reelStart, reelFrom, reelDuration;
     readonly System.Collections.Generic.List<ITongueEdible> candidates = new System.Collections.Generic.List<ITongueEdible>();
 
     void Awake()
@@ -112,6 +131,16 @@ public class TongueTrigger : MonoBehaviour
         // 舌頭方塊的碰撞體沒有用到(抓東西是用距離判斷),而且舌頭伸出時會擋住玩家的身體(CharacterController 會撞到自己子物件的碰撞體)
         if (tongue != null)
             foreach (var c in tongue.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+        if (roundTongue && tongue != null)
+        {
+            var mf = tongue.GetComponent<MeshFilter>();
+            if (mf != null) mf.sharedMesh = BuildCylinderZ(roundSegments);
+        }
+        if (!Mathf.Approximately(thicknessScale, 1f))
+        {
+            if (tongue != null) { var s = tongue.localScale; s.x *= thicknessScale; s.y *= thicknessScale; tongue.localScale = s; }
+            if (tip != null) tip.localScale *= thicknessScale;
+        }
     }
 
     void OnValidate()
@@ -205,6 +234,7 @@ public class TongueTrigger : MonoBehaviour
     {
         UpdateDepthToggle();
         UpdateDepthStateLabel();
+        bool reelDone = false;
         if (IsOverridden)
         {
             // 被覆寫:不讀自己的輸入,長度直接用外部給的(外部自己會平滑)
@@ -218,9 +248,10 @@ public class TongueTrigger : MonoBehaviour
             RawInput = ReadInput();
             if (reeling && Caught != null)
             {
-                // 黏到螞蟻:舌頭從黏到的長度捲回嘴裡(先慢後快),螞蟻黏在舌尖跟著回來
-                float u = Mathf.Clamp01((Time.unscaledTime - reelStart) / reelInSeconds);
-                Extension = Mathf.Lerp(reelFrom, 0f, u * u);
+                // 黏到螞蟻:舌頭從黏到的長度捲回嘴裡(一開始慢一點),螞蟻黏在舌尖沿著舌頭回來,到嘴裡才吃掉
+                float u = Mathf.Clamp01((Time.time - reelStart) / reelDuration);
+                Extension = Mathf.Lerp(reelFrom, 0f, Mathf.Pow(u, 1.5f));
+                reelDone = u >= 1f;
             }
             else
             {
@@ -246,7 +277,8 @@ public class TongueTrigger : MonoBehaviour
 
         AntWander.Threat = (Extension > threatAbove && tip != null) ? tip : null;
 
-        if (Extension < rearmBelow) armed = true;
+        // 黏過東西後:要停止吹氣(輸入也低於 Rearm Below)才能再黏,一直吹著不會捲回後又自動黏下一個
+        if (Extension < rearmBelow && (!needRelease || RawInput < rearmBelow)) { armed = true; needRelease = false; }
 
         // 由下往上跨過 catchAbove 的那一幀才開窗口,每次伸出只開一次
         if (armed && prevExtension <= catchAbove && Extension > catchAbove)
@@ -259,8 +291,10 @@ public class TongueTrigger : MonoBehaviour
         bool catchAllowed = !IsOverridden || overrideAllowCatch;
         if (Caught == null && catchAllowed && StrikeWindowOpen && Extension > catchAbove && tip != null)
             TryCatch();
-        else if (Caught != null && Extension < eatBelow)
+        // 自動捲回時要真的捲到嘴裡才吃(Eat Below × 8 公尺的舌頭 = 離嘴 0.8 公尺就消失);不是自動捲回才看 Eat Below
+        else if (Caught != null && (reeling && !IsOverridden ? reelDone : Extension < eatBelow))
         {
+            reeling = false;
             var eaten = Caught;
             Caught = null;
             eaten.OnEaten();
@@ -343,7 +377,7 @@ public class TongueTrigger : MonoBehaviour
             if (depthInput != null)
             {
                 float span = depthInput.Extended - depthInput.Retracted;
-                if (depthInput.retractSpeed > 0f && span > 0.0001f) rate = depthInput.retractSpeed / span;
+                if (depthInput.retractSpeed > 0f && span > 0.0001f) rate = Mathf.Max(micRetractPerSecond, depthInput.retractSpeed / span);
             }
             blowLength = Mathf.MoveTowards(blowLength, 0f, rate * Time.deltaTime);
         }
@@ -397,10 +431,16 @@ public class TongueTrigger : MonoBehaviour
             tip.localPosition = new Vector3(tipLocal.x, tipLocal.y, z);
             best.OnCaught(tip);
             Caught = best;
+            // 一次伸出只能黏一個:關掉這次的窗口,要縮回(低於 Rearm Below)再伸出才會再黏
+            // (2026-12-21 使用者:吃完第一隻時窗口還開著,舌頭又伸出去就掃到第二隻)
+            windowEnd = 0f;
+            armed = false;
+            needRelease = true;
             if (autoReelIn)
             {
                 reeling = true;
-                reelStart = Time.unscaledTime;
+                reelStart = Time.time;
+                reelDuration = Mathf.Max(0.05f, reelInSeconds, reelMaxSpeed > 0f ? z / reelMaxSpeed : 0f);
                 reelFrom = maxLength > 0f ? Mathf.Min(Extension, z / maxLength) : 0f;
             }
             return;
@@ -412,5 +452,112 @@ public class TongueTrigger : MonoBehaviour
         if (!e.CanBeCaught) return;
         float d = e.CatchValue(this, tipPos);
         if (d < bestD) { bestD = d; best = e; }
+    }
+
+    Transform bulge;
+    Renderer tongueRenderer, bulgeRenderer;
+    float bulgeNow = 1f, bulgeVel;
+    bool wasTouching;
+    readonly Collider[] bulgeHits = new Collider[8];
+    Transform bodyRoot;
+
+    void LateUpdate()
+    {
+        if (!tipBulge || tongue == null || tip == null) { if (bulge != null) bulge.gameObject.SetActive(false); return; }
+        if (bulge == null)
+        {
+            var mf = tongue.GetComponent<MeshFilter>();
+            tongueRenderer = tongue.GetComponent<Renderer>();
+            if (mf == null || tongueRenderer == null) { tipBulge = false; return; }
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "舌尖鼓起(執行時產生)";
+            Destroy(go.GetComponent<Collider>());
+            bulge = go.transform;
+            bulge.SetParent(tongue.parent, false);
+            bulgeRenderer = go.GetComponent<Renderer>();
+            bulgeRenderer.sharedMaterials = tongueRenderer.sharedMaterials;
+            bulgeRenderer.shadowCastingMode = tongueRenderer.shadowCastingMode;
+            go.layer = tongue.gameObject.layer;
+            var loco = GetComponentInParent<LizardLocomotion>();
+            bodyRoot = loco != null ? loco.transform : transform.root;
+        }
+        bool visible = tongueRenderer.enabled && tongueRenderer.gameObject.activeInHierarchy && CurrentLength > tongue.localScale.x * 0.5f;
+        bulge.gameObject.SetActive(visible);
+        if (!visible) { bulgeNow = 1f; bulgeVel = 0f; wasTouching = false; return; }
+
+        // 舌頭粗細(TonguePivot 座標)→ 世界半徑
+        float thick = Mathf.Max(tongue.localScale.x, tongue.localScale.y);
+        float worldRadius = thick * 0.5f * tongue.parent.lossyScale.x;
+        bool touching = Caught != null;
+        if (!touching)
+        {
+            int n = Physics.OverlapSphereNonAlloc(tip.position, worldRadius * bulgeTouchRadius, bulgeHits, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n && !touching; i++)
+            {
+                var c = bulgeHits[i];
+                if (c == null || (bodyRoot != null && c.transform.IsChildOf(bodyRoot))) continue;
+                touching = true;
+            }
+        }
+        if (touching && !wasTouching) bulgeVel += bulgePop * bulgeSpeed;   // 剛碰到:彈一下
+        wasTouching = touching;
+        float target = touching ? bulgeScale : 1f;
+        // 彈簧:往目標拉、帶一點阻尼,會稍微超過再回來
+        float k = bulgeSpeed * bulgeSpeed, d = 2f * 0.55f * bulgeSpeed;
+        bulgeVel += (k * (target - bulgeNow) - d * bulgeVel) * Time.deltaTime;
+        bulgeNow = Mathf.Max(0.5f, bulgeNow + bulgeVel * Time.deltaTime);
+
+        bulge.localPosition = new Vector3(tongue.localPosition.x, tongue.localPosition.y, CurrentLength);
+        bulge.localRotation = tongue.localRotation;
+        bulge.localScale = Vector3.one * thick * bulgeNow;
+    }
+
+    void OnDisable() { if (bulge != null) bulge.gameObject.SetActive(false); }
+
+    // 單位圓柱:直徑 1、沿 Z 從 -0.5 到 0.5(跟 Unity 方塊一樣大小和中心),所以縮放和位置的算法都不用改
+    static Mesh cylinderCache;
+    static Mesh BuildCylinderZ(int seg)
+    {
+        if (cylinderCache != null && cylinderCache.vertexCount == (seg + 1) * 2 + (seg + 2) * 2) return cylinderCache;
+        var v = new System.Collections.Generic.List<Vector3>();
+        var n = new System.Collections.Generic.List<Vector3>();
+        var uv = new System.Collections.Generic.List<Vector2>();
+        var tri = new System.Collections.Generic.List<int>();
+        for (int i = 0; i <= seg; i++)
+        {
+            float a = i * Mathf.PI * 2f / seg;
+            var d = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+            v.Add(d * 0.5f + Vector3.back * 0.5f); n.Add(d); uv.Add(new Vector2((float)i / seg, 0f));
+            v.Add(d * 0.5f + Vector3.forward * 0.5f); n.Add(d); uv.Add(new Vector2((float)i / seg, 1f));
+        }
+        for (int i = 0; i < seg; i++)
+        {
+            int b = i * 2;
+            tri.Add(b); tri.Add(b + 2); tri.Add(b + 1);
+            tri.Add(b + 1); tri.Add(b + 2); tri.Add(b + 3);
+        }
+        for (int cap = 0; cap < 2; cap++)
+        {
+            float z = cap == 0 ? -0.5f : 0.5f;
+            var nz = cap == 0 ? Vector3.back : Vector3.forward;
+            int c = v.Count;
+            v.Add(new Vector3(0f, 0f, z)); n.Add(nz); uv.Add(new Vector2(0.5f, 0.5f));
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg;
+                v.Add(new Vector3(Mathf.Cos(a) * 0.5f, Mathf.Sin(a) * 0.5f, z)); n.Add(nz);
+                uv.Add(new Vector2(0.5f + Mathf.Cos(a) * 0.5f, 0.5f + Mathf.Sin(a) * 0.5f));
+            }
+            for (int i = 0; i < seg; i++)
+            {
+                if (cap == 0) { tri.Add(c); tri.Add(c + 2 + i); tri.Add(c + 1 + i); }
+                else { tri.Add(c); tri.Add(c + 1 + i); tri.Add(c + 2 + i); }
+            }
+        }
+        var m = new Mesh { name = "TongueCylinder" };
+        m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(tri, 0);
+        m.RecalculateBounds();
+        cylinderCache = m;
+        return m;
     }
 }

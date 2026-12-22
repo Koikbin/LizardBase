@@ -22,7 +22,7 @@ public class AntWander : MonoBehaviour, ITongueEdible
     public float fleeTipRadius = 0.3f;       // 舌尖靠近多近會逃(水平距離)
     public float fleeTipHeight = 0.3f;       // 舌尖和螞蟻的高度差在這之內才算靠近(玩家身體也用這個)
     [Tooltip("玩家身體(CharacterController 外緣)水平距離多近會逃,和舌尖靠近一樣會驚動附近的螞蟻。0 = 身體靠近不逃")]
-    public float fleeBodyRadius = 0.3f;
+    public float fleeBodyRadius = 0.2f;
     public float alarmRadius = 1.0f;         // 一隻逃時,多近的鄰居也逃
     public float eatAlarmRadius = 1.5f;      // 有螞蟻被吃掉時,離牠被抓的地方多近的螞蟻會逃
     public float fleeSpeed = 0.8f;
@@ -115,6 +115,14 @@ public class AntWander : MonoBehaviour, ITongueEdible
     bool HasPath => path != null && path.Points.Length > 0;
 
     void OnEnable() { All.Add(this); }
+
+    /// 搬到新的位置,之後繞著這裡遊走(MissionHub 把森林螞蟻沿路線分布時用;Start 先跑過也不會走回舊位置)
+    public void SetHome(Vector3 position, Quaternion rotation)
+    {
+        transform.SetPositionAndRotation(position, rotation);
+        home = position;
+        target = position;
+    }
     void OnDisable() { All.Remove(this); }
 
     void Start()
@@ -146,8 +154,7 @@ public class AntWander : MonoBehaviour, ITongueEdible
 
         if (IsCaught)
         {
-            if (holder != null) transform.position = holder.position;
-            return;
+            return;   // 位置在 LateUpdate 跟著舌尖(等舌頭這一幀的長度算完)
         }
 
         // 玩家身體靠近 → 遠離身體;舌尖靠近 → 遠離舌尖;都會通知附近的。
@@ -609,12 +616,54 @@ public class AntWander : MonoBehaviour, ITongueEdible
     }
     public string DisplayName => name;
 
-    public void SetCaught(Transform by) { IsCaught = true; holder = by; caughtAt = transform.position; }
+    public void SetCaught(Transform by)
+    {
+        IsCaught = true;
+        holder = by;
+        caughtAt = transform.position;
+        caughtRotation = transform.rotation;
+        caughtScale = transform.localScale;
+        caughtTime = Time.time;
+        caughtTipZ = by != null ? by.localPosition.z : 0f;
+    }
 
-    public void Release() { IsCaught = false; holder = null; }
+    public void Release()
+    {
+        if (IsCaught) RestoreAfterCaught();
+        IsCaught = false;
+        holder = null;
+    }
+
+    // ---- 被舌頭黏住:踩在舌尖上、頭朝玩家的嘴,沿著舌頭被拉回來,快到嘴邊時縮小(吞下去) ----
+    const float StickSeconds = 0.12f;          // 從原地貼到舌尖、轉正要幾秒
+    const float SwallowMeters = 1f;            // 離嘴這麼近(真實公尺)開始縮小
+    const float SwallowScale = 0.15f;          // 到嘴裡時剩多大
+    Quaternion caughtRotation;
+    Vector3 caughtScale = Vector3.one;
+    float caughtTime, caughtTipZ;
+
+    void RestoreAfterCaught()
+    {
+        transform.localScale = caughtScale;
+        transform.rotation = caughtRotation;
+    }
+
+    void LateUpdate()
+    {
+        if (!IsCaught || holder == null) return;
+        float u = Mathf.SmoothStep(0f, 1f, (Time.time - caughtTime) / StickSeconds);
+        // holder = 舌尖,往前(+Z)是舌頭伸出的方向;螞蟻的頭朝反方向(朝嘴)
+        Quaternion along = Quaternion.LookRotation(-holder.forward, holder.up) * Quaternion.Euler(0f, yawOffsetDeg, 0f);
+        transform.SetPositionAndRotation(Vector3.Lerp(caughtAt, holder.position, u), Quaternion.Slerp(caughtRotation, along, u));
+        // 舌尖的本地 Z = 離嘴多遠(真實公尺);一開始就很近的,從原本大小縮到嘴裡
+        float from = Mathf.Min(SwallowMeters, caughtTipZ);
+        float k = from > 1e-4f ? Mathf.Clamp01(holder.localPosition.z / from) : 1f;
+        transform.localScale = caughtScale * Mathf.Lerp(SwallowScale, 1f, k);
+    }
 
     public void Eat()
     {
+        if (IsCaught) RestoreAfterCaught();
         IsCaught = false;
         holder = null;
         eaten = true;

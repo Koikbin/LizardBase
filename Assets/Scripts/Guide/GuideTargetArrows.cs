@@ -19,6 +19,8 @@ public class GuideTargetArrows : MonoBehaviour
     [Min(0.005f)] public float markerLength = 0.08f;
     [Min(0.005f)] public float markerWidth = 0.07f;
     [Min(0f)] public float markerBob = 0.02f;
+    [Tooltip("目標箭頭看起來至少多大(視角,度):目標很遠時自動放大。0 = 不放大")]
+    [Min(0f)] public float minMarkerDegrees = 4f;
 
     [Header("視野邊緣箭頭(真實公尺 / 度)")]
     public bool showEdgeArrow = true;
@@ -140,7 +142,16 @@ public class GuideTargetArrows : MonoBehaviour
         if (markerRenderer.enabled != showMarker) markerRenderer.enabled = showMarker;
         if (showMarker)
         {
-            markerRoot.position = new Vector3(targetPos.x, targetBounds.max.y + markerHeight + markerLength * 0.5f + markerBob * wave, targetPos.z);
+            // 遠的時候放大:看起來至少 Min Marker Degrees 度(2026-12-22:地洞傳送門在 15 m 外,8 cm 的箭頭看不到)
+            float k = 1f;
+            if (head != null && minMarkerDegrees > 0f)
+            {
+                float d = Vector3.Distance(head.position, targetPos);
+                float want = 2f * d * Mathf.Tan(minMarkerDegrees * 0.5f * Mathf.Deg2Rad);
+                k = Mathf.Max(1f, want / Mathf.Max(0.001f, markerLength));
+            }
+            markerRoot.localScale = Vector3.one * k;
+            markerRoot.position = new Vector3(targetPos.x, targetBounds.max.y + (markerHeight + markerLength * 0.5f + markerBob * wave) * k, targetPos.z);
             Vector3 toEye = head != null ? head.position - markerRoot.position : -Vector3.forward;
             toEye.y = 0f;
             if (toEye.sqrMagnitude < 1e-8f) toEye = Vector3.forward;

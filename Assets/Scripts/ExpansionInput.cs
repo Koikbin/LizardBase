@@ -13,7 +13,7 @@ public class ExpansionInput : MonoBehaviour
 
     [Tooltip("玩家的基本大小(OVRCameraRig 的縮放)。0.25 = 世界看起來大 4 倍;膨脹是在這個大小上再乘 1~Max Scale")]
     public float baseScale = 1f;
-    public float maxScale = 2f;
+    public float maxScale = 6f;
     [Tooltip("在視野裡顯示膨脹的數值(除錯用)。關掉時只有校準中(或按左手 X 重新校準)才顯示提示")]
     public bool showDisplay = false;
     public float deadZone = 0.05f;
@@ -312,10 +312,47 @@ public class ExpansionInput : MonoBehaviour
         }
     }
 
+    // ================= 手短暫追蹤不到 =================
+    // 用手時,手舉太高(離開頭盔鏡頭)或被擋住會追蹤不到,錨點停在怪的位置,距離會亂跳(2026-12-21 紀錄:一不見距離就變 1.00)。
+    // 追蹤不到 Hand Loss Hold Seconds 秒內:沿用最後一次兩手都追蹤到時的距離;超過:當作沒在膨脹(手勢 0)。
+    [Header("手短暫追蹤不到(用手時)")]
+    [Tooltip("一隻手追蹤不到時,這麼多秒內沿用不見之前的雙手距離;超過就當作沒在膨脹。0 = 不沿用(馬上當作沒在膨脹)")]
+    [Min(0f)] public float handLossHoldSeconds = 0.8f;
+    [Tooltip("目前是否有手追蹤不到(唯讀)")]
+    public bool handLost;
+    float lastValidDistance = -1f, handLostSince = -1f;
+    float lastValidHeightDiff;   // 最後一次兩手都追蹤到時的高低差(真實公尺)
+    bool handLostTooLong;
+    /// 有手追蹤不到超過 Hand Loss Hold Seconds 秒(手勢當作 0)
+    public bool HandLostTooLong => handLostTooLong;
+    /// 這一幀兩手不對稱:手肘角度差太多(給示範動畫看哪裡沒做好)
+    public bool AsymElbow { get; private set; }
+    /// 這一幀兩手不對稱:兩手一高一低
+    public bool AsymHeight { get; private set; }
+
+    void UpdateHandLossHold()
+    {
+        handLost = handLostTooLong = false;
+        var hi = HandInput.Instance;
+        if (!UsingHands || hi == null) { handLostSince = -1f; return; }
+        if (hi.left.valid && hi.right.valid)
+        {
+            lastValidDistance = distance;
+            lastValidHeightDiff = Mathf.Abs(leftHand.localPosition.y - rightHand.localPosition.y);
+            handLostSince = -1f;
+            return;
+        }
+        handLost = true;
+        if (handLostSince < 0f) handLostSince = Time.time;
+        if (lastValidDistance >= 0f && Time.time - handLostSince <= handLossHoldSeconds) distance = lastValidDistance;
+        else handLostTooLong = true;
+    }
+
     void Update()
     {
         // 用手相對於追蹤空間的本地座標，不受 rig 縮放影響
         distance = Vector3.Distance(leftHand.localPosition, rightHand.localPosition);
+        UpdateHandLossHold();
         UpdateStillness();
 
         // 文字跟著頭走
@@ -375,6 +412,7 @@ public class ExpansionInput : MonoBehaviour
             fistsHeld = leftFistHeld && rightFistHeld;
             gripsHeld = fistsHeld;
             if (NeedHold && !fistsHeld) gestureT = 0f;
+            if (handLostTooLong) gestureT = 0f;
         }
         else if (requireGripButtons)
         {
@@ -391,6 +429,12 @@ public class ExpansionInput : MonoBehaviour
             var hi = HandInput.Instance;
             reasonSb.Append($"沒雙手握拳(左 {(hi.left.valid ? (leftFistHeld ? "拳" : "開") + hi.left.fist01.ToString("F2") : "追蹤不到")} 右 {(hi.right.valid ? (rightFistHeld ? "拳" : "開") + hi.right.fist01.ToString("F2") : "追蹤不到")}) ");
         }
+        if (hands && handLost)
+        {
+            var hi = HandInput.Instance;
+            string which = !hi.left.valid && !hi.right.valid ? "雙手" : !hi.left.valid ? "左手" : "右手";
+            reasonSb.Append(handLostTooLong ? $"{which}追蹤不到超過 {handLossHoldSeconds:F1} 秒 " : $"{which}追蹤不到(沿用之前的距離) ");
+        }
         if (useElbow && Required && !(ElbowReady && elbowCalibrated)) reasonSb.Append(ElbowReady ? "手肘沒校準 " : "手肘追蹤不到 ");
 
         float t = gestureT;
@@ -404,12 +448,17 @@ public class ExpansionInput : MonoBehaviour
         if (expansionBlocked) { t = 0f; reasonSb.Append("關卡擋住 "); }
 
         // 兩手要對稱張開:手肘角度差太多、或兩手一高一低 → 不算膨脹
+        AsymElbow = AsymHeight = false;
         if (t >= deadZone)
         {
             float elbowDiff = ElbowReady ? Mathf.Abs(elbow.leftAngle - elbow.rightAngle) : 0f;
-            float heightDiff = Mathf.Abs(leftHand.localPosition.y - rightHand.localPosition.y);
+            // 手追蹤不到時錨點停在舊位置(玩家爬牆移動後高低差會變成 1.3 m),改用最後一次兩手都追蹤到時的高低差
+            // (2026-12-22 紀錄:左手不見的 0.8 秒寬限期內,高低差 1.37 m 照樣把手勢壓成 0)
+            float heightDiff = handLost ? lastValidHeightDiff : Mathf.Abs(leftHand.localPosition.y - rightHand.localPosition.y);
             bool elbowBad = maxElbowAngleDiff > 0f && ElbowReady && elbowDiff > maxElbowAngleDiff;
             bool heightBad = maxHandHeightDiff > 0f && heightDiff > maxHandHeightDiff;
+            AsymElbow = elbowBad;
+            AsymHeight = heightBad;
             if (elbowBad || heightBad)
             {
                 if (logAsymmetryBlock && Time.time - lastAsymmetryLog >= 0.5f)
@@ -424,7 +473,11 @@ public class ExpansionInput : MonoBehaviour
         }
         if (t < deadZone) t = 0f;
 
-        // 手抓著牆或地面中(或剛放開):膨脹大小不變,手才不會被推離牆面
+        float targetScale = Mathf.Lerp(1f, maxScale, t);
+
+        // 手抓著牆或地面中(或剛放開):不能變大,手才不會被推離牆面;但可以慢慢縮回。
+        // 2026-12-21 實測:膨脹擋下天敵後接著爬向實驗室,原本「大小完全不變」讓身體一直卡在膨脹,連進了實驗室都還是大的
+        bool climbFrozen = false;
         if (freezeWhileClimbing)
         {
             if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
@@ -435,16 +488,15 @@ public class ExpansionInput : MonoBehaviour
             else if (locomotion != null && (locomotion.IsClimbing || locomotion.IsLeftGrabbing || locomotion.IsRightGrabbing)) lastClimbTime = Time.time;
             if (Time.time - lastClimbTime < climbFreezeHoldSeconds)
             {
-                velocity = 0f;
-                reasonSb.Append("手抓著牆或地面(凍住) ");
-                BlockReason = reasonSb.ToString().Trim();
-                return;
+                climbFrozen = true;
+                velocity = 0f;   // 平滑的殘留速度不要讓它再往上漲
+                reasonSb.Append("手抓著牆或地面(不變大,只縮回) ");
+                if (targetScale > scale) targetScale = scale;
             }
         }
         BlockReason = reasonSb.ToString().Trim();
 
-        float targetScale = Mathf.Lerp(1f, maxScale, t);
-        if (expansionBlocked && blockedShrinkSeconds > 0f && scale > targetScale)
+        if ((expansionBlocked || climbFrozen) && blockedShrinkSeconds > 0f && scale > targetScale)
         {
             // 擋住膨脹:等速慢慢縮回,不要瞬間歸零
             float rate = Mathf.Max(0.0001f, maxScale - 1f) / blockedShrinkSeconds;

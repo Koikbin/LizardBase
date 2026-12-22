@@ -90,7 +90,8 @@ public static class GuideRigUtil
     // radius > 0 = 地面凹凸不平:在點周圍一圈(半徑 radius)多取幾個點,取最高的地面
     public static Vector3 KeepAboveGround(Vector3 point, float eyeY, float clearance, float radius = 0f)
     {
-        float fromY = Mathf.Max(point.y, eyeY) + 0.01f;
+        // 從眼睛上方一點開始找:前面是上坡時,點正上方的地面可能比眼睛還高(原本從眼睛高度往下找會穿過地面,找到下一層或找不到)
+        float fromY = Mathf.Max(point.y, eyeY) + Mathf.Max(0.01f, clearance * 2f);
         float search = fromY - point.y + clearance + 1f;
         float top = float.MinValue;
         int n = radius > 0f ? 9 : 1;

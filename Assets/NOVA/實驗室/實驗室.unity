@@ -1097,7 +1097,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &200602570
 Transform:
   m_ObjectHideFlags: 0
@@ -3701,6 +3701,7 @@ GameObject:
   - component: {fileID: 569467271}
   - component: {fileID: 569467272}
   - component: {fileID: 569467273}
+  - component: {fileID: 569467274}
   m_Layer: 2
   m_Name: LizardBody
   m_TagString: Untagged
@@ -3741,6 +3742,13 @@ MonoBehaviour:
   groundOffset: 0
   yawDeadZone: 60
   turnSharpness: 6
+  followTorso: 1
+  locomotion: {fileID: 0}
+  handsWeight: 0.7
+  torsoDeadZone: 8
+  torsoTurnSharpness: 5
+  torsoSmoothTime: 0.35
+  minHandsApart: 0.15
   hideBones: []
 --- !u!114 &569467273
 MonoBehaviour:
@@ -3792,8 +3800,55 @@ MonoBehaviour:
   symmetrizeShoulders: 1
   locomotion: {fileID: 1823779645}
   plantMaxReach: 0.97
+  stepInsteadOfSlide: 1
+  frontStepSeconds: 0.2
+  frontStepHeight: 0.25
+  leftForearmAttachments:
+  - {fileID: 5385744255680622748}
+  - {fileID: 2353959368937976320}
+  maxOutwardDegrees: 90
+  maxInwardDegrees: 15
   elbowDirection: {x: 1, y: 0.3, z: -0.5}
   maxBendPlaneTurnSpeed: 540
+--- !u!114 &569467274
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 569467270}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1412422045548d749a5355fa911daea8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LizardHindLegs
+  leftUpper: {fileID: 4699413160008407966}
+  leftLower: {fileID: 477286061536724657}
+  rightUpper: {fileID: 3259732813658976344}
+  rightLower: {fileID: 9087469492805663777}
+  skin: {fileID: 2065918860872890967}
+  symmetrizeHips: 1
+  locomotion: {fileID: 1823779645}
+  homeOutward: 0.22
+  homeForward: 0.05
+  footLift: 0
+  maxReachFraction: 0.92
+  pairedStepDistance: 0
+  fallbackAfterSeconds: 2
+  stepDistance: 0.2
+  stepSeconds: 0.22
+  stepHeight: 0.3
+  overshoot: 0.5
+  snapDistance: 3
+  pushOffHeelDegrees: 15
+  swingSoleBackDegrees: 60
+  toeTurnSharpness: 12
+  kneeDirection: {x: 1, y: 0.7, z: 0}
+  maxBendPlaneTurnSpeed: 540
+  tuckWhenNotGrounded: 1
+  tuckOffset: {x: 0.45, y: -0.45, z: -0.55}
+  tuckSharpness: 10
+  logSteps: 0
 --- !u!1 &569986628
 GameObject:
   m_ObjectHideFlags: 0
@@ -6603,10 +6658,6 @@ PrefabInstance:
       propertyPath: showRestartLevel
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 8314311041429647498, guid: d71545738f2cbc64d8ccaa33a8664c20, type: 3}
-      propertyPath: buttonSpacingMeters
-      value: 0.13
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -8837,7 +8888,6 @@ GameObject:
   - component: {fileID: 1406137288}
   - component: {fileID: 1406137290}
   - component: {fileID: 1406137289}
-  - component: {fileID: 1406137291}
   m_Layer: 0
   m_Name: "\u9078\u64C7\u624B\u628A\u6216\u5F92\u624B"
   m_TagString: Untagged
@@ -8875,11 +8925,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuideCrawlRelay
   runner: {fileID: 6955993027717456156}
-  stepNumber: 7
+  stepNumber: 6
   player: {fileID: 1823779647}
   crawlMeters: 1.5
   eventName: crawled
   lockMovementBeforeStep: 1
+  lockAfterCrawled: 0
 --- !u!114 &1406137290
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8893,32 +8944,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InputModeChoice
   runner: {fileID: 6955993027717456156}
-  stepNumber: 1
+  stepNumber: 3
   doneEvent: input_chosen
   controllersButton: {fileID: 1943868445}
   handsButton: {fileID: 1728611008}
   controllersEvent: choose_controllers
   handsEvent: choose_hands
+  waitTimeoutSeconds: 4
+  controllersWaitLabel: "\u8ACB\u62FF\u8D77\u624B\u628A"
+  handsWaitLabel: "\u8ACB\u653E\u4E0B\u624B\u628A"
   pickUpControllersHint: "\u8ACB\u62FF\u8D77\u5169\u652F\u624B\u628A"
   putDownControllersHint: "\u8ACB\u653E\u4E0B\u624B\u628A\uFF0C\u628A\u96D9\u624B\u8209\u5230\u773C\u524D"
   detectedControllersLine: "\u5DF2\u5207\u63DB\u6210\u624B\u628A"
   detectedHandsLine: "\u5DF2\u5207\u63DB\u6210\u5F92\u624B"
---- !u!114 &1406137291
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1406137287}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3b857f721bc934741a81fa37b433a5c9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GuidePauseTutorial
-  runner: {fileID: 6955993027717456156}
-  stepNumber: 2
-  controllersHint: "\u6309\u4E00\u4E0B\u5DE6\u624B\u628A\u7684 \u2261 \u9375\u3000\u6253\u958B\u66AB\u505C\u9078\u55AE\n\u518D\u78B0\u300C\u7E7C\u7E8C\u904A\u6232\u300D\u56DE\u4F86"
-  handsHint: "\u770B\u8457\u5DE6\u624B\u638C\u5FC3\u3000\u98DF\u6307\u548C\u62C7\u6307\u634F\u4E00\u4E0B\u3000\u6253\u958B\u66AB\u505C\u9078\u55AE\n\u518D\u78B0\u300C\u7E7C\u7E8C\u904A\u6232\u300D\u56DE\u4F86"
+  timeoutLine: "\u62FF\u8D77\u6216\u653E\u4E0B\u624B\u628A\u3000\u6703\u81EA\u52D5\u5207\u63DB"
 --- !u!1 &1416784164
 GameObject:
   m_ObjectHideFlags: 0
@@ -9005,7 +9044,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1446580908}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f26718b62834f254ab653c35a6db9061, type: 3}
   m_Name: 
@@ -9018,7 +9057,7 @@ MonoBehaviour:
   rig: {fileID: 1911769341}
   cam: {fileID: 1911769342}
   baseScale: 0.25
-  maxScale: 2
+  maxScale: 3.5
   showDisplay: 0
   deadZone: 0.05
   smoothTime: 0.08
@@ -9030,7 +9069,7 @@ MonoBehaviour:
   gripLeft: 0
   gripRight: 0
   gripsHeld: 0
-  requireFistWithHands: 1
+  requireFistWithHands: 0
   expansionFistAt: 0.3
   fistsHeld: 0
   expansionBlocked: 0
@@ -9066,6 +9105,8 @@ MonoBehaviour:
   elbowCalibrated: 0
   minA: 0
   maxA: 0
+  handLossHoldSeconds: 0.8
+  handLost: 0
 --- !u!4 &1446580910
 Transform:
   m_ObjectHideFlags: 0
@@ -9116,6 +9157,7 @@ MonoBehaviour:
   speakMain: 1
   speakCompleteLine: 1
   speakHints: 1
+  speakInstructions: 1
   micGuard: 1
   micGuardTailSeconds: 0.25
   logVoice: 1
@@ -9594,8 +9636,8 @@ MonoBehaviour:
   extraElevationDeg: 15
   minElevationDeg: -60
   maxElevationDeg: 75
-  minRange: 0.2
-  maxRange: 1.5
+  minRange: 0.24
+  maxRange: 1.8
   gravity: 9.81
   writeLogFile: 0
   burstLogFileName: launch_bursts.txt
@@ -10378,7 +10420,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2033998984389440352, guid: f0ce107bb04256b4b9b256a4cf62f8a9, type: 3}
       propertyPath: showAtStepNumber
-      value: 6
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 4833930327913192121, guid: f0ce107bb04256b4b9b256a4cf62f8a9, type: 3}
       propertyPath: m_Name
@@ -11224,6 +11266,8 @@ MonoBehaviour:
   showMode: 0
   calibratedEvent: ground_calibrated
   appearDelay: 1
+  waitVoiceQuietSeconds: 0.6
+  waitVoiceMaxSeconds: 25
   label: "\u6821\u6E96\u5730\u9762"
   pressEvent: ground_calibrate_press
   forwardMeters: 0.4
@@ -11821,14 +11865,9 @@ MonoBehaviour:
   tipForwardMeters: 0.05
   useHandTrackingFingertip: 1
   dwellSeconds: 0.2
-  touchBoxMarginMeters: 0.03
-  touchBoxFrontMeters: 0.05
-  touchBoxBackMeters: 0.12
-  lizardFingertipOffset: {x: 0, y: -0.04, z: 0.09}
-  pressOnPassThrough: 1
   acceptLeftHand: 1
   acceptRightHand: 1
-  logHandsEverySeconds: 0
+  logHandsEverySeconds: 1
   sprite: {fileID: 0}
   label: "\u5F92\u624B"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -11843,6 +11882,7 @@ MonoBehaviour:
   iconGapMeters: 0.01
   iconYaw: 180
   iconHoverScale: 1.1
+  iconImagesUnlit: 1
   showTouchHint: 1
   touchHintText: "\u4F38\u624B\u78B0\u9019\u88E1"
   hintUntilPresses: 2
@@ -11852,6 +11892,14 @@ MonoBehaviour:
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
+  touchMarginMeters: 0.03
+  frontDepthMeters: 0.06
+  backDepthMeters: 0.15
+  instantPressDepthMeters: 0.02
+  instantPress: 0
+  holdFrontMeters: 0.03
+  minHoldSeconds: 0.2
+  holdGraceSeconds: 0.08
 --- !u!1001 &1743257034
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12177,8 +12225,9 @@ MonoBehaviour:
   tonalThresholdDb: 25
   tonalHoldThresholdDb: 18
   tonalWindowSeconds: 0.15
-  onsetSeconds: 0.1
-  releaseSeconds: 0.3
+  onsetSeconds: 0.04
+  blockWhileVoice: 0
+  releaseSeconds: 0.2
   holdMarginDb: 10
   maxOpenSeconds: 10
   rearmQuietSeconds: 0.5
@@ -12210,6 +12259,9 @@ MonoBehaviour:
   logMarkers: 0
   editorSpaceKeyBlow: 1
   editorKeyMarkers: 1
+  dropoutWaitSeconds: 0.12
+  ignoreDropoutFrames: 1
+  dropoutLoudPeak: 0.01
 --- !u!4 &1783850464
 Transform:
   m_ObjectHideFlags: 0
@@ -12427,9 +12479,18 @@ MonoBehaviour:
   grabWithFingers: 1
   fingerGrabRadius: 0.04
   grabAnythingZones: []
+  groundedNoClimbZones: []
   neverClimbable: []
+  neverClimbableRoots: []
+  edibleNotClimbable: 1
+  zoneClimbWithControllers: 1
+  zoneControllersLikeHands: 1
+  controllerReleaseGrace: 0.3
+  controllerZoneGroundMargin: 0.2
+  controllerZoneGrabRadius: 0.5
+  controllerZoneReleaseRadius: 0.6
   zoneGrabRadius: 0.3
-  zoneReleaseRadius: 0.4
+  zoneReleaseRadius: 0.55
   zoneWallMaxNormalY: 0.7
   pullGain: 1.5
   climbPullGain: 1
@@ -12440,8 +12501,8 @@ MonoBehaviour:
   gravity: -9.8
   climbWithoutGrip: 1
   useHandTracking: 1
-  groundGrabMargin: 0.04
-  groundReleaseMargin: 0.07
+  groundGrabMargin: 0.08
+  groundReleaseMargin: 0.11
   requirePalmDownWithHands: 0
   steerByHead: 1
   enableHandSnapTurn: 0
@@ -12517,11 +12578,18 @@ MonoBehaviour:
   climbStickToWall: 1
   climbReachUpNoPull: 1
   climbStickSearch: 0.6
+  climbStickPull: 0
+  climbStickTouch: 0.05
+  climbStickKeep: 1
+  climbStickKeepSearch: 0.3
   climbStickSpeed: 0.6
   climbStickGap: 0.01
   climbSlideOutUnderOverhang: 1
   climbOverhangProbe: 0.1
   climbOverhangHoldSeconds: 1
+  logHandHeightEverySeconds: 5
+  climbIntentHoldSeconds: 2
+  climbIntentWallMeters: 0.8
 --- !u!143 &1823779646
 CharacterController:
   m_ObjectHideFlags: 0
@@ -12556,7 +12624,7 @@ Transform:
   m_GameObject: {fileID: 1823779643}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.0096, y: 0.005, z: -0.36540002}
+  m_LocalPosition: {x: -0.0096, y: 0.005, z: -0.1154}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -13704,14 +13772,9 @@ MonoBehaviour:
   tipForwardMeters: 0.05
   useHandTrackingFingertip: 1
   dwellSeconds: 0.2
-  touchBoxMarginMeters: 0.03
-  touchBoxFrontMeters: 0.05
-  touchBoxBackMeters: 0.12
-  lizardFingertipOffset: {x: 0, y: -0.04, z: 0.09}
-  pressOnPassThrough: 1
   acceptLeftHand: 1
   acceptRightHand: 1
-  logHandsEverySeconds: 0
+  logHandsEverySeconds: 1
   sprite: {fileID: 0}
   label: "\u7528\u624B\u628A"
   font: {fileID: 11400000, guid: d58dabca18f30d14bab04b9565a52f88, type: 2}
@@ -13726,6 +13789,7 @@ MonoBehaviour:
   iconGapMeters: 0.01
   iconYaw: 180
   iconHoverScale: 1.1
+  iconImagesUnlit: 1
   showTouchHint: 1
   touchHintText: "\u4F38\u624B\u78B0\u9019\u88E1"
   hintUntilPresses: 2
@@ -13735,6 +13799,14 @@ MonoBehaviour:
   hapticAmplitude: 0.6
   hapticSeconds: 0.08
   useUnscaledTime: 0
+  touchMarginMeters: 0.03
+  frontDepthMeters: 0.06
+  backDepthMeters: 0.15
+  instantPressDepthMeters: 0.02
+  instantPress: 0
+  holdFrontMeters: 0.03
+  minHoldSeconds: 0.2
+  holdGraceSeconds: 0.08
 --- !u!1 &1965543802
 GameObject:
   m_ObjectHideFlags: 0
@@ -13783,17 +13855,25 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TongueTrigger
   tongue: {fileID: 1468372783}
   tip: {fileID: 1098193887}
+  thicknessScale: 1.5
+  roundTongue: 1
+  roundSegments: 20
+  tipBulge: 1
+  bulgeScale: 1.8
+  bulgePop: 0.35
+  bulgeSpeed: 18
+  bulgeTouchRadius: 1.3
   depthInput: {fileID: 0}
   useDepth: 1
   triggerAlsoWorks: 0
   expansion: {fileID: 1446580909}
   lengthSource: 0
   micInput: {fileID: 1783850463}
-  micRetractPerSecond: 5
+  micRetractPerSecond: 8
   assistMaxDropPerSecond: 2
   maxLength: 8
   catchDistance: 0.2
-  smoothing: 12
+  smoothing: 18
   catchAbove: 0.5
   eatBelow: 0.1
   threatAbove: 0.15
@@ -13801,6 +13881,7 @@ MonoBehaviour:
   rearmBelow: 0.3
   autoReelIn: 1
   reelInSeconds: 0.5
+  reelMaxSpeed: 6
   catchLength: 0.6
   catchWidth: 0.3
   catchHeight: 0.4
@@ -15217,7 +15298,11 @@ PrefabInstance:
     - target: {fileID: 8562402656776033444, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
       propertyPath: bodyReference
       value: 
-      objectReference: {fileID: 569467271}
+      objectReference: {fileID: 1823779647}
+    - target: {fileID: 8562402656776033444, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
+      propertyPath: logHandsEverySeconds
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -15252,8 +15337,12 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 6955993027717456156}
     - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: eatGoal
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
       propertyPath: appearAtStep
-      value: 5
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
       propertyPath: bodyReference
@@ -15265,7 +15354,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4541507850729997348, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
       propertyPath: m_LocalPosition.x
@@ -15703,7 +15792,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!1 &3964531858921307549
 GameObject:
   m_ObjectHideFlags: 0
@@ -16371,9 +16460,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2995508866963189540, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6955993027717456159}
-    - targetCorrespondingSourceObject: {fileID: 2995508866963189540, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 6955993027717456160}
   m_SourcePrefab: {fileID: 100100000, guid: 26e6ca9786469c84cab3a4634dd4ed62, type: 3}
 --- !u!114 &6955993027717456156 stripped
 MonoBehaviour:
@@ -16416,32 +16502,6 @@ MonoBehaviour:
   successLine: "\u4EFB\u52D9\u6210\u529F\uFF01||\u4F60\u8490\u96C6\u4E86\u8DB3\u5920\u7684\u6C34\u548C\u879E\u87FB\n\u63A2\u67E5\u4E86\u5730\u4E0B\u6D1E\u7A74\n\u4E5F\u62FF\u56DE\u4E86\u4EBA\u985E\u907A\u5931\u7684
     USB||\u4EBA\u985E\u7684\u5E0C\u671B\u3000\u9760\u4F60\u5EF6\u7E8C\u4E0B\u53BB\u4E86"
   pageSeconds: 0
---- !u!114 &6955993027717456160
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6955993027717456158}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1357e8aa2dc8b934997e777f35209142, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GuideMirrorPanel
-  runner: {fileID: 0}
-  stepNumber: 3
-  source: {fileID: 0}
-  sourceModel: {fileID: 0}
-  follow: {fileID: 0}
-  mirrorLayer: 31
-  distanceMeters: 0.6
-  belowEyeMeters: 0.34
-  sizeMeters: 0.34
-  textureSize: 512
-  background: {r: 0.08, g: 0.12, b: 0.2, a: 1}
-  frameColor: {r: 0.55, g: 0.85, b: 1, a: 1}
-  fieldOfView: 40
-  framePadding: 1.05
 --- !u!4 &7374525712771308749
 Transform:
   m_ObjectHideFlags: 0
@@ -16457,83 +16517,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5642377629078536154}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &7394972553662891787
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 949160391144090025, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2708444340134667508, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: runner
-      value: 
-      objectReference: {fileID: 6955993027717456156}
-    - target: {fileID: 2708444340134667508, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: shootMode
-      value: 
-      objectReference: {fileID: 1483055283}
-    - target: {fileID: 2708444340134667508, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: appearAtStep
-      value: 11
-      objectReference: {fileID: 0}
-    - target: {fileID: 3750265734843434934, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_Name
-      value: ShootButton
-      objectReference: {fileID: 0}
-    - target: {fileID: 3750265734843434934, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6766273618179429409, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
-      propertyPath: bodyReference
-      value: 
-      objectReference: {fileID: 569467271}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 4cd10197d77d4b74a88c3fd17a841eee, type: 3}
 --- !u!1 &7412822281574731449
 GameObject:
   m_ObjectHideFlags: 0
@@ -16847,7 +16830,6 @@ SceneRoots:
   - {fileID: 1483055287}
   - {fileID: 1010862126}
   - {fileID: 1939691131}
-  - {fileID: 7394972553662891787}
   - {fileID: 1037243783}
   - {fileID: 1043807163}
   - {fileID: 2065662434}

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -105,6 +106,8 @@ public class GuidePokeButton : MonoBehaviour
     public float iconYaw = 180f;
     [Tooltip("手碰到時模型放大幾倍")]
     public float iconHoverScale = 1.1f;
+    [Tooltip("勾選 = 模型上有貼圖的材質(門裡的圖片)改成不受光照,顯示圖片原本的顏色;不勾 = 照場景光照(暗的地方會變暗)")]
+    public bool iconImagesUnlit = true;
 
     [Header("新手提示")]
     [Tooltip("按鈕上方顯示上下跳動的「伸手碰這裡 ▼」,按鈕一閃一閃。玩家總共按過 Hint Until Presses 次按鈕後就不再顯示(整個 App 共用)")]
@@ -253,7 +256,7 @@ public class GuidePokeButton : MonoBehaviour
         hintRect.sizeDelta = new Vector2(Mathf.Max(sizeMeters.x, 0.16f) * MillimetersPerMeter, 70f);
         hintText = hintGo.AddComponent<TextMeshProUGUI>();
         if (font != null) hintText.font = font;
-        hintText.text = touchHintText + "\n▼";
+        hintText.text = AllowTouchHint ? touchHintText + "\n▼" : "▼";
         hintText.color = touchHintColor;
         hintText.alignment = TextAlignmentOptions.Bottom;
         hintText.fontSize = 24f;
@@ -292,6 +295,7 @@ public class GuidePokeButton : MonoBehaviour
         foreach (var r in renderers)
         {
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (iconImagesUnlit) r.sharedMaterials = UnlitImageMaterials(r.sharedMaterials);
             Matrix4x4 m = fit.worldToLocalMatrix * r.transform.localToWorldMatrix;
             Bounds lb = r.localBounds;
             for (int i = 0; i < 8; i++)
@@ -311,6 +315,34 @@ public class GuidePokeButton : MonoBehaviour
         fit.localScale = Vector3.one * scale;
         fit.localPosition = -(fit.localRotation * (b.center * scale));
         foreach (var t in iconRoot.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = visualRoot.gameObject.layer;
+    }
+
+    // 圖片材質(URP/Lit + 貼圖)換成 URP/Unlit 的複本:場景很暗時圖片才不會跟著變暗。
+    // 沒有貼圖的(門框、水晶)不動,保留原本的光影。同一個材質只複製一次,三個按鈕共用。
+    static readonly Dictionary<Material, Material> unlitCopies = new Dictionary<Material, Material>();
+    static Shader unlitShader;
+
+    static Material[] UnlitImageMaterials(Material[] mats)
+    {
+        if (unlitShader == null) unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (unlitShader == null) return mats;
+        var result = (Material[])mats.Clone();
+        for (int i = 0; i < result.Length; i++)
+        {
+            var src = result[i];
+            if (src == null || src.shader == unlitShader || !src.HasProperty("_BaseMap") || src.GetTexture("_BaseMap") == null) continue;
+            if (!unlitCopies.TryGetValue(src, out var copy) || copy == null)
+            {
+                copy = new Material(unlitShader) { name = src.name + " (原色)" };
+                copy.SetTexture("_BaseMap", src.GetTexture("_BaseMap"));
+                copy.SetTextureScale("_BaseMap", src.GetTextureScale("_BaseMap"));
+                copy.SetTextureOffset("_BaseMap", src.GetTextureOffset("_BaseMap"));
+                if (src.HasProperty("_BaseColor")) copy.SetColor("_BaseColor", src.GetColor("_BaseColor"));
+                unlitCopies[src] = copy;
+            }
+            result[i] = copy;
+        }
+        return result;
     }
 
     void SetShown(bool v)
@@ -345,7 +377,13 @@ public class GuidePokeButton : MonoBehaviour
     bool ownsInstruction;
 
     int ownPresses;
-    bool HintActive => showTouchHint && (hintUntilOwnPresses > 0 ? ownPresses < hintUntilOwnPresses : TotalPresses < hintUntilPresses);
+    // 2026-12-21 使用者要求拿掉「伸手碰這裡 ▼」字樣(和字幕下方的「低頭看胸前的按鈕 伸手碰一下」):全部按鈕一起關。
+    // 場景裡的 Show Touch Hint 勾選照舊保留,要恢復就把這個改回 true
+    public static bool AllowTouchHint = false;
+    // 2026-12-21 使用者:文字拿掉,但上下跳動的箭頭 ▼ 要保留。只有箭頭時每顆按鈕都一直顯示(手碰到、按下時藏起來),不閃按鈕、不加字幕說明
+    public static bool AllowTouchArrow = true;
+    bool ArrowOnly => !HintActive && AllowTouchArrow && showTouchHint;
+    bool HintActive => AllowTouchHint && showTouchHint && (hintUntilOwnPresses > 0 ? ownPresses < hintUntilOwnPresses : TotalPresses < hintUntilPresses);
 
     // 新手提示期間,在字幕下方說明按鈕在哪(只在字幕下方沒有別的額外說明時才放,收的時候只收自己放的)
     void UpdateHintInstruction()
@@ -455,7 +493,7 @@ public class GuidePokeButton : MonoBehaviour
         if (logHandsEverySeconds > 0f && Now >= nextHandLog)
         {
             nextHandLog = Now + logHandsEverySeconds;
-            Debug.Log($"[Guide] 按鈕「{label}」手的距離:左 {HandReport(lh, space, true)} | 右 {HandReport(rh, space, false)} | 要 ≤ {touchRadiusMeters:F2} m");
+            Debug.Log($"[Guide] 按鈕「{label}」手的距離:左 {HandReport(lh, space, true)} | 右 {HandReport(rh, space, false)} | 範圍 左右 ±{TotalWidth * 0.5f + touchBoxMarginMeters:F2} 上下 ±{TotalHeight * 0.5f + touchBoxMarginMeters:F2} 前後 -{touchBoxFrontMeters:F2}~+{touchBoxBackMeters:F2}{(armed ? "" : "(手要先離開)")}");
         }
         hovering = lIn || rIn;
 
@@ -500,7 +538,8 @@ public class GuidePokeButton : MonoBehaviour
         }
         Vector3 tip = GuideRigUtil.ToLocal(space, tipWorld);
         Vector3 center = GuideRigUtil.ToLocal(space, transform.position);
-        return $"{src} {(tip - center).magnitude:F2} m";
+        Vector3 p = transform.InverseTransformPoint(tipWorld);
+        return $"{src} {(tip - center).magnitude:F2} m(左右 {p.x:+0.00;-0.00} 上下 {p.y:+0.00;-0.00} 前後 {p.z:+0.00;-0.00})";
     }
 
     // 每隻手要檢查的點(手把:錨點前方指尖 + 看得到的蜥蜴手指尖;用手:食指指尖),上一幀在按鈕座標裡的位置
@@ -587,14 +626,14 @@ public class GuidePokeButton : MonoBehaviour
     {
         if (face == null) return;
         bool pressed = pressedUntil >= Now;
-        bool hint = HintActive && !hovering && !pressed;
+        bool hint = (HintActive || ArrowOnly) && !hovering && !pressed;
         if (hintRect != null)
         {
             if (hintRect.gameObject.activeSelf != hint) hintRect.gameObject.SetActive(hint);
             if (hint) hintRect.anchoredPosition = new Vector2(0f, IconBlockHeight * MillimetersPerMeter + 6f + 8f * Mathf.Abs(Mathf.Sin(Now * 4f)));
         }
         Color idle = normalColor;
-        if (hint) idle = Color.Lerp(normalColor, hoverColor, 0.5f + 0.5f * Mathf.Sin(Now * 5f));
+        if (hint && HintActive) idle = Color.Lerp(normalColor, hoverColor, 0.5f + 0.5f * Mathf.Sin(Now * 5f));
         face.color = pressed ? pressedColor : hovering && armed ? hoverColor : idle;
         if (iconRoot != null) iconRoot.localScale = Vector3.one * (pressed ? 0.92f : hovering && armed ? iconHoverScale : 1f);
         // 往裡陷:畫布的 +Z 朝外(離開玩家),本地單位是公釐
