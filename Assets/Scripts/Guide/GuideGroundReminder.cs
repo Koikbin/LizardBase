@@ -17,6 +17,20 @@ public class GuideGroundReminder : MonoBehaviour
         if (MissionHub.HideCalibration) return;   // 落地先選任務:開始關卡後由 MissionHub 接在進度下面顯示
         runner.SetExtraInstruction(reminder);
         showing = true;
+        SpeakOnce();
+    }
+
+    // 提醒出現時念一次(2026-12-22:這句是字幕下面的補充說明,原本不會念)。MissionHub 把提醒接在關卡進度下面時也呼叫這個
+    static bool spoken;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { spoken = false; }
+
+    public void SpeakOnce()
+    {
+        if (spoken || GameProgress.GroundCalibrated) return;
+        var v = VoiceGuide.Active;
+        if (v == null) return;
+        spoken = v.SpeakText(reminder, "校準地面提醒", 10f);
     }
 
     void OnEnable() { GuideEvents.Raised += OnEvent; }

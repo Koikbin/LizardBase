@@ -104,5 +104,17 @@
  "InfoPanel_面板_地洞_舌頭拉動": "452e1f464eea142ae3559cc7863e81d9a034359e",
  "InfoPanel_面板_森林_吐舌頭": "655caee206a81d02e6026530d281048985283ef2",
  "MissionHub_antEnoughLine": "982f9dbcc23bed4e923fe18aa7d5c6db0e1fa6be",
- "MissionHub_waterEnoughLine": "97b0cc5ec301ab16f4cc903140060b9c2f2f8dcb"
+ "MissionHub_waterEnoughLine": "97b0cc5ec301ab16f4cc903140060b9c2f2f8dcb",
+ "MissionHub_cave_completeFormat": "81d13969f227b87aced47adab06ea270a26f017e",
+ "MissionHub_forest_completeFormat": "e8013b06d1e082831cb63d40fe06115c986f5b22",
+ "MissionHub_usb_completeFormat": "ad36315fbff81f7677d391fc1d70317abda5badc",
+ "FallOutGuard_fallLine": "8898e182745827a9e9e8f704ebd40d3cb4aa44b1",
+ "GuideGroundReminder_reminder": "cb8e7b2f59cf294f1f6f1e4f018c18c2b57e4f47",
+ "HeronLevel_faceHeronLine": "ea3e6a45004d190eeafa2e99027821f14f00d6d0",
+ "HeronLevel_outsideLabLine": "9d6447add2bc210c64562e1f2403ded0b59d2165",
+ "InfoPanel_說明面板_爬行": "543d1377fcc8caf944169e105a7ae69a46c3c94c",
+ "MissionHub_oreGainedLine": "4e26f5d538f4b0ac3e07753dff47e76fc9316ece",
+ "TongueStickFeedback_pullHintLine": "6ae27f7377f708bcefbc1f6b78d9110a6f04fdb5",
+ "HeronLevel_coachHandLostLine": "667557e6f1f8fc58c17064e08f440a0ece0224fa",
+ "HeronLevel_coachLine": "b4e1cd046ad4961e09f5f0689fe76acf862adf53"
 }

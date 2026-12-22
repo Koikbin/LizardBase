@@ -8875,6 +8875,7 @@ MonoBehaviour:
   crawlMeters: 1.5
   eventName: crawled
   lockMovementBeforeStep: 1
+  lockAfterCrawled: 0
 --- !u!114 &1406137290
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9001,7 +9002,7 @@ MonoBehaviour:
   rig: {fileID: 1911769341}
   cam: {fileID: 1911769342}
   baseScale: 0.25
-  maxScale: 2
+  maxScale: 3.5
   showDisplay: 0
   deadZone: 0.05
   smoothTime: 0.08
@@ -9579,8 +9580,8 @@ MonoBehaviour:
   extraElevationDeg: 15
   minElevationDeg: -60
   maxElevationDeg: 75
-  minRange: 0.2
-  maxRange: 1.5
+  minRange: 0.24
+  maxRange: 1.8
   gravity: 9.81
   writeLogFile: 0
   burstLogFileName: launch_bursts.txt
@@ -12519,6 +12520,8 @@ MonoBehaviour:
   climbOverhangProbe: 0.1
   climbOverhangHoldSeconds: 1
   logHandHeightEverySeconds: 5
+  climbIntentHoldSeconds: 2
+  climbIntentWallMeters: 0.8
 --- !u!143 &1823779646
 CharacterController:
   m_ObjectHideFlags: 0

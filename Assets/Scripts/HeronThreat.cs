@@ -189,6 +189,13 @@ public class HeronThreat : MonoBehaviour
     public bool strikeAsSoonAsHeld = false;
     [Tooltip("膨脹要連續撐住幾秒(真實)天敵才咬下去")]
     [Min(0f)] public float holdSecondsToStrike = 0.4f;
+    [Tooltip("撐住的時候膨脹掉到門檻以下這麼短的時間(真實秒)不算放掉,撐住的計時不重來(手肘追蹤抖一下)。0 = 一掉就重來")]
+    [Min(0f)] public float holdDropToleranceSeconds = 0.2f;
+    [Tooltip("判定看「預告結束前這麼多秒(真實)」內膨脹的最大值;和 Bite Grace Seconds 取大的。2026-12-22 紀錄:最後半秒手肘從 0.46 掉到 0.28 就失敗")]
+    [Min(0f)] public float judgeWindowSeconds = 0.6f;
+
+    /// 天敵關:true = 預告的倒數暫停(天敵停在現在的姿勢,不會撲出去),讓玩家熟悉膨脹手勢。撐住就咬(擋下)照常判定
+    public bool WindupPaused { get; set; }
 
     [Header("咬的節奏")]
     [Tooltip("停下來之後,等幾秒才咬第一口。")]
@@ -1108,13 +1115,21 @@ public class HeronThreat : MonoBehaviour
                     break;   // offset、tilt 維持 0
                 }
 
+                // 倒數暫停:預告的起點、終點跟著往後推,進度和剩餘時間都停住
+                if (WindupPaused)
+                {
+                    windupRealStart += Time.deltaTime;
+                    windupStart += HeronDeltaTime;
+                    phaseEnd += HeronDeltaTime;
+                }
+
                 float t = WindupProgress01;
                 float s = Mathf.SmoothStep(0f, 1f, t);
                 offset = -windupBackDistance * s;
                 tilt = windupTiltDeg * s;
 
                 // 預告結束前 biteGraceSeconds 內的最大膨脹值(含結束那一幀);預告用真實時間時,這段也用真實時間
-                if (WindupSecondsLeft <= biteGraceSeconds)
+                if (!WindupPaused && WindupSecondsLeft <= Mathf.Max(biteGraceSeconds, judgeWindowSeconds))
                     judgeMax = Mathf.Max(judgeMax, ReadExpand());
 
                 // 撐住就馬上咬:膨脹到擋得住、連續撐住 holdSecondsToStrike 秒 → 現在就判定(擋下),天敵關控制器會恢復正常速度
@@ -1123,6 +1138,7 @@ public class HeronThreat : MonoBehaviour
                     float e = ReadExpand();
                     if (e >= expandThreshold)
                     {
+                        lastHeldReal = Time.time;
                         if (heldSinceReal < 0f) heldSinceReal = Time.time;
                         if (Time.time - heldSinceReal >= holdSecondsToStrike)
                         {
@@ -1134,7 +1150,7 @@ public class HeronThreat : MonoBehaviour
                             break;
                         }
                     }
-                    else heldSinceReal = -1f;
+                    else if (Time.time - lastHeldReal > holdDropToleranceSeconds) heldSinceReal = -1f;
                 }
 
                 if (WindupSecondsLeft <= 0f)
@@ -1297,6 +1313,7 @@ public class HeronThreat : MonoBehaviour
     }
 
     float heldSinceReal = -1f;      // 預告中膨脹到擋得住的那一刻(真實時間);-1 = 沒撐住
+    float lastHeldReal = -10f;      // 最後一次膨脹在門檻以上(真實時間)
     float strikeFromOffset, strikeFromTilt;   // 撲出去(擋下/咬)動畫從哪個姿勢開始:預告做到哪就從哪開始
 
     const float AttackReachEpsilon = 0.001f;   // 公尺,見 TickApproach
@@ -1584,8 +1601,28 @@ public class HeronThreat : MonoBehaviour
     {
         if (expandLocked) return 0f;
         if (CurrentState == State.Attack && CurrentBitePhase == BitePhase.Stagger) return 0f;
+        if (!FacingOk) return 0f;   // 沒面向天敵:膨脹不算(2026-12-22)
         return RawExpand();
     }
+
+    [Tooltip("膨脹防禦要面向天敵:天敵在玩家頭的水平正前方幾度以內,膨脹才擋得住。0 = 不看方向。HeronLevel 會設定")]
+    [Range(0f, 180f)] public float blockFacingDegrees = 0f;
+
+    /// 玩家頭的水平方向和「頭→天敵」的夾角(度)
+    public float FacingAngle
+    {
+        get
+        {
+            if (player == null) return 0f;
+            Vector3 f = Vector3.ProjectOnPlane(player.forward, Vector3.up);
+            Vector3 to = transform.position - player.position; to.y = 0f;
+            if (f.sqrMagnitude < 1e-6f || to.sqrMagnitude < 1e-6f) return 0f;
+            return Vector3.Angle(f, to);
+        }
+    }
+
+    /// 有沒有面向天敵(blockFacingDegrees = 0 永遠算有)
+    public bool FacingOk => blockFacingDegrees <= 0f || DebugInput.Active || FacingAngle <= blockFacingDegrees;
 
     // 玩家的真實膨脹程度 0~1
     float RawExpand()

@@ -792,6 +792,8 @@ public class LizardLocomotion : MonoBehaviour
     private bool TryPushOff(Hand hand)
     {
         if (!handMode || !pushOffWithHands || !hand.onClimbable || !hand.tracked || trackingSpace == null) { hand.pushAccum = 0f; return false; }
+        // 被定住或正在做膨脹手勢:張開手臂往旁邊甩不算推牆(2026-12-22 紀錄:天敵要啄時張開雙手,被當成往牆推彈開兩次)
+        if (MoveBlockedBy != null || PushOffSuppressedBy != null) { hand.pushAccum = 0f; return false; }
         if (Time.time - hand.climbSince < pushOffMinHoldSeconds) { hand.pushAccum = 0f; return false; }   // 剛摸到牆:伸手的速度不算推
         float speed = hand.localVelocity.magnitude;   // 真實公尺/秒
         if (speed < pushOffHandSpeed) { hand.pushAccum = 0f; return false; }
@@ -1277,7 +1279,8 @@ public class LizardLocomotion : MonoBehaviour
 
         // 範圍內任何物件都可以抓:手在校準地面高度(爬行)時不算,照樣當地面
         bool inZone = ZoneClimbOn && InGrabAnythingZone(hand.position);
-        bool anyClimbable = inZone && !(handMode ? TouchingVirtualGround(hand) : ControllerNearGround(hand));
+        // 已經抓著牆的手:往下拉到校準地面高度也不改成抓地(2026-12-22 實測:南窗外牆一往下拉就變抓地,爬不上去)
+        bool anyClimbable = inZone && (hand.onClimbable || !(handMode ? TouchingVirtualGround(hand) : ControllerNearGround(hand)));
         float radius = (hand.isGrabbing ? releaseRadius : grabRadius) * SizeScale;
         FindSurfaces(hand.position, radius, out bool touchingGround, out bool touchingClimbable);
         // 實驗室範圍:掌心離任何牆面(不是地板)zoneGrabRadius 內就吸上去
@@ -1628,6 +1631,8 @@ public class LizardLocomotion : MonoBehaviour
     public string TurnBlockedBy { get; set; }
     /// 不是 null = 暫時不能移動(手的拉動、跳躍、舌頭拉動),內容是原因(印紀錄用)。視角(頭)不受影響
     public string MoveBlockedBy { get; set; }
+    /// 不是 null = 暫時不會「往牆推彈開」(天敵關:天敵預告要啄、玩家要張開雙手膨脹的時候)
+    public string PushOffSuppressedBy { get; set; }
     private string loggedTurnBlock;
 
     private void UpdateSnapTurn(Hand hand)

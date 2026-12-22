@@ -111,3 +111,15 @@ InfoPanel_面板_森林_吐舌頭,"對著吹龍吹氣，舌頭就會吐出來。
 用舌頭黏住螞蟻和水珠吃掉：螞蟻 3 隻、水珠 3 顆。","Clear, steady mission briefing.",Blow into the blower and your tongue will shoot out. <short pause> Catch ants and water drops with your tongue: three ants and three drops.
 MissionHub_antEnoughLine,螞蟻收集夠了！再用舌頭喝葉子上的水珠,"Happy and encouraging, then clear directions.",That's enough ants! <short pause> Now use your tongue to drink the water drops on the leaves.
 MissionHub_waterEnoughLine,水分補充夠了！再用舌頭吃螞蟻,"Happy and encouraging, then clear directions.",You've had enough water! <short pause> Now use your tongue to catch some ants.
+MissionHub_forest_completeFormat,你成功完成森林任務了！請移動到傳送門,"Happy and proud, then clear directions.",You've completed the forest mission! <short pause> Head to the portal.
+MissionHub_cave_completeFormat,你成功完成地洞任務了！請移動到傳送門,"Happy and proud, then clear directions.",You've completed the cave mission! <short pause> Head to the portal.
+MissionHub_usb_completeFormat,你成功完成拿取 USB任務了！請移動到傳送門,"Happy and proud, then clear directions.",You've completed the USB mission! <short pause> Head to the portal.
+InfoPanel_說明面板_爬行,雙手往前伸、碰到地面後往身體拉，就能往前爬。眼睛看哪裡，就往哪裡爬。,Calm and instructional.,"Reach both hands forward, touch the ground, then pull them back toward your body to crawl. <short pause> You crawl wherever you look."
+GuideGroundReminder_reminder,一隻手放在要爬行的高度，另一隻手碰「校準地面」,"Friendly and clear, a helpful reminder.","Put one hand at the height you'll crawl on, <short pause> and touch Calibrate Ground with the other."
+HeronLevel_outsideLabLine,從上面那個窗口爬進實驗室！,"Urgent, pushing the player. Fast.",Climb into the lab through that window up there!
+HeronLevel_faceHeronLine,轉過來面向天敵，再膨脹！,"Urgent, pushing the player. Fast.","Turn to face the predator, then puff up!"
+MissionHub_oreGainedLine,成功收集礦石能量！,Happy and proud.,Crystal energy collected!
+TongueStickFeedback_pullHintLine,雙手一起往後拉，把自己拉過去！,Encouraging and clear.,Pull both hands back together to pull yourself over!
+FallOutGuard_fallLine,小心！那邊是懸崖，先回到安全的地方,"Concerned, then reassuring.",Careful! That's a cliff. <short pause> Let's get you back to safety.
+HeronLevel_coachLine,跟著示範：雙手往兩旁抬高張開，手肘抬到肩膀高！,"Calm but clear coaching, patient. Medium pace.","Follow the demo: raise your arms out to the sides, elbows up to shoulder height!"
+HeronLevel_coachHandLostLine,手放到眼前看得到的地方，再往兩旁張開！,"Calm but clear coaching, patient. Medium pace.","Bring your hands where you can see them, then spread them out wide!"

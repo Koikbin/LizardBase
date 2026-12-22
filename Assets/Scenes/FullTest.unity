@@ -444152,7 +444152,7 @@ MonoBehaviour:
   rig: {fileID: 1891108731}
   cam: {fileID: 1891108738}
   baseScale: 0.25
-  maxScale: 2
+  maxScale: 3.5
   showDisplay: 0
   deadZone: 0.05
   smoothTime: 0.08

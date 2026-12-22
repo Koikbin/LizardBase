@@ -100,6 +100,7 @@ public class TongueTrigger : MonoBehaviour
     public ITongueEdible Caught { get; private set; }
     public string CaughtName => Caught != null ? Caught.DisplayName : null;
     public bool StrikeWindowOpen => Time.time < windowEnd;
+    bool needRelease;
 
     bool armed = true;
     float prevExtension;
@@ -250,7 +251,8 @@ public class TongueTrigger : MonoBehaviour
 
         AntWander.Threat = (Extension > threatAbove && tip != null) ? tip : null;
 
-        if (Extension < rearmBelow) armed = true;
+        // 黏過東西後:要停止吹氣(輸入也低於 Rearm Below)才能再黏,一直吹著不會捲回後又自動黏下一個
+        if (Extension < rearmBelow && (!needRelease || RawInput < rearmBelow)) { armed = true; needRelease = false; }
 
         // 由下往上跨過 catchAbove 的那一幀才開窗口,每次伸出只開一次
         if (armed && prevExtension <= catchAbove && Extension > catchAbove)
@@ -403,6 +405,11 @@ public class TongueTrigger : MonoBehaviour
             tip.localPosition = new Vector3(tipLocal.x, tipLocal.y, z);
             best.OnCaught(tip);
             Caught = best;
+            // 一次伸出只能黏一個:關掉這次的窗口,要縮回(低於 Rearm Below)再伸出才會再黏
+            // (2026-12-21 使用者:吃完第一隻時窗口還開著,舌頭又伸出去就掃到第二隻)
+            windowEnd = 0f;
+            armed = false;
+            needRelease = true;
             if (autoReelIn)
             {
                 reeling = true;

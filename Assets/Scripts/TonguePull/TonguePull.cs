@@ -163,6 +163,14 @@ public class TonguePull : MonoBehaviour
     public enum State { Idle, Holding, Locked, Retracting, WaitTriggerUp }
     public State CurrentState => state;
     public float HoldProgress01 => holdSeconds > 0f ? Mathf.Clamp01(holdProgress / holdSeconds) : 1f;
+    /// 舌尖黏住的點(Holding / Locked 才有意義)
+    public Vector3 AnchorPoint => anchor;
+    /// 抓穩後多久沒拉了(秒);沒抓穩 = 0
+    public float LockedIdleSeconds => state == State.Locked ? Time.time - lastTriggerTime : 0f;
+    /// 抓穩後正在被拉過去
+    public bool IsPulling => state == State.Locked && speed > 0.0001f;
+    /// 玩家縮放(舌頭樞紐的縮放)
+    public float PlayerSizeScale => SizeScale;
 
     State state = State.Idle;
     Transform pivot;
@@ -366,6 +374,8 @@ public class TonguePull : MonoBehaviour
 
     bool IsGrabbable(Collider c, Vector3 point, Vector3 normal, Vector3 dir)
     {
+        // 礦石等標記不能黏的、可以吃的東西:不黏(2026-12-22 地洞礦石被黏住)
+        if (c.GetComponentInParent<TongueNoGrab>() != null || c.GetComponentInParent<TongueFood>() != null) return false;
         if (grabAnyCollider) return true;
         if (TongueGrabZone.OnTabletop(point, normal, dir, grabMask, locomotion.transform)) return false;   // 實驗室桌面不黏
         if (TongueGrabZone.AnyContains(c, point)) return true;   // 範圍標記(實驗室:桌椅牆面都能抓)

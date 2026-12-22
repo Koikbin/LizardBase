@@ -118,6 +118,10 @@ public class MissionHub : MonoBehaviour
     [TextArea(1, 4)] public string antEnoughLine = "螞蟻收集夠了！\n再用舌頭喝葉子上的水珠";
     [Tooltip("水珠喝夠了、但螞蟻還沒吃夠時說的話。空的 = 不說")]
     [TextArea(1, 4)] public string waterEnoughLine = "水分補充夠了！\n再用舌頭吃螞蟻";
+    [Tooltip("吃到一顆礦石(礦石能量)時說的話。同一句隔 Ore Line Gap Seconds 秒內不重複")]
+    [TextArea(1, 4)] public string oreGainedLine = "成功收集礦石能量！";
+    [Min(0f)] public float oreLineGapSeconds = 4f;
+    float nextOreLineAt;
 
     [Header("完成")]
     [Tooltip("完成一關時說的話,{0} = 關卡名稱。空的 = 用各關自己的 Complete Line")]
@@ -480,8 +484,20 @@ public class MissionHub : MonoBehaviour
     {
         if (active == null || activeDone || f == null) return;
         if (f.kind == ResourceKind.Water) waterCount++;
-        else if (f.kind == ResourceKind.OreEnergy) oreCount++;
+        else if (f.kind == ResourceKind.OreEnergy)
+        {
+            oreCount++;
+            if (Time.time >= nextOreLineAt && !string.IsNullOrWhiteSpace(oreGainedLine))
+            {
+                nextOreLineAt = Time.time + oreLineGapSeconds;
+                PlayLine(oreGainedLine);
+                Log($"吃到礦石(第 {oreCount} 顆),說:{oreGainedLine.Replace("\n", " ")}");
+            }
+        }
     }
+
+    /// 給其他元件用(例如舌頭黏住太久的提示):在任務選單的字幕位置說一句(有語音就念)
+    public void Say(string line) => PlayLine(line);
 
     // 關卡進行中的箭頭目標:Arrow Target,沒有就用完成範圍(地洞出口)的中心
     Transform LevelArrowTarget(Level l)
@@ -540,7 +556,11 @@ public class MissionHub : MonoBehaviour
         if (active.waterGoal > 0) parts.Add(string.Format(waterProgressFormat, Mathf.Min(waterCount, active.waterGoal), active.waterGoal));
         if (active.optionalOreGoal > 0) parts.Add(string.Format(oreProgressFormat, Mathf.Min(oreCount, active.optionalOreGoal), active.optionalOreGoal));
         string text = string.Join("　", parts.ToArray());
-        if (groundReminder != null && !GameProgress.GroundCalibrated) text = text.Length > 0 ? text + "\n" + groundReminder.reminder : groundReminder.reminder;
+        if (groundReminder != null && !GameProgress.GroundCalibrated)
+        {
+            text = text.Length > 0 ? text + "\n" + groundReminder.reminder : groundReminder.reminder;
+            groundReminder.SpeakOnce();
+        }
         if (text == lastProgress) return;
         lastProgress = text;
         runner.SetExtraInstruction(text);

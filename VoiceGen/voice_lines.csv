@@ -1,16 +1,22 @@
 ﻿id,text,seconds,voice,rate,pitch,source
 CaveFallDeath_deathLine,掉下去了！\n從這一關的開頭重新開始,0,,,,場景1.0 / 地洞掉落死亡(掉下石頭=重來這一關) . deathLine
 ColdDeathGuideScript_s01,你的身體已經失溫\n無法移動,0,,,,Assets/Scripts/CaveCold/ColdDeathGuideScript.asset 第1步(地洞失溫死亡)
+FallOutGuard_fallLine,小心！那邊是懸崖，先回到安全的地方,0,,,,場景1.0 / Player . fallLine
+GuideGroundReminder_reminder,一隻手放在要爬行的高度，另一隻手碰「校準地面」,0,,,,場景1.0 / LevelCheckpoints . reminder
 HeronAimHint_hintLine,移動到正確角度才打得到,0,,+15%,,場景1.0 / 天敵關/瞄準提示(半透明舌頭) . hintLine
 HeronAimHint_introLine,噴射功能已開啟，使用它攻擊天敵,0,,+15%,,場景1.0 / 天敵關/瞄準提示(半透明舌頭) . introLine
 HeronAimHint_weakLine,吹大力一點,0,,+15%,,場景1.0 / 天敵關/瞄準提示(半透明舌頭) . weakLine
 HeronLevel_againLine,小心，天敵又來了！,4,,+15%,,場景1.0 / 天敵關 . againLine
 HeronLevel_againLine_v2,小心，天敵又來了！\n等提示出現再張開雙臂膨脹,4,,+15%,,場景1.0 / 天敵關 . againLine
 HeronLevel_betweenLine,趁現在爬進實驗室！,6,,+15%,,場景1.0 / 天敵關 . betweenLine
+HeronLevel_coachHandLostLine,手放到眼前看得到的地方，再往兩旁張開！,4,,+15%,,場景1.0 / 天敵關 . coachHandLostLine
+HeronLevel_coachLine,跟著示範：雙手往兩旁抬高張開，手肘抬到肩膀高！,4,,+15%,,場景1.0 / 天敵關 . coachLine
 HeronLevel_counterFailLine,沒打到，天敵又要啄了！,4,,+15%,,場景1.0 / 天敵關 . counterFailLine
 HeronLevel_counterLine,擋下了！快用舌頭打標靶！,4,,+15%,,場景1.0 / 天敵關 . counterLine
+HeronLevel_faceHeronLine,轉過來面向天敵，再膨脹！,4,,+15%,,場景1.0 / 天敵關 . faceHeronLine
 HeronLevel_filledLine,成功防禦！天敵暫時失去攻擊能力,4,,+15%,,場景1.0 / 天敵關 . filledLine ; 場景1.0 / 天敵關 . blockedLine
 HeronLevel_freezeLine,身體僵住了！,4,,+15%,,場景1.0 / 天敵關 . freezeLine
+HeronLevel_outsideLabLine,從上面那個窗口爬進實驗室！,4,,+15%,,場景1.0 / 天敵關 . outsideLabLine
 HeronLevel_perfectLine,完美防禦！快用舌頭打標靶！,4,,+15%,,場景1.0 / 天敵關 . perfectLine
 HeronLevel_postLabChargeLine,天敵衝過來了！準備用舌頭攻擊他！,4,,+15%,,場景1.0 / 天敵關 . postLabChargeLine
 HeronLevel_postLabCounterLine,天敵衝過來了！用舌頭打標靶！,4,,+15%,,場景1.0 / 天敵關 . postLabCounterLine
@@ -79,18 +85,22 @@ MissionEndSequence_completeLine,你成功完成任務\n準備返航,4,,,,場景1
 MissionHub_antEnoughLine,螞蟻收集夠了！\n再用舌頭喝葉子上的水珠,0,,,,場景1.0 / 任務選單(MissionHub) . antEnoughLine
 MissionHub_arriveLine,你已經抵達 Nova7 星球\n爬下斜坡　離開太空艙,0,,,,場景1.0 / 任務選單(MissionHub) . arriveLine
 MissionHub_arriveLine_v2,你已經抵達 Nova7 星球\n往前爬　去叢林收集水和螞蟻,0,,,,場景1.0 / 任務選單(MissionHub) . arriveLine
+MissionHub_cave_completeFormat,你成功完成地洞任務了！\n請移動到傳送門,0,,,,場景1.0 / 任務選單(MissionHub) . completeFormat(地洞)
 MissionHub_cave_completeLine,成功走出地洞！\n走進傳送門　前往下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[1].completeLine
 MissionHub_cave_startLine,地洞任務：探查地下洞穴\n用舌頭黏住石頭拉動身體　找到出口,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[1].startLine
 MissionHub_driveEatenLine,成功取得 USB！\n從另一側的窗戶爬出去,0,,,,場景1.0 / 任務選單(MissionHub) . driveEatenLine
 MissionHub_driveSeenLine,那塊硬碟就是 USB！\n對著它吹氣伸出舌頭　黏住不放就能吃掉,0,,,,場景1.0 / 任務選單(MissionHub) . driveSeenLine
 MissionHub_firstMenuLine,選擇你要先進行的任務\n三個任務都要完成,0,,,,場景1.0 / 任務選單(MissionHub) . firstMenuLine
+MissionHub_forest_completeFormat,你成功完成森林任務了！\n請移動到傳送門,0,,,,場景1.0 / 任務選單(MissionHub) . completeFormat(森林)
 MissionHub_forest_completeLine,水和螞蟻都收集夠了！\n走進傳送門　前往下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].completeLine
 MissionHub_forest_startLine,森林任務：收集水和螞蟻\n先吃掉太空艙旁的螞蟻　再到南邊的樹叢喝水珠,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].startLine
 MissionHub_forest_trainingDoneLine,很好！你學會用舌頭吃螞蟻了\n森林任務開始,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].trainingDoneLine
 MissionHub_forest_trainingLine,練習：對著吹龍吹氣\n吃掉眼前走過去的螞蟻,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].trainingLine
 MissionHub_labEnteredLine,我們進到實驗室了！\n找到桌上的 USB 硬碟　用舌頭把它吃掉,0,,,,場景1.0 / 任務選單(MissionHub) . labEnteredLine
 MissionHub_nextMenuLine,選擇下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . nextMenuLine
+MissionHub_oreGainedLine,成功收集礦石能量！,0,,,,場景1.0 / 任務選單(MissionHub) . oreGainedLine
 MissionHub_reportLine,回報太空艙\n三個任務全部完成！,4,,,,場景1.0 / 任務選單(MissionHub) . reportLine
+MissionHub_usb_completeFormat,你成功完成拿取 USB任務了！\n請移動到傳送門,0,,,,場景1.0 / 任務選單(MissionHub) . completeFormat(拿取 USB)
 MissionHub_usb_completeLine,拿到 USB 了！\n穿過沼澤　走進對岸的傳送門,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[2].completeLine
 MissionHub_usb_startLine,拿取 USB 任務\n躲過天敵　爬進實驗室　吃掉人類的 USB,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[2].startLine
 MissionHub_waterEnoughLine,水分補充夠了！\n再用舌頭吃螞蟻,0,,,,場景1.0 / 任務選單(MissionHub) . waterEnoughLine
@@ -107,3 +117,4 @@ SwampVitality_branchLine,樹現在也在下沉了\n趕緊到下一棵樹,6,,,,�
 SwampVitality_enterLine,你現在陷入沼澤\n身體活力開始下降\n抓住樹枝離開沼澤,6,,,,場景1.0 / 沼澤活力 . enterLine
 SwampVitality_leaveLine,成功離開沼澤\n太空船就在前方\n趕快回去,6,,,,場景1.0 / 沼澤活力 . leaveLine
 SwampVitality_leaveLine_v2,成功離開沼澤\n傳送門就在前方\n趕快過去,6,,,,場景1.0 / 沼澤活力 . leaveLine
+TongueStickFeedback_pullHintLine,雙手一起往後拉，把自己拉過去！,0,,,,場景1.0 / 舌頭拉動 . pullHintLine

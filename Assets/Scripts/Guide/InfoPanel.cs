@@ -101,11 +101,43 @@ public class InfoPanel : MonoBehaviour
 
     string StartEventName => string.IsNullOrWhiteSpace(startEvent) ? "info_start" : startEvent.Trim();
 
+    [Tooltip("勾選 = 面板永遠畫在場景最上面,不會被地面、石頭擋住(2026-12-22:玩家趴在坡上時面板下半部被地面吃掉)")]
+    public bool drawOnTop = true;
+
     void Awake()
     {
         var canvas = GetComponentInChildren<Canvas>(true);
         if (canvas != null) canvasRect = canvas.GetComponent<RectTransform>();
+        if (drawOnTop && canvas != null) MakeDrawOnTop(canvas.gameObject);
         SetContentVisible(false);
+    }
+
+    // UI 和 TextMeshPro 的 shader 都用 unity_GUIZTestMode 當 ZTest:改成 Always 就不會被場景擋住
+    public static void MakeDrawOnTop(GameObject root)
+    {
+        var copies = new System.Collections.Generic.Dictionary<Material, Material>();
+        Material OnTop(Material src)
+        {
+            if (src == null) return null;
+            if (!copies.TryGetValue(src, out var m))
+            {
+                m = new Material(src) { name = src.name + " (最上層)" };
+                m.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
+                m.renderQueue = 4000;
+                copies[src] = m;
+            }
+            return m;
+        }
+        foreach (var g in root.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
+        {
+            if (g is TMP_Text t)
+            {
+                var fm = t.fontSharedMaterial;
+                if (fm != null) t.fontSharedMaterial = OnTop(fm);
+            }
+            else g.material = OnTop(g.material);
+        }
+        foreach (var c in root.GetComponentsInChildren<Canvas>(true)) c.sortingOrder = Mathf.Max(c.sortingOrder, 100);
     }
 
     void OnEnable() => GuideEvents.Raised += OnGuideEvent;
@@ -363,7 +395,13 @@ public class InfoPanel : MonoBehaviour
         SetMovementLock(false);
     }
 
-    void EnableButton() { if (IsShown && button != null) button.gameObject.SetActive(true); }
+    bool buttonOnTop;
+    void EnableButton()
+    {
+        if (!IsShown || button == null) return;
+        button.gameObject.SetActive(true);
+        if (drawOnTop && !buttonOnTop) { buttonOnTop = true; MakeDrawOnTop(button.gameObject); }
+    }
 
     void Press()
     {

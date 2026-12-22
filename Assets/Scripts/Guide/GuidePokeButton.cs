@@ -246,7 +246,7 @@ public class GuidePokeButton : MonoBehaviour
         hintRect.sizeDelta = new Vector2(Mathf.Max(sizeMeters.x, 0.16f) * MillimetersPerMeter, 70f);
         hintText = hintGo.AddComponent<TextMeshProUGUI>();
         if (font != null) hintText.font = font;
-        hintText.text = touchHintText + "\n▼";
+        hintText.text = AllowTouchHint ? touchHintText + "\n▼" : "▼";
         hintText.color = touchHintColor;
         hintText.alignment = TextAlignmentOptions.Bottom;
         hintText.fontSize = 24f;
@@ -369,6 +369,9 @@ public class GuidePokeButton : MonoBehaviour
     // 2026-12-21 使用者要求拿掉「伸手碰這裡 ▼」字樣(和字幕下方的「低頭看胸前的按鈕 伸手碰一下」):全部按鈕一起關。
     // 場景裡的 Show Touch Hint 勾選照舊保留,要恢復就把這個改回 true
     public static bool AllowTouchHint = false;
+    // 2026-12-21 使用者:文字拿掉,但上下跳動的箭頭 ▼ 要保留。只有箭頭時每顆按鈕都一直顯示(手碰到、按下時藏起來),不閃按鈕、不加字幕說明
+    public static bool AllowTouchArrow = true;
+    bool ArrowOnly => !HintActive && AllowTouchArrow && showTouchHint;
     bool HintActive => AllowTouchHint && showTouchHint && (hintUntilOwnPresses > 0 ? ownPresses < hintUntilOwnPresses : TotalPresses < hintUntilPresses);
 
     // 新手提示期間,在字幕下方說明按鈕在哪(只在字幕下方沒有別的額外說明時才放,收的時候只收自己放的)
@@ -594,14 +597,14 @@ public class GuidePokeButton : MonoBehaviour
     {
         if (face == null) return;
         bool pressed = pressedUntil >= Now;
-        bool hint = HintActive && !hovering && !pressed;
+        bool hint = (HintActive || ArrowOnly) && !hovering && !pressed;
         if (hintRect != null)
         {
             if (hintRect.gameObject.activeSelf != hint) hintRect.gameObject.SetActive(hint);
             if (hint) hintRect.anchoredPosition = new Vector2(0f, IconBlockHeight * MillimetersPerMeter + 6f + 8f * Mathf.Abs(Mathf.Sin(Now * 4f)));
         }
         Color idle = normalColor;
-        if (hint) idle = Color.Lerp(normalColor, hoverColor, 0.5f + 0.5f * Mathf.Sin(Now * 5f));
+        if (hint && HintActive) idle = Color.Lerp(normalColor, hoverColor, 0.5f + 0.5f * Mathf.Sin(Now * 5f));
         face.color = pressed ? pressedColor : hovering && armed ? hoverColor : idle;
         if (iconRoot != null) iconRoot.localScale = Vector3.one * (pressed ? 0.92f : hovering && armed ? iconHoverScale : 1f);
         // 往裡陷:畫布的 +Z 朝外(離開玩家),本地單位是公釐

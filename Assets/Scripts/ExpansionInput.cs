@@ -13,7 +13,7 @@ public class ExpansionInput : MonoBehaviour
 
     [Tooltip("玩家的基本大小(OVRCameraRig 的縮放)。0.25 = 世界看起來大 4 倍;膨脹是在這個大小上再乘 1~Max Scale")]
     public float baseScale = 1f;
-    public float maxScale = 2f;
+    public float maxScale = 3.5f;
     [Tooltip("在視野裡顯示膨脹的數值(除錯用)。關掉時只有校準中(或按左手 X 重新校準)才顯示提示")]
     public bool showDisplay = false;
     public float deadZone = 0.05f;
@@ -321,7 +321,14 @@ public class ExpansionInput : MonoBehaviour
     [Tooltip("目前是否有手追蹤不到(唯讀)")]
     public bool handLost;
     float lastValidDistance = -1f, handLostSince = -1f;
+    float lastValidHeightDiff;   // 最後一次兩手都追蹤到時的高低差(真實公尺)
     bool handLostTooLong;
+    /// 有手追蹤不到超過 Hand Loss Hold Seconds 秒(手勢當作 0)
+    public bool HandLostTooLong => handLostTooLong;
+    /// 這一幀兩手不對稱:手肘角度差太多(給示範動畫看哪裡沒做好)
+    public bool AsymElbow { get; private set; }
+    /// 這一幀兩手不對稱:兩手一高一低
+    public bool AsymHeight { get; private set; }
 
     void UpdateHandLossHold()
     {
@@ -331,6 +338,7 @@ public class ExpansionInput : MonoBehaviour
         if (hi.left.valid && hi.right.valid)
         {
             lastValidDistance = distance;
+            lastValidHeightDiff = Mathf.Abs(leftHand.localPosition.y - rightHand.localPosition.y);
             handLostSince = -1f;
             return;
         }
@@ -440,12 +448,17 @@ public class ExpansionInput : MonoBehaviour
         if (expansionBlocked) { t = 0f; reasonSb.Append("關卡擋住 "); }
 
         // 兩手要對稱張開:手肘角度差太多、或兩手一高一低 → 不算膨脹
+        AsymElbow = AsymHeight = false;
         if (t >= deadZone)
         {
             float elbowDiff = ElbowReady ? Mathf.Abs(elbow.leftAngle - elbow.rightAngle) : 0f;
-            float heightDiff = Mathf.Abs(leftHand.localPosition.y - rightHand.localPosition.y);
+            // 手追蹤不到時錨點停在舊位置(玩家爬牆移動後高低差會變成 1.3 m),改用最後一次兩手都追蹤到時的高低差
+            // (2026-12-22 紀錄:左手不見的 0.8 秒寬限期內,高低差 1.37 m 照樣把手勢壓成 0)
+            float heightDiff = handLost ? lastValidHeightDiff : Mathf.Abs(leftHand.localPosition.y - rightHand.localPosition.y);
             bool elbowBad = maxElbowAngleDiff > 0f && ElbowReady && elbowDiff > maxElbowAngleDiff;
             bool heightBad = maxHandHeightDiff > 0f && heightDiff > maxHandHeightDiff;
+            AsymElbow = elbowBad;
+            AsymHeight = heightBad;
             if (elbowBad || heightBad)
             {
                 if (logAsymmetryBlock && Time.time - lastAsymmetryLog >= 0.5f)

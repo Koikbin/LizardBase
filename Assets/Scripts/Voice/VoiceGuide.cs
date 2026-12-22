@@ -195,6 +195,44 @@ public class VoiceGuide : MonoBehaviour
         currentEntry = null;
     }
 
+    // ---------- 不是引導台詞的文字(例如字幕下面的補充說明「校準地面」提醒):直接念 ----------
+
+    AudioSource extraSource;
+
+    /// 念一句語音庫裡有的文字(不經過 GuideRunner)。引導正在說話就等它講完(最多 maxWait 秒)。沒有語音回傳 false
+    public bool SpeakText(string text, string why, float maxWait = 8f)
+    {
+        if (bank == null || string.IsNullOrWhiteSpace(text)) return false;
+        var e = bank.Find(text);
+        if (e == null || e.clip == null)
+        {
+            if (logVoice) Debug.Log($"[Voice] 沒有語音(補充說明):{OneLine(text)}");
+            return false;
+        }
+        StartCoroutine(SpeakTextRoutine(e, why, Time.time + maxWait));
+        return true;
+    }
+
+    System.Collections.IEnumerator SpeakTextRoutine(VoiceBank.Entry e, string why, float giveUpAt)
+    {
+        while ((IsSpeaking || (extraSource != null && extraSource.isPlaying)) && Time.time < giveUpAt) yield return null;
+        if (extraSource == null)
+        {
+            extraSource = gameObject.AddComponent<AudioSource>();
+            extraSource.playOnAwake = false;
+            extraSource.spatialBlend = 0f;
+            extraSource.priority = 0;
+            extraSource.dopplerLevel = 0f;
+        }
+        if (IsSpeaking) Stop("補充說明要念了");
+        extraSource.Stop();
+        extraSource.clip = e.clip;
+        extraSource.volume = volume;
+        extraSource.Play();
+        guardUntil = Mathf.Max(guardUntil, Time.time + e.clip.length + micGuardTailSeconds);
+        if (logVoice) Debug.Log($"[Voice] 播放 {e.id}({e.clip.length:F1} 秒,{why})");
+    }
+
     // 被切掉
     public void Stop(string why)
     {
