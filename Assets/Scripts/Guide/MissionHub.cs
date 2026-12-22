@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 // 場景1 的任務選單(新流程)。
@@ -90,10 +91,26 @@ public class MissionHub : MonoBehaviour
         [TextArea(1, 2)] public string beforeCompleteLine = "";
         [Tooltip("先說 Before Complete Line 之後,隔幾秒傳送門才出現")]
         [Min(0f)] public float portalDelaySeconds = 0f;
+        [Tooltip("2026-12-22:搬到玩家旁邊時往這個點的方向放(例如森林傳送門 → 地洞起點),而且不超過玩家到這個點的一半距離 → 傳送門在玩家和下一關中間。留空 = 照眼睛方向")]
+        public Transform portalToward;
+
+        [Header("沒照指示換關:走到這一關的起點就直接開始")]
+        [Tooltip("腳底走進這個範圍就直接開始這一關(例如 地洞範圍:爬進地洞就接續地洞關)。留空 = 只看起點半徑")]
+        public GameZone autoStartZone;
+        [Tooltip("離這一關起點(Start)水平幾公尺內(實際公尺)就直接開始。0 = 不看起點")]
+        [Min(0f)] public float autoStartRadiusMeters = 1.5f;
     }
 
     [Header("關卡")]
     public List<Level> levels = new List<Level>();
+
+    [Header("測試:直接從某一關開始")]
+    [Tooltip("關卡代號(forest / cave / usb)。空的 = 照正常流程。跟在選單選那一關一樣(傳送到起點、看說明面板)")]
+    public string debugStartLevelId = "";
+    [Tooltip("Editor 按 Play(含 Quest Link)時有作用")]
+    public bool debugStartInEditor = true;
+    [Tooltip("頭盔上的 Development Build 有作用;正式版一律沒有作用")]
+    public bool debugStartInDevelopmentBuild = true;
 
     [Header("引導")]
     [Tooltip("播放台詞的引導(場景1 的 AIGuide_Scene1)。開始時會關掉它原本的自動播放")]
@@ -137,6 +154,16 @@ public class MissionHub : MonoBehaviour
     [Tooltip("選單開著時,離開 Portal Zone 方框外多遠(實際公尺)才收起選單。比上面大,伸手碰按鈕、身體晃一下不會一開一關")]
     public float portalExitExtraMeters = 1.2f;
 
+    [Header("傳送門出現後玩家沒過去(2026-12-22)")]
+    [Tooltip("傳送門出現後,玩家離傳送門超過 Portal Remind Far Meters 持續這麼多秒,就把傳送門搬到玩家附近並提示。0 = 不提示")]
+    [Min(0f)] public float portalRemindSeconds = 30f;
+    [Tooltip("離傳送門多遠(實際公尺,水平)算「沒過去」")]
+    [Min(0f)] public float portalRemindFarMeters = 3f;
+    [Tooltip("重新搬過來時離玩家多遠(實際公尺)")]
+    [Min(0.3f)] public float portalRemindNearMeters = 1.5f;
+    [TextArea(1, 3)] public string portalRemindLine = "可以前往下一關了\n傳送門已經出現在你附近";
+    float portalFarSince = -1f;
+
     [Header("拿取 USB:實驗室裡的字幕(一直顯示到下一句)")]
     [Tooltip("這一關的 id")]
     public string usbLevelId = "usb";
@@ -155,6 +182,13 @@ public class MissionHub : MonoBehaviour
     public Transform antSpawnCenter;
     [Tooltip("散布半徑(世界公尺;玩家 0.25 倍大,1 ≈ 實際 4 公尺)")]
     public float antSpawnRadius = 2f;
+    [Tooltip("2026-12-22:森林螞蟻路線(森林起點 → … → 森林尾端)。有設定時,螞蟻沿著這條路線從頭到尾平均分布,不再只散在起點附近;" +
+             "在 Scene 視窗拖這些點就能改範圍。留空 = 舊行為(起點周圍的圓)")]
+    public Transform[] antPathPoints = new Transform[0];
+    [Tooltip("路線左右各放多寬(世界公尺)")]
+    [Min(0f)] public float antPathHalfWidth = 1.8f;
+    [Tooltip("路線上每公尺(世界)要有幾隻螞蟻;總數 = 路線長度 × 這個值,至少 Forest Ant Total")]
+    [Min(0f)] public float antsPerMeter = 2.5f;
 
     [Header("結束")]
     [TextArea(1, 4)] public string reportLine = "回報太空艙\n三個任務全部完成！";
@@ -259,6 +293,15 @@ public class MissionHub : MonoBehaviour
 
         // 第一次進場景1:先爬出太空艙
         yield return new WaitForSeconds(1.5f);
+        // 測試:直接從某一關開始(跟在選單選它一樣:傳送到起點、看說明面板、開始)
+        bool debugActive = Application.isEditor ? debugStartInEditor : (Debug.isDebugBuild && debugStartInDevelopmentBuild);
+        var debugLevel = debugActive && !string.IsNullOrEmpty(debugStartLevelId) ? Find(debugStartLevelId) : null;
+        if (debugLevel != null && !Completed.Contains(debugLevel.id))
+        {
+            Debug.LogWarning($"[測試] 直接從「{debugLevel.displayName}」開始(MissionHub.debugStartLevelId,測完記得清空)", this);
+            StartCoroutine(ChooseRoutine(debugLevel));
+            yield break;
+        }
         if (menuOnLanding)
         {
             OpenMenu(null);
@@ -310,6 +353,10 @@ public class MissionHub : MonoBehaviour
             else AnnounceEnough(active);
         }
 
+        // 沒照指示換關:走到別關的起點(或範圍)就直接開始那一關
+        if (CheckAutoStart()) return;
+        TickPortalRemind();
+
         // 傳送門
         foreach (var l in levels)
         {
@@ -319,6 +366,50 @@ public class MissionHub : MonoBehaviour
             if (inside && !menuOpen) EnterPortal(l);
             else if (!inside && open) CloseMenu(CompleteLineOf(l));
         }
+    }
+
+    // ---------- 沒照指示換關 / 傳送門提醒 ----------
+
+    bool CheckAutoStart()
+    {
+        if (active == null) return false;   // 第一關還沒開始(還在太空艙旁)
+        foreach (var l in levels)
+        {
+            if (l == null || l == active || Completed.Contains(l.id) || !InStartArea(l)) continue;
+            Log($"沒有走傳送門,直接走到「{l.displayName}」的起點 → 開始這一關" + (activeDone ? "" : $"(「{active.displayName}」還沒完成,之後可以從傳送門選)"));
+            if (menuOpen) CloseMenu(null);
+            if (portalArrows != null) portalArrows.target = null;
+            if (!activeDone && runner != null) runner.SetExtraInstruction(string.Empty);
+            portalFarSince = -1f;
+            StartCoroutine(ChooseRoutine(l, false));
+            return true;
+        }
+        return false;
+    }
+
+    bool InStartArea(Level l)
+    {
+        if (l.autoStartZone != null && l.autoStartZone.Contains(player.position)) return true;
+        if (l.start == null || l.autoStartRadiusMeters <= 0f) return false;
+        float s = PlayerScale();
+        Vector3 d = player.position - l.start.position;
+        return Horizontal(d) < l.autoStartRadiusMeters * s && Mathf.Abs(d.y) < 1f * s;
+    }
+
+    // 傳送門出現後,玩家一直在別的地方逛:過一段時間把傳送門搬到玩家附近,說「可以前往下一關了」
+    void TickPortalRemind()
+    {
+        var l = active;
+        if (portalRemindSeconds <= 0f || l == null || !activeDone || menuOpen || l.portal == null || !l.portal.activeSelf)
+        { portalFarSince = -1f; return; }
+        if (Horizontal(player.position - l.portal.transform.position) < portalRemindFarMeters * PlayerScale()) { portalFarSince = -1f; return; }
+        if (portalFarSince < 0f) { portalFarSince = Time.time; return; }
+        if (Time.time - portalFarSince < portalRemindSeconds) return;
+        portalFarSince = -1f;
+        Log($"傳送門出現後玩家 {portalRemindSeconds:F0} 秒沒過去,搬到玩家附近並提示");
+        PlacePortalNearPlayer(l, portalRemindNearMeters);
+        PlayLine(portalRemindLine);
+        if (portalArrows != null) portalArrows.target = l.portal.transform;
     }
 
     // ---------- 選單 ----------
@@ -421,6 +512,7 @@ public class MissionHub : MonoBehaviour
     void SpawnForestAnts()
     {
         if (forestAntTotal <= 0) return;
+        if (antPathPoints != null && antPathPoints.Count(p => p != null) >= 2) { SpawnForestAntsAlongPath(); return; }
         var wild = new List<AntWander>();
         foreach (var a in FindObjectsByType<AntWander>(FindObjectsSortMode.None))
             if (a.GetComponentInParent<LabAntConveyor>(true) == null) wild.Add(a);
@@ -443,6 +535,69 @@ public class MissionHub : MonoBehaviour
         }
         Log($"森林螞蟻補了 {made} 隻,共 {wild.Count + made} 隻");
     }
+
+    // 沿著路線從森林起點平均分布到森林尾端:路線切成 N 段,每段隨機放一隻(左右偏 antPathHalfWidth 內),貼在平坦的地面上
+    void SpawnForestAntsAlongPath()
+    {
+        var pts = antPathPoints.Where(p => p != null).Select(p => p.position).ToList();
+        var wild = new List<AntWander>();
+        foreach (var a in FindObjectsByType<AntWander>(FindObjectsSortMode.None))
+            if (a.GetComponentInParent<LabAntConveyor>(true) == null) wild.Add(a);
+        if (wild.Count == 0) return;
+        var cum = new List<float> { 0f };
+        for (int i = 1; i < pts.Count; i++) cum.Add(cum[i - 1] + Vector3.Distance(Flat(pts[i - 1]), Flat(pts[i])));
+        float length = cum[cum.Count - 1];
+        if (length < 0.01f) return;
+        int total = Mathf.Max(forestAntTotal, Mathf.RoundToInt(length * antsPerMeter));
+
+        // 場景原本的螞蟻(都在起點附近)也搬到路線上,整條路線一樣密
+        var template = wild[0];
+        int need = total - wild.Count;
+        var ants = new List<GameObject>();
+        foreach (var a in wild) ants.Add(a.gameObject);
+        for (int i = 0; i < need; i++)
+        {
+            var go = Instantiate(template.gameObject, template.transform.position, template.transform.rotation, template.transform.parent);
+            go.name = template.gameObject.name + "_補" + (i + 1);
+            ants.Add(go);
+        }
+
+        int placed = 0, failed = 0;
+        var hits = new RaycastHit[16];
+        for (int i = 0; i < ants.Count; i++)
+        {
+            bool ok = false;
+            for (int tries = 0; tries < 30 && !ok; tries++)
+            {
+                // 第 i 段裡隨機一點(分層取樣:頭到尾都有)
+                float s = (i + UnityEngine.Random.value) / ants.Count * length;
+                int k = 1;
+                while (k < cum.Count - 1 && cum[k] < s) k++;
+                float u = Mathf.InverseLerp(cum[k - 1], cum[k], s);
+                Vector3 c = Vector3.Lerp(pts[k - 1], pts[k], u);
+                Vector3 dir = Flat(pts[k] - pts[k - 1]).normalized;
+                Vector3 side = Vector3.Cross(Vector3.up, dir);
+                Vector3 p = c + side * UnityEngine.Random.Range(-antPathHalfWidth, antPathHalfWidth) + dir * UnityEngine.Random.Range(-0.3f, 0.3f);
+                // 從上面往下找地面:要差不多平、高度和路線差不多(不要生在樹上、懸崖上、石頭上)
+                int n = Physics.RaycastNonAlloc(p + Vector3.up * 3f, Vector3.down, hits, 6f, ~(1 << 2), QueryTriggerInteraction.Ignore);
+                float best = float.MaxValue; Vector3 at = Vector3.zero;
+                for (int h = 0; h < n; h++)
+                {
+                    if (hits[h].normal.y < 0.75f || Mathf.Abs(hits[h].point.y - c.y) > 0.6f) continue;
+                    if (hits[h].collider.GetComponentInParent<AntWander>() != null) continue;
+                    if (hits[h].distance < best) { best = hits[h].distance; at = hits[h].point; }
+                }
+                if (best == float.MaxValue) continue;
+                ants[i].GetComponent<AntWander>().SetHome(at, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
+                ok = true;
+            }
+            if (ok) placed++;
+            else failed++;   // 找不到地面:留在原地(起點附近)
+        }
+        Log($"森林螞蟻沿路線分布:路線 {length:F1} m(世界)、{pts.Count} 個點,共 {ants.Count} 隻(補了 {Mathf.Max(0, need)} 隻),放好 {placed} 隻" + (failed > 0 ? $",{failed} 隻找不到地面留在原地" : ""));
+    }
+
+    static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
     void EnterPortal(Level from)
     {
@@ -606,13 +761,23 @@ public class MissionHub : MonoBehaviour
 
     // 傳送門搬到玩家旁邊:從眼睛方向開始,依序試 0、±45、±90、±135、180 度;
     // 玩家到那裡中間不能有牆、那裡要有差不多平的地面。都不行就放在玩家腳下正前方(不檢查)
-    void PlacePortalNearPlayer(Level l)
+    void PlacePortalNearPlayer(Level l, float nearMeters = -1f)
     {
         if (player == null) return;
         float s = PlayerScale();
-        float dist = l.portalNearMeters * s;
+        float dist = (nearMeters > 0f ? nearMeters : l.portalNearMeters) * s;
         Vector3 from = player.position + Vector3.up * (0.15f * s);
         float yaw = head != null ? Mathf.Atan2(head.forward.x, head.forward.z) * Mathf.Rad2Deg : player.eulerAngles.y;
+        // 往下一關的方向放,而且在玩家和下一關中間(不超過一半距離,至少 0.5 公尺)
+        if (l.portalToward != null)
+        {
+            Vector3 to = l.portalToward.position - player.position; to.y = 0f;
+            if (to.sqrMagnitude > 1e-6f)
+            {
+                yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+                dist = Mathf.Max(0.5f * s, Mathf.Min(dist, to.magnitude * 0.5f));
+            }
+        }
         int mask = ~(1 << 2);   // 玩家在 Ignore Raycast
         float[] tries = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
         Vector3 spot = player.position + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * dist;

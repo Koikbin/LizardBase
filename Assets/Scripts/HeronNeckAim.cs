@@ -247,16 +247,17 @@ public class HeronNeckAim : MonoBehaviour
             Vector3 axisW = Vector3.Cross(neckDirW, sideW.normalized).normalized;
             shaken = Quaternion.AngleAxis(deg, inverseParent * axisW) * smoothedDelta;
         }
-        // 被舌頭打中紅黃標靶:整條脖子往側面甩(用真實時間,天敵慢動作定住時也看得到);左右跟身體彎折同一邊
+        // 被舌頭打中紅黃標靶:整條脖子往身體彎折的同一個方向彎(打中位置的反方向;用真實時間,天敵慢動作定住時也看得到)
         float flinch = heron.FlinchDegrees * neckFlinchMul;
-        if (Mathf.Abs(flinch) > 0.05f)
+        if (flinch > 0.05f)
         {
             Vector3 neckDirW = (parentRot * (shaken * restDirParent)).normalized;
-            Vector3 sideW = Vector3.Cross(Vector3.up, neckDirW);
-            if (sideW.sqrMagnitude < 0.01f) sideW = Vector3.Cross(Vector3.up, transform.forward);
-            Vector3 axisW = Vector3.Cross(neckDirW, sideW.normalized).normalized;
-            shaken = Quaternion.AngleAxis(flinch, inverseParent * axisW) * shaken;
-            flinchActive = true;
+            Vector3 axisW = Vector3.Cross(neckDirW, heron.FlinchDirection);
+            if (axisW.sqrMagnitude > 1e-4f)
+            {
+                shaken = Quaternion.AngleAxis(flinch, inverseParent * axisW.normalized) * shaken;
+                flinchActive = true;
+            }
         }
         // 甩頭時不限制每幀轉角(不然 0.06 秒甩不到位)
         ApplyToBones(shaken, flinchActive);

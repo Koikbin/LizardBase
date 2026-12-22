@@ -115,6 +115,14 @@ public class AntWander : MonoBehaviour, ITongueEdible
     bool HasPath => path != null && path.Points.Length > 0;
 
     void OnEnable() { All.Add(this); }
+
+    /// 搬到新的位置,之後繞著這裡遊走(MissionHub 把森林螞蟻沿路線分布時用;Start 先跑過也不會走回舊位置)
+    public void SetHome(Vector3 position, Quaternion rotation)
+    {
+        transform.SetPositionAndRotation(position, rotation);
+        home = position;
+        target = position;
+    }
     void OnDisable() { All.Remove(this); }
 
     void Start()

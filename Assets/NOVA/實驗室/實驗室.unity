@@ -3806,6 +3806,8 @@ MonoBehaviour:
   leftForearmAttachments:
   - {fileID: 5385744255680622748}
   - {fileID: 2353959368937976320}
+  maxOutwardDegrees: 90
+  maxInwardDegrees: 15
   elbowDirection: {x: 1, y: 0.3, z: -0.5}
   maxBendPlaneTurnSpeed: 540
 --- !u!114 &569467274
@@ -11894,6 +11896,10 @@ MonoBehaviour:
   frontDepthMeters: 0.06
   backDepthMeters: 0.15
   instantPressDepthMeters: 0.02
+  instantPress: 0
+  holdFrontMeters: 0.03
+  minHoldSeconds: 0.2
+  holdGraceSeconds: 0.08
 --- !u!1001 &1743257034
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12220,6 +12226,7 @@ MonoBehaviour:
   tonalHoldThresholdDb: 18
   tonalWindowSeconds: 0.15
   onsetSeconds: 0.04
+  blockWhileVoice: 0
   releaseSeconds: 0.2
   holdMarginDb: 10
   maxOpenSeconds: 10
@@ -12252,6 +12259,9 @@ MonoBehaviour:
   logMarkers: 0
   editorSpaceKeyBlow: 1
   editorKeyMarkers: 1
+  dropoutWaitSeconds: 0.12
+  ignoreDropoutFrames: 1
+  dropoutLoudPeak: 0.01
 --- !u!4 &1783850464
 Transform:
   m_ObjectHideFlags: 0
@@ -12570,6 +12580,8 @@ MonoBehaviour:
   climbStickSearch: 0.6
   climbStickPull: 0
   climbStickTouch: 0.05
+  climbStickKeep: 1
+  climbStickKeepSearch: 0.3
   climbStickSpeed: 0.6
   climbStickGap: 0.01
   climbSlideOutUnderOverhang: 1
@@ -13565,7 +13577,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GuideExpansionRelay
   runner: {fileID: 6955993027717456156}
   expansion: {fileID: 1446580909}
-  measureStep: 7
+  measureStep: 8
   autoConfirm: 1
   stillSpeedMeters: 0.06
   stillSeconds: 2
@@ -13633,7 +13645,7 @@ MonoBehaviour:
   runner: {fileID: 0}
   expansion: {fileID: 0}
   relay: {fileID: 0}
-  onlyStep: 7
+  onlyStep: 8
   interval: 0.5
 --- !u!1 &1939994464
 GameObject:
@@ -13791,6 +13803,10 @@ MonoBehaviour:
   frontDepthMeters: 0.06
   backDepthMeters: 0.15
   instantPressDepthMeters: 0.02
+  instantPress: 0
+  holdFrontMeters: 0.03
+  minHoldSeconds: 0.2
+  holdGraceSeconds: 0.08
 --- !u!1 &1965543802
 GameObject:
   m_ObjectHideFlags: 0
@@ -13840,6 +13856,13 @@ MonoBehaviour:
   tongue: {fileID: 1468372783}
   tip: {fileID: 1098193887}
   thicknessScale: 1.5
+  roundTongue: 1
+  roundSegments: 20
+  tipBulge: 1
+  bulgeScale: 1.8
+  bulgePop: 0.35
+  bulgeSpeed: 18
+  bulgeTouchRadius: 1.3
   depthInput: {fileID: 0}
   useDepth: 1
   triggerAlsoWorks: 0
@@ -15275,7 +15298,7 @@ PrefabInstance:
     - target: {fileID: 8562402656776033444, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
       propertyPath: bodyReference
       value: 
-      objectReference: {fileID: 569467271}
+      objectReference: {fileID: 1823779647}
     - target: {fileID: 8562402656776033444, guid: 89c284e4896b69b4c9cccde4d76ac5de, type: 3}
       propertyPath: logHandsEverySeconds
       value: 1
@@ -15314,6 +15337,14 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 6955993027717456156}
     - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: eatGoal
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
+      propertyPath: appearAtStep
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 4215621941182357313, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
       propertyPath: bodyReference
       value: 
       objectReference: {fileID: 569467271}
@@ -15323,7 +15354,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4541507850729997348, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8935938358629536404, guid: 0fed74be7ddb5fd4ab0b70541e00c8a6, type: 3}
       propertyPath: m_LocalPosition.x

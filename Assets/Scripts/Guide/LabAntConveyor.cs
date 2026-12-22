@@ -25,6 +25,18 @@ public class LabAntConveyor : MonoBehaviour
     [Tooltip("第幾步(從 1 算)開始出現,之後一直保留。實驗室「舌頭捕捉獵物」是第 4 步")]
     [Min(1)] public int appearAtStep = 4;
 
+    [Header("練習目標(2026-12-22:練習吃螞蟻從森林搬到實驗室)")]
+    [Tooltip("出現後吃掉幾隻就發 Goal Event、收起來。0 = 沒有目標,一直保留(舊行為)")]
+    [Min(0)] public int eatGoal = 0;
+    [Tooltip("吃夠時發的引導事件(台詞那一步的完成事件)")]
+    public string goalEvent = "lab_ant_practice_done";
+    [Tooltip("字幕下方的進度,{0} = 吃了幾隻、{1} = 目標")]
+    public string progressFormat = "螞蟻 {0}/{1}";
+    [Tooltip("練習中不能移動(螞蟻在眼前走,只要練舌頭)")]
+    public bool lockMovement = true;
+    [Tooltip("吃夠後幾秒收起來")]
+    [Min(0f)] public float hideAfterGoalSeconds = 1f;
+
     [Header("跟隨玩家(打勾 = 起點、終點由程式擺在玩家眼前的地面,Scene 裡拖的位置會被取代)")]
     public bool followPlayer = true;
     [Tooltip("身體方向參考(Player/LizardBody)。留空 = 用頭的水平方向")]
@@ -130,10 +142,44 @@ public class LabAntConveyor : MonoBehaviour
 
     public bool Appeared => appeared;
 
+    int eatenAtAppear;
+    bool goalDone;
+    float hideAt = -1f;
+    string lastProgress;
+    const string PracticeLock = "實驗室練習吃螞蟻";
+
     void Update()
     {
-        if (!appeared && ShouldAppear()) Appear();
+        if (!appeared && ShouldAppear()) { Appear(); eatenAtAppear = AntWander.EatenCount; }
+        if (!appeared || eatGoal <= 0) return;
+        if (goalDone)
+        {
+            if (hideAt >= 0f && Time.time >= hideAt) { hideAt = -1f; gameObject.SetActive(false); }
+            return;
+        }
+        int n = Mathf.Min(AntWander.EatenCount - eatenAtAppear, eatGoal);
+        string text = string.Format(progressFormat, n, eatGoal);
+        if (runner != null && text != lastProgress) { runner.SetExtraInstruction(text); lastProgress = text; }
+        SetLock(lockMovement);
+        if (n < eatGoal) return;
+        goalDone = true;
+        SetLock(false);
+        if (runner != null) runner.SetExtraInstruction(string.Empty);
+        Debug.Log($"[Guide] 實驗室練習吃螞蟻完成({eatGoal} 隻),發事件 {goalEvent}", this);
+        if (!string.IsNullOrEmpty(goalEvent)) GuideEvents.Raise(goalEvent);
+        hideAt = Time.time + hideAfterGoalSeconds;
     }
+
+    LizardLocomotion locomotion;
+    void SetLock(bool on)
+    {
+        if (locomotion == null) locomotion = FindFirstObjectByType<LizardLocomotion>();
+        if (locomotion == null) return;
+        if (on) { if (locomotion.MoveBlockedBy == null) locomotion.MoveBlockedBy = PracticeLock; }
+        else if (locomotion.MoveBlockedBy == PracticeLock) locomotion.MoveBlockedBy = null;
+    }
+
+    void OnDisable() { if (eatGoal > 0) SetLock(false); }
 
     bool ShouldAppear()
     {

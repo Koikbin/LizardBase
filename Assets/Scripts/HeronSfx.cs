@@ -36,9 +36,19 @@ public class HeronSfx : MonoBehaviour
     bool punchTrimmed;
     [Tooltip("打擊音檔從最大聲那一刻往前保留幾秒(真實)。音檔前面的「咻」會被切掉,舌頭碰到標靶那一瞬間就是「啪」的高點")]
     [Min(0f)] public float punchLeadSeconds = 0.015f;
+    [Tooltip("2026-12-22:打擊音檔本身很小聲(最大 0.27~0.39,「啪」之後平均只有 0.05),和旁白同時就聽不到。裁切時把最大聲推到這個值,後面的尾音再壓縮拉大")]
+    [Range(0.1f, 1f)] public float punchTargetPeak = 0.95f;
+    [Tooltip("壓縮:1 = 不壓縮;越小尾音(低沉的咚、回音)被拉得越大聲")]
+    [Range(0.2f, 1f)] public float punchCompressPower = 0.6f;
 
-    // 切掉音檔開頭到最大聲前 lead 秒:播放時一開始就是打擊的高點
-    static AudioClip TrimToPeak(AudioClip src, float lead)
+    void Start()
+    {
+        // 開場就先載入、裁切打擊音檔(第一次打中時才做會卡一下)
+        NextPunchClip();
+    }
+
+    // 切掉音檔開頭到最大聲前 lead 秒:播放時一開始就是打擊的高點;再把音量推大、壓縮
+    AudioClip TrimToPeak(AudioClip src, float lead)
     {
         if (src.loadType != AudioClipLoadType.DecompressOnLoad || src.loadState != AudioDataLoadState.Loaded) src.LoadAudioData();
         int ch = src.channels, frames = src.samples;
@@ -55,9 +65,16 @@ public class HeronSfx : MonoBehaviour
         // 開頭 2 ms 淡入,避免喀一聲
         int fade = Mathf.Min(n, Mathf.RoundToInt(0.002f * src.frequency));
         for (int i = 0; i < fade; i++) for (int c = 0; c < ch; c++) cut[i * ch + c] *= i / (float)fade;
+        // 放大＋壓縮:|x|/peak 取 power 次方再乘目標,最大聲 = punchTargetPeak,小聲的尾音拉得更多
+        if (best > 1e-4f)
+            for (int i = 0; i < cut.Length; i++)
+            {
+                float a = Mathf.Abs(cut[i]) / best;
+                cut[i] = Mathf.Sign(cut[i]) * Mathf.Pow(a, punchCompressPower) * punchTargetPeak;
+            }
         var clip = AudioClip.Create(src.name + "(從高點開始)", n, ch, src.frequency, false);
         clip.SetData(cut, 0);
-        Debug.Log($"[HeronSfx] {src.name}:最大聲在 {peak / (float)src.frequency:F3} 秒,切掉前面 {start / (float)src.frequency:F3} 秒");
+        Debug.Log($"[HeronSfx] {src.name}:最大聲在 {peak / (float)src.frequency:F3} 秒,切掉前面 {start / (float)src.frequency:F3} 秒;原本最大 {best:F2} → 放大到 {punchTargetPeak:F2}(壓縮 {punchCompressPower:F1})");
         return clip;
     }
 

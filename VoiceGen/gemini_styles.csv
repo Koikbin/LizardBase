@@ -125,3 +125,6 @@ FallOutGuard_fallLine,小心！那邊是懸崖，先回到安全的地方,"Conce
 HeronLevel_coachLine,跟著示範：雙手往兩旁抬高張開，手肘抬到肩膀高！,"Calm but clear coaching, patient. Medium pace.","Follow the demo: raise your arms out to the sides, elbows up to shoulder height!"
 HeronLevel_coachHandLostLine,手放到眼前看得到的地方，再往兩旁張開！,"Calm but clear coaching, patient. Medium pace.","Bring your hands where you can see them, then spread them out wide!"
 MissionHub_usb_beforeCompleteLine,你成功擊退天敵！,"Firm and relieved, a hard-won victory.",You drove off the predator.
+LabGuideScript_s07_done,很好！你學會用舌頭吃螞蟻了,"Warm and encouraging, calm.",Well done. <short pause> You've learned to catch ants with your tongue.
+LabGuideScript_s07_hint,舌頭碰到螞蟻就會黏住　再試一次,"Patient and reassuring.",Your tongue sticks to an ant as soon as it touches it. <short pause> Try again.
+MissionHub_portalRemindLine,可以前往下一關了，傳送門已經出現在你附近,"Calm and helpful, a gentle reminder.",You can move on to the next mission. <short pause> The portal is right next to you now.

@@ -50,7 +50,7 @@ LabGuideScript_s01_p2_v2,科學團隊已在你身上植入各種蜥蜴的特殊�
 LabGuideScript_s02,為了讓你能在外星成功生存\n我們已在你身上植入各種蜥蜴的特殊基因,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 植入基因)
 LabGuideScript_s02_p1,到了 Nova7 星球　你有三個任務,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 三個任務) 第1頁
 LabGuideScript_s02_p2,① 蒐集足夠的水和螞蟻\n② 探查地下洞穴\n③ 拿回人類遺失的 USB,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 三個任務) 第2頁
-LabGuideScript_s02_p3,先到叢林收集水和螞蟻\n另外兩個任務可以自己選順序\n全部完成後　回到太空艙回報,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 三個任務) 第3頁
+LabGuideScript_s02_p3,先到叢林收集水和螞蟻\n另外兩個任務可以自己選順序\n全部完成後　回到太空艙回報,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第2步(2 三個任務) 第2頁
 LabGuideScript_s03,為了適應外星的重力場\n現在我們要調整你的表皮質量,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第4步(地面校準)
 LabGuideScript_s03_done,調整完成,2,,,,Assets/Scripts/Guide/LabGuideScript.asset 第4步(地面校準) 完成句
 LabGuideScript_s03_done_v2,設定完成,1.5,,,,Assets/Scripts/Guide/LabGuideScript.asset 第3步(3 選擇手把或徒手(InputModeChoice)) 完成句
@@ -66,10 +66,12 @@ LabGuideScript_s06_done,很好！你已經學會爬行了,2.5,,,,Assets/Scripts/
 LabGuideScript_s06_hint,手要碰到地面再往後拉　才會前進,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第6步(6 爬行練習(GuideCrawlRelay)) 逾時提示
 LabGuideScript_s06_p1,透過角蜥的基因\n你現在擁有膨脹的技能,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第6步(5 膨脹技能(之後顯示角蜥圖片)) 第1頁
 LabGuideScript_s06_p2,遭遇未知天敵時　雙手握拳　張開你的雙臂\n膨脹身體來獲得短暫的防禦能力,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第6步(5 膨脹技能(之後顯示角蜥圖片)) 第2頁
-LabGuideScript_s07,準備完成\n太空船正在等你　出發吧！,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(7 出發(結束後畫面漸黑 → 場景1 火箭內))
+LabGuideScript_s07,準備完成\n太空船正在等你　出發吧！,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第8步(8 出發(結束後畫面漸黑 → 場景1 火箭內))
 LabGuideScript_s07_c1,請配合量測\n雙手要靠在一起,4,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(6 量測:手肘合起) 條件提示(calib_hands_apart)
 LabGuideScript_s07_c2,請配合量測\n手肘也要併攏,4,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(6 量測:手肘合起) 條件提示(calib_elbows_open)
 LabGuideScript_s07_c3,請保持不動\n雙手靠近就好　不用碰在一起,4,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(6 量測:手肘合起) 條件提示(calib_moving)
+LabGuideScript_s07_done,很好！你學會用舌頭吃螞蟻了,2.5,,,,"Assets/Scripts/Guide/LabGuideScript.asset 第7步(7 練習吃螞蟻(LabAntConveyor,吃 2 隻)) 完成句"
+LabGuideScript_s07_hint,舌頭碰到螞蟻就會黏住　再試一次,0,,,,"Assets/Scripts/Guide/LabGuideScript.asset 第7步(7 練習吃螞蟻(LabAntConveyor,吃 2 隻)) 逾時提示"
 LabGuideScript_s07_p1,為了配合外星的特殊重力場\n我們要調整你的身體膨脹係數,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(6 量測:手肘合起) 第1頁
 LabGuideScript_s07_p2,現在雙手併攏　手肘夾緊身體\n我們來量測你的身體尺寸,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第7步(6 量測:手肘合起) 第2頁
 LabGuideScript_s08,接著把手臂和手肘張開到最大,0,,,,Assets/Scripts/Guide/LabGuideScript.asset 第8步(7 量測:手肘張開)
@@ -96,10 +98,11 @@ MissionHub_forest_completeFormat,你成功完成森林任務了！\n請移動到
 MissionHub_forest_completeLine,水和螞蟻都收集夠了！\n走進傳送門　前往下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].completeLine
 MissionHub_forest_startLine,森林任務：收集水和螞蟻\n先吃掉太空艙旁的螞蟻　再到南邊的樹叢喝水珠,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].startLine
 MissionHub_forest_trainingDoneLine,很好！你學會用舌頭吃螞蟻了\n森林任務開始,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].trainingDoneLine
-MissionHub_forest_trainingLine,練習：對著吹龍吹氣\n吃掉眼前走過去的螞蟻,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].trainingLine
+MissionHub_forest_trainingLine,練習：對著吹龍吹氣\n吃掉眼前走過去的螞蟻,0,,,,"Assets/Scripts/Guide/LabGuideScript.asset 第7步(7 練習吃螞蟻(LabAntConveyor,吃 2 隻)) ; 場景1.0 / 任務選單(MissionHub) . levels.Array.data[0].trainingLine"
 MissionHub_labEnteredLine,我們進到實驗室了！\n找到桌上的 USB 硬碟　用舌頭把它吃掉,0,,,,場景1.0 / 任務選單(MissionHub) . labEnteredLine
 MissionHub_nextMenuLine,選擇下一個任務,0,,,,場景1.0 / 任務選單(MissionHub) . nextMenuLine
 MissionHub_oreGainedLine,成功收集礦石能量！,0,,,,場景1.0 / 任務選單(MissionHub) . oreGainedLine
+MissionHub_portalRemindLine,可以前往下一關了\n傳送門已經出現在你附近,30,,,,場景1.0 / 任務選單(MissionHub) . portalRemindLine
 MissionHub_reportLine,回報太空艙\n三個任務全部完成！,4,,,,場景1.0 / 任務選單(MissionHub) . reportLine
 MissionHub_usb_beforeCompleteLine,你成功擊退天敵！,0,,,,場景1.0 / 任務選單(MissionHub) . levels.Array.data[2].beforeCompleteLine
 MissionHub_usb_completeFormat,你成功完成拿取 USB任務了！\n請移動到傳送門,0,,,,場景1.0 / 任務選單(MissionHub) . completeFormat(拿取 USB)

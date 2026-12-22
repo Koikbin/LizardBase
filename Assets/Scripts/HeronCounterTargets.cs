@@ -16,11 +16,11 @@ public class HeronCounterTargets : MonoBehaviour
 
     [Header("位置與大小(世界單位)")]
     [Tooltip("標靶直徑。A 段大標靶是 0.35")]
-    [Min(0.005f)] public float diameter = 0.07f;
+    [Min(0.005f)] public float diameter = 0.21f;   // 2026-12-22:0.07 → 0.21(放大 3 倍)
     [Tooltip("三個標靶散開的範圍(以天敵頭為中心,在面向玩家的平面上,往左右上下最多這麼遠)")]
     [Min(0f)] public float spread = 0.1f;
     [Tooltip("標靶從天敵頭往玩家這側推多少,才不會插在頭裡")]
-    [Min(0f)] public float towardViewer = 0.05f;
+    [Min(0f)] public float towardViewer = 0.1f;   // 標靶放大後往玩家多推一點,不插進頭裡
     [Tooltip("找不到嘴尖時,標靶中心在天敵腳底上方多高")]
     public float fallbackHeight = 0.44f;
     [Tooltip("判定比畫出來的圓大多少倍(1 = 剛好碰到圓)")]

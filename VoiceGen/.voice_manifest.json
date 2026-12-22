@@ -119,5 +119,8 @@
  "HeronLevel_coachLine": "b4e1cd046ad4961e09f5f0689fe76acf862adf53",
  "LabGuideScript_s01_p1_v3": "7f219e21b85e399656b1977d5906da0536e8f9e5",
  "MissionHub_arriveLine": "e0e466ed4dd2bdc9e2cb3a1cae352eaa169e310b",
- "MissionHub_usb_beforeCompleteLine": "a7fb69785dd81b4bc0a2f7bcae73ff57e1de1565"
+ "MissionHub_usb_beforeCompleteLine": "a7fb69785dd81b4bc0a2f7bcae73ff57e1de1565",
+ "LabGuideScript_s07_done": "be89d21abda1b0a6f3d12de065bd0284e3654456",
+ "LabGuideScript_s07_hint": "93da699db48a1009d388cf1ff1aed0caef6dd792",
+ "MissionHub_portalRemindLine": "ca63f7fd25346d699f4ceb70a671d4d5894db1c6"
 }
