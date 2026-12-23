@@ -65,7 +65,23 @@ MonoBehaviour:
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-  - note: "\u5730\u9762\u6821\u6E96"
+  - note: "4 \u66AB\u505C\u9078\u55AE\u6559\u5B78(GuidePauseTutorial)"
+    speaker: 
+    hideSpeaker: 0
+    line: "\u904A\u6232\u4E2D\u96A8\u6642\u53EF\u4EE5\u6253\u958B\u66AB\u505C\u9078\u55AE\n\u7E7C\u7E8C\u904A\u6232\u3001\u91CD\u65B0\u958B\u59CB\u90FD\u5728\u9019\u88E1"
+    instruction: 
+    image: {fileID: 0}
+    completeEvent: pause_resume
+    allowContinue: 1
+    acceptEarly: 0
+    autoAdvanceSeconds: 0
+    completeLine: "\u5F88\u597D\uFF01\u9700\u8981\u6642\u96A8\u6642\u53EF\u4EE5\u6253\u958B\u5B83"
+    completeLineSeconds: 2
+    pauseAfterSeconds: 0
+    hintDelaySeconds: 0
+    hintLine: 
+    conditionalHints: []
+  - note: "5 \u5730\u9762\u6821\u6E96"
     speaker: 
     hideSpeaker: 0
     line: "\u70BA\u4E86\u9069\u61C9\u5916\u661F\u7684\u91CD\u529B\u5834\n\u73FE\u5728\u6211\u5011\u8981\u8ABF\u6574\u4F60\u7684\u8868\u76AE\u8CEA\u91CF"
@@ -81,7 +97,7 @@ MonoBehaviour:
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-  - note: "5 \u722C\u884C\u6559\u5B78\u9762\u677F(\u8AAA\u660E\u9762\u677F_\u722C\u884C)"
+  - note: "6 \u722C\u884C\u6559\u5B78\u9762\u677F(\u8AAA\u660E\u9762\u677F_\u722C\u884C)"
     speaker: 
     hideSpeaker: 0
     line: "\u63A5\u4E0B\u4F86\u3000\u5B78\u6703\u600E\u9EBC\u5728\u5730\u4E0A\u722C\u884C"
@@ -97,7 +113,7 @@ MonoBehaviour:
     hintDelaySeconds: 0
     hintLine: 
     conditionalHints: []
-  - note: "6 \u722C\u884C\u7DF4\u7FD2(GuideCrawlRelay)"
+  - note: "7 \u722C\u884C\u7DF4\u7FD2(GuideCrawlRelay)"
     speaker: 
     hideSpeaker: 0
     line: "\u8A66\u8457\u5F80\u524D\u722C\u4E00\u6BB5\u8DDD\u96E2"
@@ -113,7 +129,7 @@ MonoBehaviour:
     hintDelaySeconds: 25
     hintLine: "\u624B\u8981\u78B0\u5230\u5730\u9762\u518D\u5F80\u5F8C\u62C9\u3000\u624D\u6703\u524D\u9032"
     conditionalHints: []
-  - note: "7 \u7DF4\u7FD2\u5403\u879E\u87FB(LabAntConveyor,\u5403 2 \u96BB)"
+  - note: "8 \u7DF4\u7FD2\u5403\u879E\u87FB(LabAntConveyor,\u5403 2 \u96BB)"
     speaker: 
     hideSpeaker: 0
     line: "\u7DF4\u7FD2\uFF1A\u5C0D\u8457\u5439\u9F8D\u5439\u6C23\n\u5403\u6389\u773C\u524D\u8D70\u904E\u53BB\u7684\u879E\u87FB"
@@ -129,7 +145,7 @@ MonoBehaviour:
     hintDelaySeconds: 30
     hintLine: "\u820C\u982D\u78B0\u5230\u879E\u87FB\u5C31\u6703\u9ECF\u4F4F\u3000\u518D\u8A66\u4E00\u6B21"
     conditionalHints: []
-  - note: "8 \u51FA\u767C(\u7D50\u675F\u5F8C\u756B\u9762\u6F38\u9ED1 \u2192 \u5834\u666F1
+  - note: "9 \u51FA\u767C(\u7D50\u675F\u5F8C\u756B\u9762\u6F38\u9ED1 \u2192 \u5834\u666F1
       \u706B\u7BAD\u5167)"
     speaker: 
     hideSpeaker: 0

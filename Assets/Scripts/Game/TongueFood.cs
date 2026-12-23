@@ -161,6 +161,23 @@ public class TongueFood : MonoBehaviour, ITongueEdible
         ApplyTilt();
     }
 
+    [Tooltip("每咬一口(斷下一小塊)時額外給的晃動(度/秒)。舌頭收很快、還沒彎就斷時也看得到礦石晃一下")]
+    public float biteWobble = 220f;
+
+    // 斷下來的瞬間踢一下彈簧:沒彎過的話,晃動方向 = 垂直於舌頭方向
+    void Kick()
+    {
+        if (biteWobble <= 0f) return;
+        if (Mathf.Abs(dragAngle) < 1f)
+        {
+            Vector3 toTip = (holder != null ? holder.position : dragGrabHome) - WorldBounds().center;
+            Vector3 ax = Vector3.Cross(toTip.sqrMagnitude > 1e-8f ? toTip : Vector3.forward, Vector3.up);
+            if (ax.sqrMagnitude > 1e-8f) dragAxis = ax.normalized;
+            if (dragPivot == Vector3.zero) { Bounds b = WorldBounds(); dragPivot = b.center - Vector3.up * b.extents.y; }
+        }
+        dragAngVel += biteWobble;
+    }
+
     void ApplyTilt()
     {
         Quaternion tilt = Quaternion.AngleAxis(dragAngle, dragAxis);
@@ -170,6 +187,7 @@ public class TongueFood : MonoBehaviour, ITongueEdible
     void BreakOff()
     {
         pulling = false;
+        Kick();
         if (holder != null && chunk == null) chunk = CreateChunk(holder.position);
         OVRInput.SetControllerVibration(1f, 0.7f, OVRInput.Controller.RTouch);
         Invoke(nameof(StopBuzz), 0.12f);

@@ -204,6 +204,11 @@ public class MissionHub : MonoBehaviour
     [TextArea(1, 4)] public string reportLine = "回報太空艙\n三個任務全部完成！";
     public float reportSeconds = 4f;
     public string labScenePath = "Assets/NOVA/實驗室/實驗室.unity";
+    [Tooltip("2026-12-23 使用者:三個任務都完成後不傳送,讓玩家自己爬回太空艙(箭頭指路),爬到火箭內才回報")]
+    public bool crawlBackToRocket = true;
+    [TextArea(1, 3)] public string crawlBackLine = "三個任務全部完成！\n跟著箭頭　爬回太空艙回報";
+    [Tooltip("離火箭內出生點多近(實際公尺)算回到太空艙")]
+    [Min(0.1f)] public float rocketArriveMeters = 1.2f;
 
     [Header("選單按鈕排列(實際公尺)")]
     [Tooltip("任務按鈕比眼睛低幾公尺(實際公尺)。玩家趴在地上,太低會埋進地裡")]
@@ -414,6 +419,19 @@ public class MissionHub : MonoBehaviour
                     if (runner != null && runner.IsRunning) runner.Stop();   // 進度(額外說明)留著,下次出現時還在
                 }
             }
+        }
+
+        // 三個任務都完成:爬回火箭內就回報
+        if (awaitingReturn)
+        {
+            if (Vector3.Distance(player.position, rocketSpawn.position) <= rocketArriveMeters * PlayerScale())
+            {
+                awaitingReturn = false;
+                if (portalArrows != null) portalArrows.target = null;
+                Log("爬回太空艙了 → 回報");
+                StartCoroutine(FinalRoutine(false));
+            }
+            return;
         }
 
         // 沒照指示換關:走到別關的起點(或範圍)就直接開始那一關
@@ -688,7 +706,7 @@ public class MissionHub : MonoBehaviour
     void EnterPortal(Level from)
     {
         if (portalArrows != null) portalArrows.target = null;
-        if (AllDone) { StartCoroutine(FinalRoutine()); return; }
+        if (AllDone) { StartCoroutine(FinalRoutine(true)); return; }
         Log($"走進「{from.displayName}」的傳送門");
         OpenMenu(from);
     }
@@ -848,8 +866,19 @@ public class MissionHub : MonoBehaviour
         ShowCompletePortal(l);
     }
 
+    bool awaitingReturn;
+
     void ShowCompletePortal(Level l)
     {
+        if (AllDone && crawlBackToRocket && rocketSpawn != null)
+        {
+            awaitingReturn = true;
+            if (l.portal != null) l.portal.SetActive(false);
+            PlayLine(crawlBackLine.Replace("\\n", "\n"));
+            if (portalArrows != null) portalArrows.target = rocketSpawn;
+            Log("三個任務都完成 → 等玩家自己爬回太空艙");
+            return;
+        }
         if (l.portal != null && l.portalNearPlayer) PlacePortalNearPlayer(l);
         if (l.portal != null) l.portal.SetActive(true);
         PlayLine(CompleteLineOf(l));
@@ -904,12 +933,13 @@ public class MissionHub : MonoBehaviour
         Log($"「{l.displayName}」的傳送門搬到玩家旁邊 {spot}" + (found ? "" : "(找不到空地,直接放正前方)"));
     }
 
-    IEnumerator FinalRoutine()
+    IEnumerator FinalRoutine(bool teleport)
     {
         busy = true;
         Log("三個任務都完成,傳回太空艙");
         if (active != null && active.portal != null) active.portal.SetActive(false);
-        if (rocketSpawn != null) yield return Teleport(rocketSpawn);
+        if (teleport && rocketSpawn != null) yield return Teleport(rocketSpawn);
+        if (locomotion != null) locomotion.MoveBlockedBy = "回報太空艙";
         PlayLine(reportLine);
         yield return new WaitForSeconds(reportSeconds);
         MissionComplete = true;

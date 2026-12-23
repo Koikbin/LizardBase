@@ -14,6 +14,11 @@ public class LabMissionSuccess : MonoBehaviour
     public string successLine = "任務成功！||你蒐集了足夠的水和螞蟻\n探查了地下洞穴\n也拿回了人類遺失的 USB||人類的希望　靠你延續下去了";
     [Tooltip("每頁顯示幾秒(也可以按繼續)")]
     public float pageSeconds = 0f;
+    [Tooltip("恭喜完(台詞播完)後跳出遊戲結束選單:再玩一次 / 離開遊戲")]
+    public bool endMenuAfterSuccess = true;
+    public string endMenuTitle = "任務成功！";
+    [Tooltip("台詞播完後等幾秒才跳出選單")]
+    [Min(0f)] public float endMenuDelay = 1f;
 
     public static bool ShowingSuccess { get; private set; }
 
@@ -37,6 +42,25 @@ public class LabMissionSuccess : MonoBehaviour
         var transition = runner.GetComponent<GuideSceneTransition>();
         if (transition != null) transition.enabled = false;   // 播完不再去場景1
         if (hideOnSuccess != null) foreach (var go in hideOnSuccess) if (go != null) go.SetActive(false);
+        // 2026-12-23 使用者:回到實驗室說成功之後不要再出現螞蟻
+        foreach (var c in FindObjectsByType<LabAntConveyor>(FindObjectsInactive.Include, FindObjectsSortMode.None)) c.gameObject.SetActive(false);
+        foreach (var a in FindObjectsByType<AntWander>(FindObjectsInactive.Include, FindObjectsSortMode.None)) a.gameObject.SetActive(false);
+    }
+
+    float endMenuAt = -1f;
+    bool endMenuShown;
+
+    void Update()
+    {
+        if (!ShowingSuccess || !endMenuAfterSuccess || endMenuShown || runner == null) return;
+        if (!runner.IsFinished) { endMenuAt = -1f; return; }
+        if (endMenuAt < 0f) { endMenuAt = Time.unscaledTime + endMenuDelay; return; }
+        if (Time.unscaledTime < endMenuAt) return;
+        var menu = FindFirstObjectByType<GamePauseMenu>();
+        if (menu == null) return;
+        endMenuShown = true;
+        Debug.Log("[LabMissionSuccess] 恭喜完 → 遊戲結束選單");
+        menu.OpenEnding(endMenuTitle);
     }
 
     void OnDestroy()

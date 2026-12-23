@@ -83,7 +83,7 @@ public class GamePauseMenu : MonoBehaviour
     [Header("玩家(留空 = 從 OVRCameraRig 讀)")]
     public OVRCameraRig rig;
 
-    const string EvResume = "pause_resume", EvLevel = "pause_restart_level", EvGame = "pause_restart_game", EvSkip = "pause_skip_lab";
+    const string EvResume = "pause_resume", EvLevel = "pause_restart_level", EvGame = "pause_restart_game", EvSkip = "pause_skip_lab", EvQuit = "pause_quit_game";
     const string FontPath = "Assets/Fonts/NotoSansTC SDF.asset";
 
     Transform root;          // 選單(按鈕、標題)
@@ -93,6 +93,7 @@ public class GamePauseMenu : MonoBehaviour
     readonly List<(Behaviour b, bool was)> disabled = new List<(Behaviour, bool)>();
     readonly List<(GameObject go, bool was)> hidden = new List<(GameObject, bool)>();
     bool isDeath;
+    bool isEnding;   // 遊戲結束(任務成功)選單:只有「再玩一次」「離開遊戲」
     float confirmUntil = -1f;
     float yaw, yawVel; bool placed; bool following;
     float heronDeathAt = -1f;
@@ -228,6 +229,8 @@ public class GamePauseMenu : MonoBehaviour
         SetVisible(EvLevel, showRestartLevel);
         SetVisible(EvGame, showRestartGame && GuideSceneTransition.CanLoad(labScenePath));
         SetVisible(EvSkip, !death && showSkipLab && GuideSceneTransition.CanLoad(scene1Path));
+        SetVisible(EvQuit, false);
+        isEnding = false;
         ResetConfirm();
         Layout();
 
@@ -258,9 +261,41 @@ public class GamePauseMenu : MonoBehaviour
 
     // ---------- 選項 ----------
 
+    [Header("遊戲結束選單(任務成功後)")]
+    public string endingRestartLabel = "再玩一次";
+    public string quitLabel = "離開遊戲";
+
+    /// 2026-12-23 使用者:任務成功、恭喜完就遊戲結束,跳出「再玩一次 / 離開遊戲」
+    public void OpenEnding(string heading)
+    {
+        if (IsPaused) CloseSilently();
+        Open(true, heading);
+        if (!IsPaused) return;
+        isEnding = true;
+        SetVisible(EvLevel, false);
+        SetVisible(EvGame, GuideSceneTransition.CanLoad(labScenePath));
+        SetVisible(EvQuit, true);
+        if (buttons.TryGetValue(EvGame, out var b)) b.SetLabel(endingRestartLabel);
+        Layout();
+    }
+
     void OnEvent(string e)
     {
         if (!IsPaused) return;
+        if (isEnding)
+        {
+            if (e == EvGame) Load(labScenePath, null, "再玩一次");
+            else if (e == EvQuit)
+            {
+                Debug.Log("[Pause] 離開遊戲");
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+            }
+            return;
+        }
         switch (e)
         {
             case EvResume: Close(); break;
@@ -390,6 +425,7 @@ public class GamePauseMenu : MonoBehaviour
         AddButton(EvLevel, restartLevelLabel);
         AddButton(EvGame, restartGameLabel);
         AddButton(EvSkip, skipLabLabel);
+        AddButton(EvQuit, quitLabel);
         root.gameObject.SetActive(false);
     }
 
