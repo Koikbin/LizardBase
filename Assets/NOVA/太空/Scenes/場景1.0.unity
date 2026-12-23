@@ -416747,6 +416747,7 @@ GameObject:
   - component: {fileID: 2197700707631475655}
   - component: {fileID: 1119265443194206203}
   - component: {fileID: 2904796242343049275}
+  - component: {fileID: 7268608398166698964}
   m_Layer: 0
   m_Name: "\u7269\u4EF6_4324"
   m_TagString: Untagged
@@ -416754,6 +416755,40 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &7268608398166698964
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7268608398166698963}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4726f98b6aacbc44b8a37472aaa39de, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TongueFood
+  kind: 1
+  amountPerBite: 15
+  bites: 1
+  swallowWhole: 1
+  catchPadding: 0.25
+  respawnSeconds: 0
+  shrinkBaseSeconds: 0.5
+  shrinkSecondsPerMeter: 2
+  shrinkInPlace: 1
+  dragEffect: 1
+  dragMaxTiltDeg: 25
+  dragBreakDeg: 32
+  dragBreakDistance: 0.12
+  springStiffness: 160
+  springDamping: 9
+  chunkMaterial: {fileID: 0}
+  chunkSize: 0.06
+  depletedBrightness: 0.2
+  depletedGlow: 0.05
+  depletedOpacity: 1
+  dimEachBite: 1
+  biteWobble: 220
 --- !u!4 &7268717774236317632
 Transform:
   m_ObjectHideFlags: 0

@@ -92,7 +92,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &9039740826038434521
 RectTransform:
   m_ObjectHideFlags: 0
@@ -443,7 +443,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &758637138437355876
 RectTransform:
   m_ObjectHideFlags: 0
@@ -593,7 +593,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &5065517948787385907
 RectTransform:
   m_ObjectHideFlags: 0
@@ -743,7 +743,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &6299502622205605912
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2411,7 +2411,9 @@ MonoBehaviour:
   buttonSizeMeters: {x: 0.16, y: 0.06}
   buttonForwardMeters: 0.45
   buttonBelowEyeMeters: 0.3
+  buttonAboveGroundMeters: 0.15
   buttonDelaySeconds: 1
+  logHandsEverySeconds: 1
   onStart:
     m_PersistentCalls:
       m_Calls: []
@@ -2423,9 +2425,27 @@ MonoBehaviour:
   distanceMeters: 0.85
   heightMeters: -0.12
   widthMeters: 0.7
+  wallMarginMeters: 0.08
+  minDistanceMeters: 0.3
+  belowPanelUnits: 280
+  followHead: 1
+  followAngleDegrees: 20
+  buttonRecenterDegrees: 60
+  lookDownIgnore: 0.57
   tiltDegrees: 5
+  speakBody: 1
+  voiceVolume: 1
+  voiceDelaySeconds: 0.4
+  voiceWaitMaxSeconds: 4
+  lockMovementWhileShown: 1
+  showStartButton: 1
+  autoHideSeconds: 0
+  liftAboveGround: 1
   rig: {fileID: 0}
   head: {fileID: 0}
+  drawOnTop: 1
+  buttonRecenterMeters: 0.35
+  buttonPanelGapMeters: 0.06
 --- !u!1 &8038328329889496887
 GameObject:
   m_ObjectHideFlags: 0
@@ -2528,7 +2548,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &5003633610206352006
 RectTransform:
   m_ObjectHideFlags: 0
